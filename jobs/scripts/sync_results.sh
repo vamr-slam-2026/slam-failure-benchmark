@@ -17,6 +17,7 @@ FILTER=()
 if [[ "${FULL:-0}" != 1 ]]; then
     FILTER=(--include='*/'
             --include='traj.txt' --include='KeyFrameTrajectory.txt' --include='lost.txt'
+            --include='poses_per_image.csv'
             --include='status.txt' --include='log.txt' --include='results.json'
             --include='timeline.csv' --include='timeline.png'
             --exclude='*' --prune-empty-dirs)

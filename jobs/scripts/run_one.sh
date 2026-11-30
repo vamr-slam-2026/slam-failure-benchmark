@@ -65,13 +65,18 @@ RC=0
 case "$SYSTEM" in
     orbslam3)
         SYS_COMMIT=$(sys_commit "$SYSTEMS_DIR/ORB_SLAM3")
-        # mono_tum reads <seq>/rgb.txt and writes KeyFrameTrajectory.txt (keyframes only, TUM, s)
-        # into the cwd. It opens a Pangolin viewer -> needs a display: use xvfb-run if present.
-        # TODO(vamr fork): headless flag + per-frame SaveTrajectoryEuRoC output for full coverage.
+        # mono_tum (vamr fork) reads <seq>/rgb.txt and writes KeyFrameTrajectory.txt, FrameStates.txt and
+        # FrameTrajectory_euroc.txt into the cwd; orb_poses.py turns the per-frame files into traj.txt,
+        # lost.txt and poses_per_image.csv.
+        # It opens a Pangolin viewer -> needs a display: use xvfb-run if present.
+        # TODO(vamr fork): headless flag.
+        rm -f "$OUT"/{KeyFrameTrajectory,FrameStates,FrameTrajectory_euroc,lost}.txt "$OUT/poses_per_image.csv"
         WRAP=()
         if [[ -z "${DISPLAY:-}" ]] && command -v xvfb-run >/dev/null; then WRAP=(xvfb-run -a); fi
         (cd "$OUT" && "${WRAP[@]}" "$ORB_MONO_BIN" "$ORB_VOCAB" "$IN/orbslam3.yaml" "$IN") >"$LOG" 2>&1 || RC=$?
-        [[ -s "$OUT/KeyFrameTrajectory.txt" ]] && cp "$OUT/KeyFrameTrajectory.txt" "$TRAJ"
+        if [[ $RC == 0 && -s "$OUT/KeyFrameTrajectory.txt" ]]; then
+            python3 "$SCRIPTS/orb_poses.py" --prepared "$IN" --run-dir "$OUT" >>"$LOG" 2>&1 || RC=$?
+        fi
         ;;
     droid)
         SYS_COMMIT=$(sys_commit "$SYSTEMS_DIR/DROID-SLAM")

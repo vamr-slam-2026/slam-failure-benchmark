@@ -1,0 +1,14 @@
+# Local test sequences, not part of the 12 benchmark runs. Same format as sequences.yaml.
+#   python scripts/convert/prepare_sequence.py --config configs/sequences_local.yaml \
+#       --dataset euroc --sequence MH_01_easy
+
+sequences:
+  - dataset: euroc
+    sequence: MH_01_easy
+    path: euroc/MH_01_easy
+    format: euroc
+    images: mav0/cam0/data.csv
+    gt: mav0/state_groundtruth_estimate0/data.csv
+    calibration: {source: sensor_yaml, file: mav0/cam0/sensor.yaml}
+    T_body_cam: auto
+    fps: 20
