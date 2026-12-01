@@ -1,6 +1,8 @@
 """Plot one run against ground truth: trajectory, ATE per image and RPE per image.
 
 Uses the same association, Sim(3) alignment and RPE as eval.evaluate ('raw', no poses dropped).
+The trajectory plot always shows the full ground truth within the image sequence; the estimate
+is interrupted where the system has no pose.
 
 CLI:
     python -m eval.plot_run --run-dir results/orbslam3/euroc/MH_01_easy \
@@ -45,13 +47,17 @@ def rolling_median(y: np.ndarray, w: int) -> np.ndarray:
 
 def compute(est_path, gt_path, frames_path) -> dict:
     frame_times = read_frame_times(frames_path)
-    ref, est, (_, _, scale) = associate_and_align(load_tum(gt_path), load_tum(est_path))
+    gt = load_tum(gt_path)
+    ref, est, (_, _, scale) = associate_and_align(gt, load_tum(est_path))
     idx = image_index(est.timestamps, frame_times)
     tl = tlmod.rpe_timeline(ref, est)
     j = tl.idx_end
     consecutive = idx[j] - idx[j - 1] == 1          # RPE only between neighbouring images
     n = len(frame_times)
-    return dict(ref=ref, est=est, scale=scale, idx=idx, times=frame_times,
+    inside = (gt.timestamps >= frame_times[0]) & (gt.timestamps <= frame_times[-1])
+    return dict(gt_xyz=gt.positions_xyz[inside],    # full ground truth, independent of the estimate
+                gt_image=np.interp(gt.timestamps[inside], frame_times, np.arange(n)),  # fractional image index
+                ref=ref, est=est, scale=scale, idx=idx, times=frame_times,
                 ate=per_image(n, idx, ate_errors(ref, est)),
                 rpe_t=per_image(n, idx[j][consecutive], tl.trans[consecutive]),
                 rpe_r=per_image(n, idx[j][consecutive], tl.rot_deg[consecutive]))
@@ -78,8 +84,9 @@ def plot_all(d: dict, out: Path, name: str, window: int = 21) -> None:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    p, q, n = d["ref"].positions_xyz, d["est"].positions_xyz, len(d["times"])
+    p, n = d["gt_xyz"], len(d["times"])
     x = np.arange(n)
+    q = np.column_stack([per_image(n, d["idx"], d["est"].positions_xyz[:, k]) for k in range(3)])
 
     # ---- trajectory: two projections and the three coordinates
     fig = plt.figure(figsize=(13, 9.5))
@@ -96,8 +103,8 @@ def plot_all(d: dict, out: Path, name: str, window: int = 21) -> None:
             ax.legend(frameon=False, fontsize=9, loc="best")
     for k in range(3):
         ax = fig.add_subplot(gs[k + 1, :])
-        ax.plot(x, per_image(n, d["idx"], p[:, k]), color=GT, lw=4)
-        ax.plot(x, per_image(n, d["idx"], q[:, k]), color=EST, lw=1.2)
+        ax.plot(d["gt_image"], p[:, k], color=GT, lw=4)
+        ax.plot(x, q[:, k], color=EST, lw=1.2)
         ax.set_xlim(0, n)
         _style(ax, "image index" if k == 2 else "", f"{'xyz'[k]} [m]")
     fig.suptitle(f"{name}: trajectory vs. ground truth   (ATE RMSE {100 * rmse(d['ate']):.2f} cm, "
