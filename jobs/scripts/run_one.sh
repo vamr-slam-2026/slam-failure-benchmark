@@ -74,7 +74,7 @@ case "$SYSTEM" in
         WRAP=()
         if [[ -z "${DISPLAY:-}" ]] && command -v xvfb-run >/dev/null; then WRAP=(xvfb-run -a); fi
         (cd "$OUT" && "${WRAP[@]}" "$ORB_MONO_BIN" "$ORB_VOCAB" "$IN/orbslam3.yaml" "$IN") >"$LOG" 2>&1 || RC=$?
-        if [[ $RC == 0 && -s "$OUT/KeyFrameTrajectory.txt" ]]; then
+        if [[ $RC == 0 && -s "$OUT/FrameTrajectory_euroc.txt" ]]; then
             python3 "$SCRIPTS/orb_poses.py" --prepared "$IN" --run-dir "$OUT" >>"$LOG" 2>&1 || RC=$?
         fi
         ;;
