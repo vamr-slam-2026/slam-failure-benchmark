@@ -92,3 +92,110 @@ sequences:
     calibration: {source: sensor_yaml, file: mav0/cam0/sensor.yaml}
     T_body_cam: auto
     fps: 20
+
+  # ------------------------------------------------------------------ TUM RGB-D freiburg1 (RGB only)
+  # Calibration: 'Freiburg 1 RGB' from the TUM file_formats page (raw images are distorted).
+  - dataset: tumRGBD
+    sequence: fr1_360
+    path: tumRGBD/rgbd_dataset_freiburg1_360
+    format: tum
+    images: rgb.txt
+    gt: groundtruth.txt
+    calibration:
+      source: inline
+      model: radtan
+      width: 640
+      height: 480
+      intrinsics: [517.306408, 516.469215, 318.643040, 255.313989]
+      distortion: [0.262383, -0.953104, -0.005358, 0.002628, 1.163314]
+    fps: 30
+
+  - dataset: tumRGBD
+    sequence: fr1_desk
+    path: tumRGBD/rgbd_dataset_freiburg1_desk
+    format: tum
+    images: rgb.txt
+    gt: groundtruth.txt
+    calibration:
+      source: inline
+      model: radtan
+      width: 640
+      height: 480
+      intrinsics: [517.306408, 516.469215, 318.643040, 255.313989]
+      distortion: [0.262383, -0.953104, -0.005358, 0.002628, 1.163314]
+    fps: 30
+
+  - dataset: tumRGBD
+    sequence: fr1_desk2
+    path: tumRGBD/rgbd_dataset_freiburg1_desk2
+    format: tum
+    images: rgb.txt
+    gt: groundtruth.txt
+    calibration:
+      source: inline
+      model: radtan
+      width: 640
+      height: 480
+      intrinsics: [517.306408, 516.469215, 318.643040, 255.313989]
+      distortion: [0.262383, -0.953104, -0.005358, 0.002628, 1.163314]
+    fps: 30
+
+  - dataset: tumRGBD
+    sequence: fr1_floor
+    path: tumRGBD/rgbd_dataset_freiburg1_floor
+    format: tum
+    images: rgb.txt
+    gt: groundtruth.txt
+    calibration:
+      source: inline
+      model: radtan
+      width: 640
+      height: 480
+      intrinsics: [517.306408, 516.469215, 318.643040, 255.313989]
+      distortion: [0.262383, -0.953104, -0.005358, 0.002628, 1.163314]
+    fps: 30
+
+  - dataset: tumRGBD
+    sequence: fr1_room
+    path: tumRGBD/rgbd_dataset_freiburg1_room
+    format: tum
+    images: rgb.txt
+    gt: groundtruth.txt
+    calibration:
+      source: inline
+      model: radtan
+      width: 640
+      height: 480
+      intrinsics: [517.306408, 516.469215, 318.643040, 255.313989]
+      distortion: [0.262383, -0.953104, -0.005358, 0.002628, 1.163314]
+    fps: 30
+
+  - dataset: tumRGBD
+    sequence: fr1_rpy
+    path: tumRGBD/rgbd_dataset_freiburg1_rpy
+    format: tum
+    images: rgb.txt
+    gt: groundtruth.txt
+    calibration:
+      source: inline
+      model: radtan
+      width: 640
+      height: 480
+      intrinsics: [517.306408, 516.469215, 318.643040, 255.313989]
+      distortion: [0.262383, -0.953104, -0.005358, 0.002628, 1.163314]
+    fps: 30
+
+  - dataset: tumRGBD
+    sequence: fr1_xyz
+    path: tumRGBD/rgbd_dataset_freiburg1_xyz
+    format: tum
+    images: rgb.txt
+    gt: groundtruth.txt
+    calibration:
+      source: inline
+      model: radtan
+      width: 640
+      height: 480
+      intrinsics: [517.306408, 516.469215, 318.643040, 255.313989]
+      distortion: [0.262383, -0.953104, -0.005358, 0.002628, 1.163314]
+    fps: 30
