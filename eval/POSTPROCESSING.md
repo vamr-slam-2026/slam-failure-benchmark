@@ -1,0 +1,169 @@
+# Post-processing (ORB-SLAM3)
+
+What the evaluation of one ORB-SLAM3 run produces, and how. DROID-SLAM and MASt3R-SLAM will get
+their own pipeline later; system-independent parts (sequence signals, alignment) are shared.
+
+Code: `eval/sequence_signals.py` (per sequence) and `eval/orbslam3/` (per run, across runs).
+
+## Input
+
+One run folder written by `mono_tum` (vamr fork, see `systems/ORB_SLAM3/CHANGES.md`):
+
+| file | content |
+|---|---|
+| `poses_per_image.csv` | one row per input image: state, map id (active map), pose as returned at this frame (camera-to-world), keyframe flag, feature / match / inlier counts, track time, events |
+| `traj_final.txt` + `traj_final_maps.csv` | all frames, every map, end of run (after loop closing / global BA), TUM; final map id per pose |
+| `traj_kf.txt` + `traj_kf_maps.csv` | keyframes, same |
+| `meta.json` | run information and totals (`run_one.sh` adds commits, settings hash, dataset, sequence) |
+| `stdout.log` | console output |
+
+Plus the prepared sequence (`rgb.txt`, `gt_tum.txt`, images) and its `sequence_signals.csv`.
+
+## Conventions
+
+- **x-axis = frame index** of the original image sequence (`rgb.txt` order). Timestamps [s] are
+  always kept as a column; plots show the frame index, with seconds on a secondary top axis.
+  Windows are defined in seconds and converted via the timestamps.
+- **GT at image timestamps**: position linear, rotation slerp, only between GT samples at most
+  `--gt-max-gap` apart (default 0.1 s); otherwise NaN. No interpolation between sparse control
+  points (LaMAria control points belong to the official cvg/lamaria evaluation only).
+- **Poses** camera-to-world. **Sim(3) alignment** (Umeyama, with scale) for monocular.
+- **Maps**: every final map (map id at the end of the run, so merged maps count as one) is aligned
+  on its own: a new map has its own frame and scale, one alignment over several maps is meaningless.
+  Maps with fewer than 10 poses with GT are not aligned (NaN). The **headline** is the largest
+  final map; per-map values and pooled values are kept.
+- **Trajectories**: `final` (headline), `kf` (keyframes, own alignment), `online` (pose returned at
+  each frame, aligned per online map id). Every output states which one and the scale `s`.
+- **No filtering / no failure labels** in this version: all poses are used as logged. The tools
+  give values and plots to analyse sequences; labelling is manual (episode labels table).
+- Sequence-only signals (GT motion, image statistics) are computed once per sequence.
+
+## 1. Sequence signals — `sequence_signals.csv` (per sequence)
+
+Computed with `python -m eval.sequence_signals --prepared <prepared seq dir>` next to the data
+(Euler), written to `<prepared>/sequence_signals.csv` and copied to
+`signals/<dataset>/<sequence>.csv` in the repo, so plots work without the data.
+
+| column | definition |
+|---|---|
+| `frame_idx, timestamp, image_file` | from `rgb.txt` |
+| `gt_valid` | GT available at this image (see conventions) |
+| `gt_tx … gt_qw` | GT pose at the image timestamp |
+| `gt_v_mps` | linear speed, central difference over ±0.05 s of GT |
+| `gt_w_dps` | angular speed [deg/s], same window |
+| `gt_rot_dominance` | `w[rad/s] / max(v[m/s], 0.05)`, capped at 100 (high = rotation without translation, no parallax) |
+| `brightness` | mean intensity in the valid region |
+| `brightness_change` | `brightness - brightness(previous image)` |
+| `saturated_pct, black_pct` | % of valid pixels ≥ 250 / ≤ 5 |
+| `blur_lapvar` | variance of the Laplacian in the valid region |
+| `blur_rel_seq` | `blur_lapvar / median over the sequence` |
+| `blur_rel_local` | `blur_lapvar / running median over ±1 s` (sudden blur; less confused with low texture) |
+| `fast_count` | FAST corners (threshold 20, non-max suppression) in the valid region |
+| `fast_rel_seq` | `fast_count / median over the sequence` |
+| `grad_mean` | mean Sobel gradient magnitude in the valid region |
+
+Valid region: images are undistorted, so black borders are excluded: pixels that are non-zero in at
+least one of 30 sampled images, eroded by 3 px.
+
+## 2. Per-frame table — `eval/frames_eval.csv` (per run)
+
+One row per input image, NaN/empty where not available.
+
+| column | definition |
+|---|---|
+| `frame_idx, timestamp, image_file` | |
+| `state, map_id_online, pose_valid, is_keyframe, events` | from `poses_per_image.csv` |
+| `map_id_final, in_final` | final map of this frame in `traj_final` (empty if not in it) |
+| `ate_final_m` | position error of the aligned `traj_final` pose |
+| `ate_online_m` | same for the online pose (aligned per online map) |
+| `online_final_diff_m` | distance between aligned online and aligned final position (how much loop closing / BA moved the frame) |
+| `rpe_trans_m, rpe_rot_deg` | relative pose error of `traj_final` between this pose and the previous **valid** pose of the same final map, scale-corrected by the map's alignment |
+| `rpe_gap_frames, rpe_dt_s, rpe_spans_gap` | frame gap and time to that pose; `spans_gap` = gap > 1 frame (such pairs are kept but marked, no fake spikes) |
+| `rpe_trans_mpm` | `rpe_trans_m / GT path length` between the two poses [m/m] |
+| `rpe_rot_dps` | `rpe_rot_deg / rpe_dt_s` [deg/s] |
+| `rpe_trans_mpm_med, rpe_rot_dps_med` | running median over ±1 s |
+| `rpe_ratio` | `max(rpe_trans_mpm / med_seq, rpe_rot_dps / med_seq)` with sequence medians: a value for plots and episode detection, not a filter |
+| `scale_t` | windowed scale: Sim(3) of `traj_final` vs GT in 5 s windows with 50 % overlap, only windows with GT path ≥ 0.5 m and ≥ 10 poses; relative to the map's global scale (1 = consistent); per frame the median of the windows containing it |
+| `n_features, n_matches, n_inliers, f2f_method, n_matches_f2f, n_inliers_f2f, track_time_ms` | from `poses_per_image.csv` |
+| sequence signals | all columns of section 1 except the GT pose |
+
+## 3. Run metrics — `eval/metrics.json` (per run)
+
+- `ate.{final,kf,online}`: for the largest map and per map: `rmse, mean, median, max, n, scale,
+  map_id, n_frames`; plus `pooled_rmse` over all aligned maps.
+- `coverage`: share of images with a valid online pose, in `traj_final`, in the largest final map,
+  and with GT; frame index and time of the first initialisation.
+- `rpe_1s`, `rpe_1m`: on `traj_final` (same map, scale-corrected), pairs 1 s / 1 m (GT path) apart:
+  trans [m/m] and rot [deg/s] for 1 s, trans [m] and rot [deg] for 1 m: `mean, median, max, n`.
+- `rpe_consecutive`: same statistics for the per-frame `rpe_trans_mpm`, `rpe_rot_dps`.
+- `scale_drift`: `min, max, max/min` of `scale_t`.
+- `counts`: `recently_lost`, `tracking_lost`, `new_maps`, `loop_closures`, `map_merges`, `resets`
+  (from events), `maps_final`, `keyframes`.
+- `evaluated`: `{"headline": "final", "alignment": "sim3 per final map"}`.
+- `ok`: the run finished and the largest final map could be aligned (used for "x/N successful").
+
+## 4. Episodes — `eval/episodes.csv` (per run)
+
+Analysis aid, not a label. Detection (all thresholds are arguments):
+- **start**: first frame with `state` not OK (after the first initialisation), a `new_map` event,
+  or `rpe_ratio > 5`.
+- **end**: `state` OK and `rpe_ratio ≤ 5` for 1 s; no recovery → sequence end.
+- Not initialised for > 2 s at the start → one `init` episode.
+- Episodes closer than 1 s are merged. Context: 2 s before, 1 s after (frame range stored).
+
+Per episode: `episode_id, frame_start, frame_end, t_start, t_end, duration_s, ctx_start, ctx_end,
+recovered, states, events, max_rpe_ratio, max_gt_w_dps, max_gt_rot_dominance, min_n_inliers,
+min_blur_rel_local, max_abs_brightness_change, min_fast_rel_seq, suggested_causes`.
+`suggested_causes` from thresholds relative to the sequence (suggestions only): `pure_rotation`
+(rot dominance > 10), `fast_motion` (angular speed > 90th percentile of the sequence), `blur`
+(`blur_rel_local < 0.5`), `exposure_change` (|brightness change| > 15), `low_light` (brightness <
+10th percentile and < 40), `low_texture` (`fast_rel_seq < 0.4`).
+
+**Labels table** — `results/orbslam3/episode_labels.csv`, one row per episode of all runs, filled
+by hand (existing rows are never overwritten): `episode_id, system, sequence, run, frame_start,
+frame_end, t_start, t_end, recovered, failure_type, primary_cause, secondary_causes, notes`.
+`failure_type ∈ {init_failure, tracking_loss, pose_jump, scale_drift, drift}`;
+causes `∈ {pure_rotation, fast_motion, blur, low_light, exposure_change, low_texture,
+dynamic_object, repetitive_texture, other}`.
+
+Videos / image overlays per episode: not in this version (can be built on `episodes.csv`).
+
+## 5. Figures (per run, `eval/`)
+
+- `timeline.png` — x = frame index (top axis seconds), stacked panels: (1) `rpe_rot_dps` and
+  `rpe_trans_mpm` with running medians (log); (2) GT linear and angular speed; (3) `blur_rel_local`,
+  brightness change, `fast_rel_seq`; (4) features, matches, inliers; (5) `scale_t`; (6) tracking
+  state band (+ map changes). Vertical lines at `tracking_lost`, `new_map`, `loop_closure`,
+  `map_merge`, `reset`; episodes shaded. Title: sequence, run, trajectory, ATE final / kf.
+- `trajectory.png` — top view (x–y) GT and aligned `traj_final` (each map aligned on its own):
+  left coloured by ATE, right by tracking state; start, losses, new maps and loop closures marked;
+  gaps stay visible.
+- `ate.png` — ATE (final, online) over frame index, state band as background, RMSE dashed.
+
+## 6. Across runs and sequences
+
+`python -m eval.orbslam3.aggregate --results-root results/orbslam3` → `summary_runs.csv` (one row per
+run) and `summary.csv` / `summary.md` (one row per sequence): median over runs of the metrics,
+`x/N successful` (`ok`), N = number of runs found (5 in the benchmark, any N works).
+
+Later (when more systems exist): conditional statistics (frames binned by angular speed, blur,
+brightness change, texture → median normalised RPE and share of frames in episodes, with counts per
+bin), shared vs system-specific episodes.
+
+## 7. Checks
+
+`python -m eval.orbslam3.check_outputs <run dir>` validates the raw outputs before evaluation: row
+count = images, timestamps monotonic, quaternions unit norm, valid poses finite, `traj_final` /
+`traj_kf` timestamps are images and match their map sidecars, keyframe poses equal `traj_final` at
+the same timestamps, state-derived events consistent with the state sequence, totals equal
+`meta.json`.
+
+## Commands
+
+```bash
+python -m eval.sequence_signals --prepared $PREPARED_ROOT/euroc/MH_04_difficult --copy-to signals/euroc/MH_04_difficult.csv
+python -m eval.orbslam3.check_outputs results/orbslam3/euroc/MH_04_difficult/run_1
+python -m eval.orbslam3.postprocess --run-dir results/orbslam3/euroc/MH_04_difficult/run_1 \
+    --prepared $PREPARED_ROOT/euroc/MH_04_difficult
+python -m eval.orbslam3.aggregate --results-root results/orbslam3
+```
