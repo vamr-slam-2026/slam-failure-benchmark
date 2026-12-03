@@ -75,6 +75,8 @@ One row per input image, NaN/empty where not available.
 | `state, map_id_online, pose_valid, is_keyframe, events` | from `poses_per_image.csv` |
 | `map_id_final, in_final` | final map of this frame in `traj_final` (empty if not in it) |
 | `ate_final_m` | position error of the aligned `traj_final` pose |
+| `ate_kf_m` | same for keyframes (`traj_kf`, own alignment); NaN on other frames |
+| `al_tx, al_ty, al_tz` | aligned `traj_final` position (for plots) |
 | `ate_online_m` | same for the online pose (aligned per online map) |
 | `online_final_diff_m` | distance between aligned online and aligned final position (how much loop closing / BA moved the frame) |
 | `rpe_trans_m, rpe_rot_deg` | relative pose error of `traj_final` between this pose and the previous **valid** pose of the same final map, scale-corrected by the map's alignment |
@@ -85,7 +87,7 @@ One row per input image, NaN/empty where not available.
 | `rpe_ratio` | `max(rpe_trans_mpm / med_seq, rpe_rot_dps / med_seq)` with sequence medians: a value for plots and episode detection, not a filter |
 | `scale_t` | windowed scale: Sim(3) of `traj_final` vs GT in 5 s windows with 50 % overlap, only windows with GT path ≥ 0.5 m and ≥ 10 poses; relative to the map's global scale (1 = consistent); per frame the median of the windows containing it |
 | `n_features, n_matches, n_inliers, f2f_method, n_matches_f2f, n_inliers_f2f, track_time_ms` | from `poses_per_image.csv` |
-| sequence signals | all columns of section 1 except the GT pose |
+| sequence signals | all columns of section 1 except the GT orientation (`gt_tx, gt_ty, gt_tz` kept) |
 
 ## 3. Run metrics — `eval/metrics.json` (per run)
 
@@ -131,9 +133,9 @@ Videos / image overlays per episode: not in this version (can be built on `episo
 ## 5. Figures (per run, `eval/`)
 
 - `timeline.png` — x = frame index (top axis seconds), stacked panels: (1) `rpe_rot_dps` and
-  `rpe_trans_mpm` with running medians (log); (2) GT linear and angular speed; (3) `blur_rel_local`,
-  brightness change, `fast_rel_seq`; (4) features, matches, inliers; (5) `scale_t`; (6) tracking
-  state band (+ map changes). Vertical lines at `tracking_lost`, `new_map`, `loop_closure`,
+  (2) `rpe_trans_mpm` with running medians (log; pairs spanning a gap marked); (3) GT linear and
+  angular speed; (4) `blur_rel_local`, `fast_rel_seq`, brightness change; (5) features, matches,
+  inliers; (6) `scale_t`; (7) tracking state band (+ map changes). Vertical lines at `tracking_lost`, `new_map`, `loop_closure`,
   `map_merge`, `reset`; episodes shaded. Title: sequence, run, trajectory, ATE final / kf.
 - `trajectory.png` — top view (x–y) GT and aligned `traj_final` (each map aligned on its own):
   left coloured by ATE, right by tracking state; start, losses, new maps and loop closures marked;

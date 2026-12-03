@@ -12,6 +12,8 @@ Forks live in `systems/` (git submodules, `vamr` branch). All trajectories use T
 | `configs/sequences.yaml` | sequences: raw path, format, frame list, GT, calibration |
 | `scripts/convert/prepare_sequence.py` | raw sequence -> undistorted pinhole images + `rgb.txt`, calibs, `gt_tum.txt` |
 | `eval/` | GT conversion, evaluation (ATE/RPE/coverage, raw + filtered), RPE timeline, spike frame export, aggregation |
+| `eval/orbslam3/`, `eval/sequence_signals.py` | ORB-SLAM3 post-processing (per-frame table, metrics, episodes, figures): see `eval/POSTPROCESSING.md` |
+| `signals/` | per-sequence signals (GT motion, image statistics), copies of `<prepared>/sequence_signals.csv` |
 | `jobs/` | Euler/SLURM: `common.sh`, `run.sbatch`, `runs.csv`, `submit_all.sh`, `download_on_euler.sh`, `scripts/` |
 
 ## Working with the SLAM systems (submodules)

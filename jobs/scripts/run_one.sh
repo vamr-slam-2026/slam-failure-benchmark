@@ -3,6 +3,7 @@
 #
 #   jobs/scripts/run_one.sh SYSTEM DATASET SEQUENCE
 #   SYSTEM in: orbslam3 | droid | mast3r | dpvo
+#   RUN_ID=<n> (optional): write to .../<sequence>/run_<n>/ (repeated runs)
 #
 # Input : $PREPARED_ROOT/<dataset>/<sequence>/ (scripts/convert/prepare_sequence.py)
 # Output: $RESULTS_ROOT/<system>/<dataset>/<sequence>/
@@ -10,6 +11,8 @@
 #           status.txt    key=value: status (ok|failed|no_trajectory|timeout), exit_code, runtime_s, ...
 #           log.txt       stdout/stderr of the system
 #           results.json  eval/evaluate.py output (if GT is available)
+# orbslam3 (vamr mono_tum, see eval/POSTPROCESSING.md): poses_per_image.csv, traj_final.txt, traj_kf.txt,
+#           *_maps.csv, meta.json, stdout.log, ORB-SLAM3's own files; evaluation in eval/
 set -uo pipefail
 if [[ $# -lt 3 ]]; then
     echo "usage: $0 SYSTEM DATASET SEQUENCE" >&2
@@ -23,12 +26,16 @@ export REPO_ROOT
 source "$REPO_ROOT/jobs/common.sh"
 
 IN="$PREPARED_ROOT/$DATASET/$SEQ"
-OUT="$RESULTS_ROOT/$SYSTEM/$DATASET/$SEQ"
+OUT="$RESULTS_ROOT/$SYSTEM/$DATASET/$SEQ${RUN_ID:+/run_$RUN_ID}"
 SCRIPTS="$REPO_ROOT/jobs/scripts"
 mkdir -p "$OUT"
 LOG="$OUT/log.txt"
 STATUS="$OUT/status.txt"
 TRAJ="$OUT/traj.txt"
+if [[ "$SYSTEM" == orbslam3 ]]; then
+    LOG="$OUT/stdout.log"
+    TRAJ="$OUT/traj_final.txt"
+fi
 rm -f "$TRAJ" "$OUT/results.json"
 
 if [[ ! -f "$IN/rgb.txt" ]]; then
@@ -65,18 +72,22 @@ RC=0
 case "$SYSTEM" in
     orbslam3)
         SYS_COMMIT=$(sys_commit "$SYSTEMS_DIR/ORB_SLAM3")
-        # mono_tum (vamr fork) reads <seq>/rgb.txt and writes KeyFrameTrajectory.txt, FrameStates.txt and
-        # FrameTrajectory_euroc.txt into the cwd; orb_poses.py turns the per-frame files into traj.txt,
-        # lost.txt and poses_per_image.csv.
-        # It opens a Pangolin viewer -> needs a display: use xvfb-run if present.
-        # TODO(vamr fork): headless flag.
-        rm -f "$OUT"/{KeyFrameTrajectory,FrameStates,FrameTrajectory_euroc,lost}.txt "$OUT/poses_per_image.csv"
-        WRAP=()
-        if [[ -z "${DISPLAY:-}" ]] && command -v xvfb-run >/dev/null; then WRAP=(xvfb-run -a); fi
-        (cd "$OUT" && "${WRAP[@]}" "$ORB_MONO_BIN" "$ORB_VOCAB" "$IN/orbslam3.yaml" "$IN") >"$LOG" 2>&1 || RC=$?
-        if [[ $RC == 0 && -s "$OUT/FrameTrajectory_euroc.txt" ]]; then
-            python3 "$SCRIPTS/orb_poses.py" --prepared "$IN" --run-dir "$OUT" >>"$LOG" 2>&1 || RC=$?
-        fi
+        # mono_tum (vamr fork, headless): reads <seq>/rgb.txt, writes everything into $OUT.
+        rm -rf "$OUT"/{poses_per_image.csv,traj_final.txt,traj_final_maps.csv,traj_kf.txt,traj_kf_maps.csv} \
+               "$OUT"/{meta.json,KeyFrameTrajectory.txt,FrameTrajectory_euroc.txt} "$OUT/eval"
+        "$ORB_MONO_BIN" --vocab "$ORB_VOCAB" --settings "$IN/orbslam3.yaml" --sequence_dir "$IN" \
+            --output_dir "$OUT" --no_viewer 2>&1 | tee "$LOG"
+        RC=${PIPESTATUS[0]}
+        # add what mono_tum does not know to meta.json (standard library only)
+        [[ -f "$OUT/meta.json" ]] && python3 - "$OUT/meta.json" "$DATASET" "$SEQ" "$SYS_COMMIT" \
+            "$(sys_commit "$REPO_ROOT")" "$IN/orbslam3.yaml" "${SLURM_JOB_ID:-}" "${RUN_ID:-}" <<'PY'
+import hashlib, json, sys
+p, ds, seq, sc, bc, settings, job, run = sys.argv[1:]
+m = json.load(open(p))
+m.update(dataset=ds, sequence=seq, system_commit=sc, bench_commit=bc, slurm_job_id=job, run_id=run,
+         settings_sha256=hashlib.sha256(open(settings, "rb").read()).hexdigest())
+json.dump(m, open(p, "w"), indent=2)
+PY
         ;;
     droid)
         SYS_COMMIT=$(sys_commit "$SYSTEMS_DIR/DROID-SLAM")
@@ -116,7 +127,17 @@ echo "[run_one] $SYSTEM $DATASET/$SEQ -> $STATE (rc=$RC, $((END - START)) s)"
 tail -n 20 "$LOG" 2>/dev/null | sed 's/^/  | /'
 
 # --------------------------------------------------------------------------- evaluate
-if [[ -f "$IN/gt_tum.txt" ]] && conda_activate "$CONDA_ENV_EVAL"; then
+if [[ "$SYSTEM" == orbslam3 && -f "$OUT/poses_per_image.csv" ]] && conda_activate "$CONDA_ENV_EVAL"; then
+    # sequence signals once per sequence, next to the data, copied into the repo (signals/)
+    if [[ ! -f "$IN/sequence_signals.csv" ]]; then
+        (cd "$REPO_ROOT" && python -m eval.sequence_signals --prepared "$IN" \
+            --copy-to "$REPO_ROOT/signals/$DATASET/$SEQ.csv") || echo "[run_one] sequence signals failed" >&2
+    fi
+    (cd "$REPO_ROOT" && python -m eval.orbslam3.check_outputs "$OUT" --prepared "$IN") \
+        || echo "[run_one] output check failed" >&2
+    (cd "$REPO_ROOT" && python -m eval.orbslam3.postprocess --run-dir "$OUT" --prepared "$IN") \
+        || echo "[run_one] post-processing failed" >&2
+elif [[ -f "$IN/gt_tum.txt" ]] && conda_activate "$CONDA_ENV_EVAL"; then
     EXTRA=()
     [[ -f "$OUT/lost.txt" ]] && EXTRA+=(--lost "$OUT/lost.txt")
     [[ "$DATASET" == lamaria ]] && EXTRA+=(--interpolate)   # sparse pseudo-GT
