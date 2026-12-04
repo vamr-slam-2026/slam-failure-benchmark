@@ -1,0 +1,5 @@
+ORB-SLAM3, median over runs (ATE/RPE/scale over successful runs only). ATE: largest final map, Sim(3), traj_final / traj_kf.
+
+| dataset | sequence | successful | ate_final_rmse | ate_kf_rmse | coverage_final | coverage_largest_map | maps_final | tracking_lost | loop_closures | episodes |
+|---|---|---|---|---|---|---|---|---|---|---|
+| euroc | MH_01_easy | 5/5 | 0.018 | 0.023 | 1.000 | 1.000 | 1.000 | 0.000 | 0.000 | 21.000 |
