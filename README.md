@@ -1,7 +1,7 @@
 # slam-failure-benchmark
 
 Benchmark of monocular SLAM failures (ORB-SLAM3, DROID-SLAM, MASt3R-SLAM; DPVO optional) on
-12 sequences from EuRoC, TUM RGB-D, TartanAir, LaMAria, UZH-FPV and Bonn Dynamic.
+sequences from TUM RGB-D, EuRoC, ETH3D, LaMAria, UZH-FPV and Bonn Dynamic.
 Forks live in `systems/` (git submodules, `vamr` branch). All trajectories use TUM format
 (`timestamp tx ty tz qx qy qz qw`).
 
@@ -11,10 +11,181 @@ Forks live in `systems/` (git submodules, `vamr` branch). All trajectories use T
 |---|---|
 | `configs/sequences.yaml` | sequences: raw path, format, frame list, GT, calibration |
 | `scripts/convert/prepare_sequence.py` | raw sequence -> undistorted pinhole images + `rgb.txt`, calibs, `gt_tum.txt` |
-| `eval/` | GT conversion, evaluation (ATE/RPE/coverage, raw + filtered), RPE timeline, spike frame export, aggregation |
+| `jobs/scripts/run_one.sh` | runs one system on one prepared sequence (and starts the evaluation when the eval env can be activated) |
+| `jobs/common.sh` | paths, conda envs and system binaries used by `run_one.sh` (every variable can be overridden) |
+| `jobs/scripts/{droid,mast3r,dpvo}_run.py` | wrappers that run DROID-SLAM / MASt3R-SLAM / DPVO and write a TUM trajectory |
+| `eval/` | generic evaluation from a TUM trajectory (ATE/RPE/coverage, RPE timeline, spike frame export, aggregation) |
 | `eval/orbslam3/`, `eval/sequence_signals.py` | ORB-SLAM3 post-processing (per-frame table, metrics, episodes, figures): see `eval/POSTPROCESSING.md` |
-| `signals/` | per-sequence signals (GT motion, image statistics), copies of `<prepared>/sequence_signals.csv` |
-| `jobs/` | Euler/SLURM: `common.sh`, `run.sbatch`, `runs.csv`, `submit_all.sh`, `download_on_euler.sh`, `scripts/` |
+| `signals/<dataset>/<sequence>.csv` | per-sequence signals (GT motion, image statistics), copies of `<prepared>/sequence_signals.csv` |
+| `results/<system>/<dataset>/<sequence>/run_<n>/` | run outputs and evaluation; `results/old/` holds the runs of the previous pipeline |
+
+## Pipeline overview
+
+```
+raw sequence ──prepare_sequence.py──> prepared sequence ──run_one.sh──> run folder ──post-processing──> eval/ + summary
+$DATA_ROOT/raw/<path>                 $PREPARED_ROOT/<dataset>/<seq>/    results/<system>/<dataset>/<seq>/run_<n>/
+```
+
+1. **Prepare** (once per sequence): undistort the images to pinhole, write the frame list,
+   calibrations for every system and the ground truth in TUM format.
+2. **Run** a system on the prepared sequence: `run_one.sh` (5 runs per sequence, `RUN_ID=1..5`).
+3. **Post-process** each run: ORB-SLAM3 has its own pipeline (`eval/orbslam3/`), the other systems
+   use the generic `eval/evaluate.py`.
+4. **Aggregate** over runs and sequences.
+
+### Paths
+
+`jobs/common.sh` reads these variables. Its defaults point to `$SCRATCH` (a cluster variable), so
+set them locally; `DATA_ROOT` must be set, otherwise `run_one.sh` stops with
+`SCRATCH: unbound variable`.
+
+| variable | meaning | example |
+|---|---|---|
+| `DATA_ROOT` | contains `raw/` (downloaded datasets) | `/mnt/d/VAMR - Monocular SLAM benchmark` |
+| `PREPARED_ROOT` | prepared sequences, `<dataset>/<sequence>/` (default `$DATA_ROOT/prepared`) | `/mnt/d/VAMR - Monocular SLAM benchmark/Undistorted` |
+| `RESULTS_ROOT` | run outputs (use the repo's `results/`) | `$PWD/results` |
+| `LOG_ROOT` | job logs | any writable folder |
+
+The prepared images can stay on an external drive: every step reads them in place, nothing is copied.
+
+## Setup
+
+```bash
+git clone --recursive git@github.com:vamr-slam-2026/slam-failure-benchmark.git
+cd slam-failure-benchmark
+
+# evaluation + preparation (Python venv in the repo)
+python3 -m venv .venv && .venv/bin/pip install -r requirements-eval.txt
+
+# ORB-SLAM3 (vamr fork): builds the libraries, the vocabulary and Examples/Monocular/mono_tum
+cd systems/ORB_SLAM3 && ./build.sh && cd ../..
+```
+
+DROID-SLAM, MASt3R-SLAM and DPVO need their own conda environments (names in `jobs/common.sh`:
+`droidenv`, `mast3r-slam`, `dpvo`; conda root `CONDA_ROOT`, default `~/miniforge3`) and weights
+(`DROID_WEIGHTS`, `DPVO_WEIGHTS`). Follow the install instructions of each fork.
+
+## 1. Prepare a sequence (undistortion)
+
+```bash
+.venv/bin/python scripts/convert/prepare_sequence.py --data-root $DATA_ROOT \
+    --dataset euroc --sequence MH_04_difficult      # or --all; --force to overwrite
+```
+
+Reads `$DATA_ROOT/raw/<path>` as described by the sequence's entry in `configs/sequences.yaml`
+(format, frame list, GT file, calibration, `T_body_cam`, fps; the file's header explains every
+field). To add a sequence, add an entry there. Writes `$DATA_ROOT/prepared/<dataset>/<sequence>/`:
+
+| file | content | used by |
+|---|---|---|
+| `rgb/000000.png ...` | undistorted pinhole images (symlinks if the input is already pinhole) | all systems |
+| `rgb.txt` | `timestamp rgb/000000.png`, 3 header lines | all systems, evaluation |
+| `orbslam3.yaml` | ORB-SLAM3 monocular settings (pinhole, no distortion, fps) | ORB-SLAM3 |
+| `calib.txt` | `fx fy cx cy` | DROID-SLAM, DPVO |
+| `mast3r_calib.yaml` | width, height, calibration | MASt3R-SLAM |
+| `gt_tum.txt` | ground truth in TUM format, moved to the camera frame where an extrinsic is known (`eval/gt_convert.py`) | evaluation |
+| `meta.yaml` | config entry, raw path, input calibration, output `K_out`, frame and GT counts | reference |
+
+Every system gets the same undistorted images and a distortion-free calibration.
+
+## 2. Run a system
+
+```bash
+export DATA_ROOT=... PREPARED_ROOT=... RESULTS_ROOT=$PWD/results LOG_ROOT=/tmp/slam-logs
+for r in 1 2 3 4 5; do
+  RUN_ID=$r bash jobs/scripts/run_one.sh orbslam3 euroc MH_04_difficult
+done
+```
+
+`run_one.sh SYSTEM DATASET SEQUENCE` with `SYSTEM` in `orbslam3 | droid | mast3r | dpvo` reads
+`$PREPARED_ROOT/<dataset>/<sequence>/` and writes to
+`$RESULTS_ROOT/<system>/<dataset>/<sequence>/run_<RUN_ID>/` (without `RUN_ID` directly into the
+sequence folder). Every run writes `status.txt` (`status=ok|failed|no_trajectory`, exit code,
+runtime, host, system and repo commits, number of poses and frames). What the system itself writes
+depends on the system:
+
+| system | what runs | outputs in the run folder |
+|---|---|---|
+| `orbslam3` | `systems/ORB_SLAM3/Examples/Monocular/mono_tum --vocab --settings <prepared>/orbslam3.yaml --sequence_dir <prepared> --output_dir <run> --no_viewer`. Frames are fed at the camera rate, so a run takes about as long as the sequence. | `poses_per_image.csv` (per image: state, map id, online pose, keyframe flag, feature/match/inlier counts, track time, events), `traj_final.txt` + `traj_final_maps.csv` (all frames, all maps, after loop closing/BA), `traj_kf.txt` + `traj_kf_maps.csv` (keyframes), `meta.json` (totals; `run_one.sh` adds dataset, commits, settings hash, run id), `stdout.log`, ORB-SLAM3's own `KeyFrameTrajectory.txt` / `FrameTrajectory_euroc.txt`. Details: `systems/ORB_SLAM3/CHANGES.md`. |
+| `droid` | `jobs/scripts/droid_run.py` (env `droidenv`): streams `rgb.txt` with `calib.txt` through DROID-SLAM (`DROID_STRIDE`, default 1) | `traj.txt` (TUM, every processed frame, dataset timestamps), `log.txt` |
+| `mast3r` | `jobs/scripts/mast3r_run.py` (env `mast3r-slam`): runs upstream `main.py` with a loader for `rgb.txt` and `mast3r_calib.yaml` | `traj.txt` (TUM, **keyframes only**), `mast3r_raw/` (MASt3R-SLAM's own output), `log.txt` |
+| `dpvo` | `jobs/scripts/dpvo_run.py` (env `dpvo`): maps DPVO's frame indices back to the dataset timestamps | `traj.txt` (TUM), `log.txt` |
+
+After the run, `run_one.sh` activates the conda env `slambench-eval` and starts the post-processing
+of step 3 itself. Without conda (no `$CONDA_ROOT/etc/profile.d/conda.sh`) it prints
+`no conda at ...` and stops after the run; then run step 3 with the `.venv`.
+
+## 3. Post-processing
+
+### ORB-SLAM3
+
+Spec of every column, metric and figure: `eval/POSTPROCESSING.md`.
+
+```bash
+SEQ=euroc/MH_04_difficult
+P=$PREPARED_ROOT/$SEQ
+
+# a) sequence signals, once per sequence (GT motion, image statistics);
+#    writes $P/sequence_signals.csv and a copy into the repo
+.venv/bin/python -m eval.sequence_signals --prepared $P --copy-to signals/$SEQ.csv
+
+# b) per run: check the raw outputs, then evaluate
+for d in results/orbslam3/$SEQ/run_*; do
+  .venv/bin/python -m eval.orbslam3.check_outputs "$d" --prepared $P
+  .venv/bin/python -m eval.orbslam3.postprocess --run-dir "$d" --prepared $P
+done
+
+# c) across runs and sequences
+.venv/bin/python -m eval.orbslam3.aggregate --results-root results/orbslam3
+```
+
+| step | writes |
+|---|---|
+| `check_outputs` | nothing; exit code 1 if a check fails (row counts, timestamps, quaternions, map sidecars, totals vs `meta.json`) |
+| `postprocess` | `run_<n>/eval/`: `frames_eval.csv` (one row per image: state, map, ATE final/kf/online, RPE, windowed scale, counts, sequence signals), `metrics.json` (ATE per trajectory and map, coverage, RPE 1 s / 1 m, scale drift, event counts, `ok`), `episodes.csv` (detected failure episodes with suggested causes), `timeline.png`, `trajectory.png`, `ate.png` |
+| `aggregate` | `results/orbslam3/`: `summary_runs.csv` (one row per run), `summary.csv` / `summary.md` (one row per sequence, median over runs, `x/N successful`), `episode_labels.csv` (one row per episode, for manual labelling; existing rows are kept) |
+
+ATE is computed on `traj_final` after a Sim(3) alignment per final map; the headline is the
+largest map.
+
+### DROID-SLAM, MASt3R-SLAM, DPVO
+
+```bash
+SEQ=euroc/MH_04_difficult; P=$PREPARED_ROOT/$SEQ
+for d in results/droid/$SEQ/run_*; do
+  .venv/bin/python -m eval.evaluate --est $d/traj.txt --gt $P/gt_tum.txt --frames $P/rgb.txt \
+      --out $d/results.json --system droid --dataset euroc --sequence MH_04_difficult --plot
+  .venv/bin/python -m eval.plot_run --run-dir $d --prepared $P
+done
+.venv/bin/python -m eval.aggregate --results-root results
+```
+
+| step | writes |
+|---|---|
+| `eval.evaluate` | `results.json` (ATE, RPE, coverage; `raw` with all poses and `filtered` without lost poses and RPE spikes), `timeline.csv`, `timeline.png` with `--plot`. Add `--interpolate` for sparse GT (LaMAria). |
+| `eval.plot_run` | `trajectory.png`, `ate_per_image.png`, `rpe_per_image.png`, `errors_per_image.csv` |
+| `eval.aggregate` | `results/summary.csv` / `summary.md` (system x sequence table per metric) |
+| `eval.export_frames --results-root results --prepared-root $PREPARED_ROOT --out labeling` | images around every RPE spike + `labels_todo.csv` per run, for manual labelling |
+
+MASt3R-SLAM only saves keyframes, so its coverage counts keyframes, not frames.
+
+## Results layout
+
+```
+results/
+  orbslam3/
+    summary.csv  summary.md  summary_runs.csv  episode_labels.csv
+    <dataset>/<sequence>/run_<n>/
+      status.txt  meta.json  stdout.log  poses_per_image.csv  traj_final.txt ...
+      eval/  frames_eval.csv  metrics.json  episodes.csv  timeline.png  trajectory.png  ate.png
+  <droid|mast3r|dpvo>/<dataset>/<sequence>/run_<n>/
+      status.txt  log.txt  traj.txt  results.json  timeline.csv ...
+  old/   runs of the previous pipeline (eval.evaluate + eval.run_summary)
+signals/<dataset>/<sequence>.csv
+```
+
+Failure labels: ORB-SLAM3 episodes in `results/orbslam3/episode_labels.csv`; other systems in a
+copy of `eval/labels_template.csv` (`system,sequence,t_start,t_end,failure_type,cause,notes`).
 
 ## Working with the SLAM systems (submodules)
 
@@ -64,22 +235,8 @@ pointer on a branch and open a pull request:
     git commit -m "Update DROID-SLAM to vamr@<short-hash>: seed flag"
     git push -u origin systems/update-droid
 
+## Tests
 
-## Euler workflow
 ```bash
-bash jobs/download_on_euler.sh          # -> $SCRATCH/data/raw, then prepares $SCRATCH/data/prepared
-DRY_RUN=1 bash jobs/submit_all.sh       # check, then without DRY_RUN
-# each job: jobs/scripts/run_one.sh SYSTEM DATASET SEQ -> $SCRATCH/results/<system>/<dataset>/<seq>/
-EULER_USER=<nethz> bash jobs/scripts/sync_results.sh   # local ./results
-python -m eval.aggregate --results-root results          # results/summary.{csv,md}
-python -m eval.export_frames --results-root results --prepared-root <prepared> --out labeling
-```
-
-Labels go into a copy of `eval/labels_template.csv`
-(`system,sequence,t_start,t_end,failure_type,cause,notes`).
-
-## Local setup / tests
-```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements-eval.txt
-.venv/bin/python -m pytest        #with ROS sourced: env -u PYTHONPATH PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 ...
+.venv/bin/python -m pytest        # with ROS sourced: env -u PYTHONPATH PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 ...
 ```
