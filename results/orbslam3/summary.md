@@ -29,4 +29,5 @@ ORB-SLAM3, median over runs (ATE/RPE/scale over successful runs only). ATE: larg
 | uzhfpv | indoor_forward_3 | 5/5 | 0.047 | 0.035 | 0.885 | 0.885 | 1.000 | 0.000 | 1.000 | 9.000 |
 | uzhfpv | indoor_forward_5 | 5/5 | 0.045 | 0.030 | 0.947 | 0.947 | 1.000 | 0.000 | 1.000 | 5.000 |
 | uzhfpv | indoor_forward_6 | 5/5 | 0.109 | 0.088 | 0.875 | 0.875 | 1.000 | 0.000 | 1.000 | 9.000 |
+| uzhfpv | indoor_forward_7 | 5/5 | 1.322 | 0.895 | 0.854 | 0.854 | 1.000 | 0.000 | 0.000 | 8.000 |
 | uzhfpv | indoor_forward_9 | 5/5 | 0.260 | 0.208 | 0.929 | 0.929 | 1.000 | 0.000 | 0.000 | 7.000 |
