@@ -121,14 +121,14 @@ sequences:
     fps: 10                              # VERIFY
 
   # ------------------------------------------------------------------ UZH-FPV (Snapdragon, fisheye/equidistant)
-  # Sequence choice (indoor_forward_9, indoor_45_2) is a placeholder: any *_with_gt sequence works.
+  # Calibration: Kalibr camchain-imucam of the matching *_calib_snapdragon folder (cam0 = left).
   - dataset: uzhfpv
     sequence: indoor_forward_9
     path: uzhfpv/indoor_forward_9_snapdragon_with_gt
     format: uzhfpv
     images: left_images.txt
     gt: groundtruth.txt
-    calibration: {source: kalibr, file: ../indoor_forward_calib_snapdragon/camchain-imucam-*.yaml}  # VERIFY archive layout
+    calibration: {source: kalibr, file: ../indoor_forward_calib_snapdragon/camchain-imucam-*.yaml}
     T_body_cam: auto
     fps: 30
 
@@ -138,7 +138,7 @@ sequences:
     format: uzhfpv
     images: left_images.txt
     gt: groundtruth.txt
-    calibration: {source: kalibr, file: ../indoor_45_calib_snapdragon/camchain-imucam-*.yaml}  # VERIFY archive layout
+    calibration: {source: kalibr, file: ../indoor_45_calib_snapdragon/camchain-imucam-*.yaml}
     T_body_cam: auto
     fps: 30
 
