@@ -11,6 +11,10 @@ itself (DPVO: traj_final, MASt3R-SLAM: traj_kf). With --reference (trajectory of
 code, e.g. dpvo_run.py / mast3r_run.py --reference on the fork's base commit, same seed and
 settings), the ATE of that trajectory and the difference.
 
+Determinism (--determinism A B): two runs with the same seed and settings; reports whether
+poses_per_image.csv (timing columns ignored) and the trajectory files are identical, else the
+largest position difference.
+
 pose_valid rule: DPVO: pose_valid == 0 exactly on the NOT_INITIALIZED rows. MASt3R-SLAM: exactly
 on the INIT frame, the try_reloc frames and the RELOC frames without a successful relocalisation.
 """
@@ -79,13 +83,57 @@ def report(run: Path, prepared: Path, reference: Path | None) -> dict:
     return r
 
 
+TIMING_COLUMNS = ["track_time_ms", "backend_wait_ms"]
+
+
+def determinism(a: Path, b: Path) -> dict:
+    """Same seed twice: identical outputs? Timing columns are ignored."""
+    out = {"runs": [str(a), str(b)], "files": {}}
+    fa = pd.read_csv(a / "poses_per_image.csv", dtype=str, keep_default_na=False)
+    fb = pd.read_csv(b / "poses_per_image.csv", dtype=str, keep_default_na=False)
+    cols = [c for c in fa.columns if c not in TIMING_COLUMNS]
+    same = list(fa.columns) == list(fb.columns) and len(fa) == len(fb) and fa[cols].equals(fb[cols])
+    out["files"]["poses_per_image.csv"] = {"identical": bool(same)}
+    if not same and len(fa) == len(fb):
+        diff = [c for c in cols if c in fb and not fa[c].equals(fb[c])]
+        out["files"]["poses_per_image.csv"]["columns_differing"] = diff
+    for name in ("traj_final.txt", "traj_kf.txt", "traj_online.txt"):
+        pa, pb = a / name, b / name
+        if not (pa.exists() and pb.exists()):
+            continue
+        ta, tb = pa.read_text(), pb.read_text()
+        d = {"identical": ta == tb}
+        if ta != tb:
+            A = np.loadtxt(pa, ndmin=2)
+            B = np.loadtxt(pb, ndmin=2)
+            if A.shape == B.shape and A.size and np.allclose(A[:, 0], B[:, 0]):
+                d["max_position_diff_m"] = float(np.linalg.norm(A[:, 1:4] - B[:, 1:4], axis=1).max())
+            else:
+                d["poses"] = [len(A), len(B)]
+        out["files"][name] = d
+    out["identical"] = all(v["identical"] for v in out["files"].values())
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("runs", nargs="+", type=Path)
-    ap.add_argument("--prepared", required=True, type=Path)
+    ap.add_argument("runs", nargs="*", type=Path)
+    ap.add_argument("--prepared", type=Path, default=None)
+    ap.add_argument("--determinism", nargs=2, type=Path, metavar=("RUN_A", "RUN_B"),
+                    help="compare two runs with the same seed instead")
     ap.add_argument("--reference", nargs="*", default=[], help="RUN_DIR=TUM_FILE of the unmodified code")
     ap.add_argument("--json", type=Path, default=None)
     a = ap.parse_args(argv)
+    if a.determinism:
+        d = determinism(*a.determinism)
+        print(f"== determinism: {'identical' if d['identical'] else 'NOT identical'}")
+        for name, v in d["files"].items():
+            print(f"   {name}: {v}")
+        if a.json:
+            a.json.write_text(json.dumps(d, indent=2))
+        raise SystemExit(0)
+    if a.prepared is None or not a.runs:
+        ap.error("RUN_DIR ... and --prepared are needed (or --determinism A B)")
     refs = {Path(k).resolve(): Path(v) for k, v in (x.split("=", 1) for x in a.reference)}
     out = []
     for run in a.runs:
