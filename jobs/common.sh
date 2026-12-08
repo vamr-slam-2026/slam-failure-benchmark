@@ -43,7 +43,8 @@ export ORB_VOCAB="${ORB_VOCAB:-$SYSTEMS_DIR/ORB_SLAM3/Vocabulary/ORBvoc.txt}"
 export ORB_MONO_BIN="${ORB_MONO_BIN:-$SYSTEMS_DIR/ORB_SLAM3/Examples/Monocular/mono_tum}"
 export DROID_WEIGHTS="${DROID_WEIGHTS:-$SYSTEMS_DIR/DROID-SLAM/droid.pth}"
 export DPVO_WEIGHTS="${DPVO_WEIGHTS:-$SYSTEMS_DIR/DPVO/dpvo.pth}"
-export MAST3R_CONFIG="${MAST3R_CONFIG:-config/calib.yaml}"     # relative to the MASt3R-SLAM repo
+export MAST3R_CONFIG="${MAST3R_CONFIG:-config/eval_calib.yaml}"   # relative to the MASt3R-SLAM repo; single_thread, subsample 2
+export DPVO_OPTS="${DPVO_OPTS-LOOP_CLOSURE True}"                # DPV-SLAM with proximity loop closure
 
 # ---------------------------------------------------------------- misc
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-${SLURM_CPUS_PER_TASK:-4}}"

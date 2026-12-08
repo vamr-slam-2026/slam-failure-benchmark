@@ -11,8 +11,11 @@
 #           status.txt    key=value: status (ok|failed|no_trajectory|timeout), exit_code, runtime_s, ...
 #           log.txt       stdout/stderr of the system
 #           results.json  eval/evaluate.py output (if GT is available)
-# orbslam3 (vamr mono_tum, see eval/POSTPROCESSING.md): poses_per_image.csv, traj_final.txt, traj_kf.txt,
-#           *_maps.csv, meta.json, stdout.log, ORB-SLAM3's own files; evaluation in eval/
+# orbslam3, dpvo, mast3r (vamr forks, format eval/run_format.py, see eval/POSTPROCESSING.md):
+#           poses_per_image.csv, traj_final/kf(/online).txt, *_maps.csv, meta.json, stdout.log,
+#           ORB-SLAM3's own trajectory files; evaluation in eval/ (check_outputs + postprocess)
+#           dpvo: seed = RUN_ID - 1 (0 without RUN_ID), DPVO_OPTS (default 'LOOP_CLOSURE True'), DPVO_STRIDE
+#           mast3r: MAST3R_CONFIG (default config/eval_calib.yaml), MAST3R_SUBSAMPLE (default: the config's)
 set -uo pipefail
 if [[ $# -lt 3 ]]; then
     echo "usage: $0 SYSTEM DATASET SEQUENCE" >&2
@@ -32,9 +35,13 @@ mkdir -p "$OUT"
 LOG="$OUT/log.txt"
 STATUS="$OUT/status.txt"
 TRAJ="$OUT/traj.txt"
-if [[ "$SYSTEM" == orbslam3 ]]; then
+INSTRUMENTED=0
+if [[ "$SYSTEM" == orbslam3 || "$SYSTEM" == dpvo || "$SYSTEM" == mast3r ]]; then
+    INSTRUMENTED=1
     LOG="$OUT/stdout.log"
     TRAJ="$OUT/traj_final.txt"
+    rm -rf "$OUT"/{poses_per_image.csv,traj_final.txt,traj_final_maps.csv,traj_kf.txt,traj_kf_maps.csv,traj_online.txt} \
+           "$OUT"/{meta.json,KeyFrameTrajectory.txt,FrameTrajectory_euroc.txt,loop_closures.csv,T_CkCf.csv,raw} "$OUT/eval"
 fi
 rm -f "$TRAJ" "$OUT/results.json"
 
@@ -73,21 +80,9 @@ case "$SYSTEM" in
     orbslam3)
         SYS_COMMIT=$(sys_commit "$SYSTEMS_DIR/ORB_SLAM3")
         # mono_tum (vamr fork, headless): reads <seq>/rgb.txt, writes everything into $OUT.
-        rm -rf "$OUT"/{poses_per_image.csv,traj_final.txt,traj_final_maps.csv,traj_kf.txt,traj_kf_maps.csv} \
-               "$OUT"/{meta.json,KeyFrameTrajectory.txt,FrameTrajectory_euroc.txt} "$OUT/eval"
         "$ORB_MONO_BIN" --vocab "$ORB_VOCAB" --settings "$IN/orbslam3.yaml" --sequence_dir "$IN" \
             --output_dir "$OUT" --no_viewer 2>&1 | tee "$LOG"
         RC=${PIPESTATUS[0]}
-        # add what mono_tum does not know to meta.json (standard library only)
-        [[ -f "$OUT/meta.json" ]] && python3 - "$OUT/meta.json" "$DATASET" "$SEQ" "$SYS_COMMIT" \
-            "$(sys_commit "$REPO_ROOT")" "$IN/orbslam3.yaml" "${SLURM_JOB_ID:-}" "${RUN_ID:-}" <<'PY'
-import hashlib, json, sys
-p, ds, seq, sc, bc, settings, job, run = sys.argv[1:]
-m = json.load(open(p))
-m.update(dataset=ds, sequence=seq, system_commit=sc, bench_commit=bc, slurm_job_id=job, run_id=run,
-         settings_sha256=hashlib.sha256(open(settings, "rb").read()).hexdigest())
-json.dump(m, open(p, "w"), indent=2)
-PY
         ;;
     droid)
         SYS_COMMIT=$(sys_commit "$SYSTEMS_DIR/DROID-SLAM")
@@ -99,14 +94,18 @@ PY
     mast3r)
         SYS_COMMIT=$(sys_commit "$SYSTEMS_DIR/MASt3R-SLAM")
         conda_activate "$CONDA_ENV_MAST3R" || RC=$?
-        [[ $RC == 0 ]] && python "$SCRIPTS/mast3r_run.py" --prepared "$IN" --out "$TRAJ" \
-            --mast3r-dir "$SYSTEMS_DIR/MASt3R-SLAM" --config "$MAST3R_CONFIG" >"$LOG" 2>&1 || RC=$?
+        [[ $RC == 0 ]] && python "$SCRIPTS/mast3r_run.py" --prepared "$IN" --output_dir "$OUT" \
+            --mast3r-dir "$SYSTEMS_DIR/MASt3R-SLAM" --config "$MAST3R_CONFIG" \
+            ${MAST3R_SUBSAMPLE:+--subsample "$MAST3R_SUBSAMPLE"} >"$LOG" 2>&1 || RC=$?
         ;;
     dpvo)
         SYS_COMMIT=$(sys_commit "$SYSTEMS_DIR/DPVO")
         conda_activate "$CONDA_ENV_DPVO" || RC=$?
-        [[ $RC == 0 ]] && python "$SCRIPTS/dpvo_run.py" --prepared "$IN" --out "$TRAJ" \
-            --dpvo-dir "$SYSTEMS_DIR/DPVO" --weights "$DPVO_WEIGHTS" >"$LOG" 2>&1 || RC=$?
+        # DPVO_OPTS: list of KEY VALUE words (unquoted on purpose)
+        # shellcheck disable=SC2086
+        [[ $RC == 0 ]] && python "$SCRIPTS/dpvo_run.py" --prepared "$IN" --output_dir "$OUT" \
+            --dpvo-dir "$SYSTEMS_DIR/DPVO" --weights "$DPVO_WEIGHTS" --stride "${DPVO_STRIDE:-1}" \
+            --seed $(( ${RUN_ID:-1} - 1 )) --opts ${DPVO_OPTS-LOOP_CLOSURE True} >"$LOG" 2>&1 || RC=$?
         ;;
     *)
         echo "[run_one] unknown system '$SYSTEM'" >&2
@@ -114,6 +113,24 @@ PY
         ;;
 esac
 END=$(date +%s)
+
+# add what the runner does not know to meta.json (standard library only)
+if [[ $INSTRUMENTED == 1 && -f "$OUT/meta.json" ]]; then
+    python3 - "$OUT/meta.json" "$DATASET" "$SEQ" "$SYS_COMMIT" "$(sys_commit "$REPO_ROOT")" \
+        "${SLURM_JOB_ID:-}" "${RUN_ID:-}" <<'PY'
+import hashlib, json, os, sys
+p, ds, seq, sc, bc, job, run = sys.argv[1:]
+m = json.load(open(p))
+settings = m.get("settings")
+sha = hashlib.sha256(open(settings, "rb").read()).hexdigest() if settings and os.path.isfile(settings) else None
+spec = m.pop("system_specific", None)          # keep system_specific last
+m.update(dataset=ds, sequence=seq, system_commit=sc, bench_commit=bc, slurm_job_id=job, run_id=run,
+         settings_sha256=sha)
+if spec is not None:
+    m["system_specific"] = spec
+json.dump(m, open(p, "w"), indent=2)
+PY
+fi
 
 if [[ $RC != 0 ]]; then
     STATE=failed
@@ -127,15 +144,18 @@ echo "[run_one] $SYSTEM $DATASET/$SEQ -> $STATE (rc=$RC, $((END - START)) s)"
 tail -n 20 "$LOG" 2>/dev/null | sed 's/^/  | /'
 
 # --------------------------------------------------------------------------- evaluate
-if [[ "$SYSTEM" == orbslam3 && -f "$OUT/poses_per_image.csv" ]] && conda_activate "$CONDA_ENV_EVAL"; then
+if [[ $INSTRUMENTED == 1 && -f "$OUT/poses_per_image.csv" ]] && conda_activate "$CONDA_ENV_EVAL"; then
     # sequence signals once per sequence, next to the data, copied into the repo (signals/)
     if [[ ! -f "$IN/sequence_signals.csv" ]]; then
         (cd "$REPO_ROOT" && python -m eval.sequence_signals --prepared "$IN" \
             --copy-to "$REPO_ROOT/signals/$DATASET/$SEQ.csv") || echo "[run_one] sequence signals failed" >&2
     fi
-    (cd "$REPO_ROOT" && python -m eval.orbslam3.check_outputs "$OUT" --prepared "$IN") \
+    if [[ "$SYSTEM" == orbslam3 ]]; then   # mono_tum has the online poses only in poses_per_image.csv
+        (cd "$REPO_ROOT" && python -m eval.runs.derive_online "$OUT") || echo "[run_one] traj_online failed" >&2
+    fi
+    (cd "$REPO_ROOT" && python -m eval.runs.check_outputs "$OUT" --prepared "$IN") \
         || echo "[run_one] output check failed" >&2
-    (cd "$REPO_ROOT" && python -m eval.orbslam3.postprocess --run-dir "$OUT" --prepared "$IN") \
+    (cd "$REPO_ROOT" && python -m eval.runs.postprocess --run-dir "$OUT" --prepared "$IN") \
         || echo "[run_one] post-processing failed" >&2
 elif [[ -f "$IN/gt_tum.txt" ]] && conda_activate "$CONDA_ENV_EVAL"; then
     EXTRA=()
