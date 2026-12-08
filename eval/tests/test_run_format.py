@@ -1,13 +1,15 @@
 """Shared run format: writer -> output check -> format check -> post-processing, for strided runs
 of DPVO- and MASt3R-like systems against the synthetic ORB-SLAM3 run (template)."""
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from eval import check_format
-from eval.run_format import (FRAME_COLUMNS, SYSTEM_EXTRA_COLUMNS, RunWriter, read_frame_list, state_events)
+from eval.run_format import (FRAME_COLUMNS, SYSTEM_EXTRA_COLUMNS, SYSTEM_EXTRA_FILES, RunWriter, read_frame_list,
+                             state_events)
 from eval.runs import check_outputs, postprocess
 from eval.runs.io import load_run
 from eval.tests import orb_synthetic as syn
@@ -62,15 +64,16 @@ def write_strided_run(tmp_path, prepared, system: str, stride: int = 2, lost=(15
             events = ["reloc_attempt", "reloc_failed"]
         W.add_frame(fidx, state, valid, pose if valid else None, is_keyframe=is_kf, track_time_ms=20.0,
                     events=events, extra=extra)
+        end_pose = pose + np.r_[1e-3, 0, 0, 0, 0, 0, 0]     # end-of-run pose differs from the online one
         if valid or is_kf:
-            final[fidx] = pose
+            final[fidx] = end_pose
         if is_kf:
-            kf[fidx] = pose
+            kf[fidx] = end_pose
     W.row(400)["events"].append("loop_closure:100-400")
     W.add_state_events()
     W.write_frames()
     W.write_trajectories(final, kf)
-    for f in ("loop_closures.csv", "T_CkCf.csv")[: 1 if system == "dpvo" else 2]:
+    for f in SYSTEM_EXTRA_FILES[system]:
         (out / f).write_text("frame_idx_old,frame_idx_new,added_at_frame_idx\n100,400,400\n")
     tot = W.frame_totals()
     W.write_meta(dict(program=f"{system}_run.py (vamr)", n_maps_created=1, n_maps_final=1, n_loop_closures=1,
@@ -149,3 +152,65 @@ def test_writer_refuses_unknown_states_extras_and_meta_keys(tmp_path):
         W.add_frame(0, "OK", False, extra={"not_declared": 1})
     with pytest.raises(ValueError):
         W.write_meta({"stride": 2}, {})
+
+
+def test_strided_episodes_and_gaps_ignore_skipped_images(tmp_path):
+    _, prepared = orb_reference(tmp_path)
+    run = write_strided_run(tmp_path, prepared, "dpvo", lost=(10**6, 10**6))      # never lost
+    m = postprocess.postprocess(run, prepared, make_plots=False)
+    T = pd.read_csv(run / "eval" / "frames_eval.csv")
+    assert m["counts"]["episodes"] <= 2                      # init (+ maybe one), not one per skipped image
+    after_init = (T["processed"] == 1) & (T["frame_idx"] >= 18)    # past init (frame 16 follows a real gap)
+    assert T.loc[after_init, "rpe_spans_gap"].sum() == 0          # skipped images are not gaps
+    info = m["run_info"]
+    assert info["system"] == "dpvo" and info["stride"] == 2 and info["n_processed"] == len(range(0, syn.N, 2))
+    assert isinstance(m["run"], int) and m["evaluated"]["filtering"] == "none"
+
+
+def test_droid_adapter_runs_through_the_same_evaluation(tmp_path):
+    from eval.runs.adapt_droid import adapt
+    ref, prepared = orb_reference(tmp_path)
+    frames = read_frame_list(prepared)
+    gt = make_gt(len(frames), syn.RATE)
+    est = corrupt(gt, jump_frame=None, scale_start=1.0, scale_end=1.0, sim3_scale=1.3, seed=5)
+    xyz, q = syn._split(est)
+    d = tmp_path / "results" / "droid" / "synth" / "seq" / "run_1"
+    d.mkdir(parents=True)
+    (d / "traj.txt").write_text("".join(f"{float(frames[i][0]):.9f} " + " ".join(f"{v:.9f}" for v in (*xyz[i], *q[i]))
+                                        + "\n" for i in range(0, len(frames), 2)))
+    write_status(d, "droid")
+    assert adapt(d, prepared)["stride"] == 2
+    assert check_outputs.check(d, prepared) == []
+    assert check_format.compare(ref, d) == []
+    m = postprocess.postprocess(d, prepared, make_plots=False)
+    assert m["system"] == "droid" and m["run_info"]["instrumented"] is False
+    assert m["ate"]["final"]["largest_map"]["aligned"] and m["coverage"]["online_valid"] == 0
+    assert m["counts"]["episodes"] <= 1
+
+
+def test_loop_closure_with_copied_online_poses_is_reported(tmp_path):
+    _, prepared = orb_reference(tmp_path)
+    run = write_strided_run(tmp_path, prepared, "dpvo")
+    f = pd.read_csv(run / "poses_per_image.csv", dtype=str, keep_default_na=False)
+    v = f["pose_valid"] == "1"
+    lines = [f"{float(r.timestamp):.9f} {r.tx} {r.ty} {r.tz} {r.qx} {r.qy} {r.qz} {r.qw}\n" for r in f[v].itertuples()]
+    (run / "traj_final.txt").write_text("".join(lines))                 # final = online: copied
+    (run / "traj_final_maps.csv").write_text("timestamp,map_id\n" + "".join(f"{float(t):.9f},0\n" for t in f[v]["timestamp"]))
+    assert any("loop closure" in e for e in check_outputs.check(run, prepared))
+
+
+def test_meta_setup_orbslam3_reads_settings(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("meta_setup", Path(__file__).resolve().parents[2] / "jobs" / "scripts" / "meta_setup.py")
+    ms = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ms)
+    ref, prepared = orb_reference(tmp_path)
+    (prepared / "orbslam3.yaml").write_text("%YAML:1.0\nCamera1.fx: 458.0\nCamera1.fy: 457.0\nCamera1.cx: 367.0\n"
+                                           "Camera1.cy: 248.0\nCamera.width: 752\nCamera.height: 480\n"
+                                           "ORBextractor.nFeatures: 1500\nORBextractor.scaleFactor: 1.2\n")
+    (ref / "meta.json").write_text(json.dumps({"program": "mono_tum (vamr)", "settings": str(prepared / "orbslam3.yaml")}))
+    ms.main([str(ref / "meta.json"), "orbslam3", "synth", "seq", "c", "b", "", "1", str(prepared)])
+    m = json.loads((ref / "meta.json").read_text())
+    assert m["input_width"] == 752 and m["input_fx"] == 458.0 and m["calibrated"] is True
+    assert m["system_specific"]["ORBextractor"]["nFeatures"] == 1500 and m["frames_sha256"]
+    assert list(m)[-1] == "system_specific" and m["settings_sha256"] == m["calib_sha256"]

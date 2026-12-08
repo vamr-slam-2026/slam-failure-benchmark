@@ -100,11 +100,12 @@ def write_run(root: Path, run: int = 1, seed: int = 0) -> Path:
     (d / "poses_per_image.csv").write_text("\n".join(rows) + "\n")
 
     in_final = valid & (state == "OK")
-    (d / "traj_final.txt").write_text(_tum_lines(t[in_final], xyz[in_final], q[in_final]))
+    fxyz = xyz + np.array([1e-3, 0.0, 0.0])   # end-of-run poses differ from the online ones (loop closure)
+    (d / "traj_final.txt").write_text(_tum_lines(t[in_final], fxyz[in_final], q[in_final]))
     (d / "traj_final_maps.csv").write_text("timestamp,map_id\n" + "".join(
         f"{a:.9f},{m}\n" for a, m in zip(t[in_final], map_id[in_final])))
     k = kf & valid
-    (d / "traj_kf.txt").write_text(_tum_lines(t[k], xyz[k], q[k]))
+    (d / "traj_kf.txt").write_text(_tum_lines(t[k], fxyz[k], q[k]))
     (d / "traj_kf_maps.csv").write_text("timestamp,map_id\n" + "".join(f"{a:.9f},{m}\n" for a, m in zip(t[k], map_id[k])))
     (d / "meta.json").write_text(json.dumps({
         "n_images": N, "n_valid_poses": int(valid.sum()), "n_keyframes_created": int(kf.sum()),

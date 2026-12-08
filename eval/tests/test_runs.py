@@ -100,12 +100,19 @@ def test_aggregate_and_labels_are_kept(tmp_path):
     aggregate.main(["--results-root", str(root)])
     S = pd.read_csv(root / "summary.csv")
     assert S.loc[0, "successful"] == "2/2" and S.loc[0, "n_runs"] == 2
-    L = pd.read_csv(root / "episode_labels.csv", dtype=str, keep_default_na=False)
+    master = tmp_path / "results" / "comparison" / "episode_labels.csv"     # the labels file
+    L = pd.read_csv(master, dtype=str, keep_default_na=False)
+    assert set(L["run"]) == {"1", "2"} and L["overlap_group"].str.startswith("synth/seq#").all()
     L.loc[0, "failure_type"] = "tracking_loss"
-    L.to_csv(root / "episode_labels.csv", index=False)
+    L.to_csv(master, index=False)
     aggregate.main(["--results-root", str(root)])
-    L2 = pd.read_csv(root / "episode_labels.csv", dtype=str, keep_default_na=False)
+    L2 = pd.read_csv(master, dtype=str, keep_default_na=False)
     assert len(L2) == len(L) and L2.loc[0, "failure_type"] == "tracking_loss"
+    view = pd.read_csv(root / "episode_labels.csv", dtype=str, keep_default_na=False)   # per-system view
+    assert len(view) == len(L2) and (view["failure_type"] == L2["failure_type"]).all()
+    # episodes of both runs at the same frames share a group
+    g = L2.groupby("frame_start")["overlap_group"].nunique()
+    assert (g == 1).all()
 
 
 def test_sequence_signals_images(tmp_path):
