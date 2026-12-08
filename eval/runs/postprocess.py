@@ -19,7 +19,7 @@ import numpy as np
 
 from eval.runs import analysis, episodes as ep, plots
 from eval.run_format import read_frame_list
-from eval.runs.io import frame_list_from_signals, load_run, needs_frame_list, read_frames_csv
+from eval.runs.io import MATCH_TOL, frame_list_from_signals, load_run, needs_frame_list, read_frames_csv
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -33,6 +33,44 @@ def run_ids(run_dir: Path, meta: dict, system: str = "orbslam3") -> dict:
             "dataset": meta.get("dataset") or parts[seq_i - 1],
             "sequence": meta.get("sequence") or parts[seq_i],
             "run": int(m.group(1)) if m else 1}
+
+
+def run_block(run, metrics: dict) -> dict:
+    """Keys shared by all systems (null where a system has no value), from the run files."""
+    spec = run.meta.get("system_specific") or {}
+    f = run.frames
+    return {
+        "system": run.system,
+        "instrumented": spec.get("instrumented", True),
+        "stride": spec.get("stride") or spec.get("subsample") or 1,
+        "n_processed": int(f["processed"].sum()),
+        "n_images_sequence": int(len(f)),
+        "init_frame_idx": metrics["coverage"]["init_frame"],
+        "init_time_s": metrics["coverage"]["init_time_s"],
+        "n_keyframes_final": len(run.kf) if run.kf is not None else None,
+        "seed": spec.get("seed"),
+        "gpu_peak_mem_mb": spec.get("gpu_peak_mem_mb"),
+    }
+
+
+def evaluation_info(metrics: dict, prepared: Path | None, signals: Path | None) -> dict:
+    """How the run was evaluated (added to metrics['evaluated'])."""
+    if signals is not None:
+        gt = f"signals file {signals}"
+    elif prepared is not None and (prepared / "sequence_signals.csv").exists():
+        gt = f"signals file {prepared / 'sequence_signals.csv'}"
+    else:
+        gt = f"computed from {prepared / 'gt_tum.txt'}" if prepared else None
+    largest = metrics["ate"]["final"]["largest_map"] or {}
+    return {
+        "trajectories": {"headline": "final", "also": ["kf", "online"]},
+        "scale": largest.get("scale"),
+        "gt_source": gt,
+        "gt_at_images": "interpolated (position linear, rotation slerp) between GT samples <= gt_max_gap apart "
+                        "(sequence_signals --gt-max-gap, default 0.1 s)",
+        "association_tolerance_s": MATCH_TOL,
+        "filtering": "none",
+    }
 
 
 def _clean(o):
@@ -69,6 +107,8 @@ def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | Non
     E = ep.episodes(T)
     metrics = ids | metrics
     metrics["counts"]["episodes"] = int(len(E))
+    metrics["run_info"] = run_block(run, metrics)
+    metrics["evaluated"].update(evaluation_info(metrics, prepared, signals))
 
     out = run_dir / "eval"
     out.mkdir(exist_ok=True)
