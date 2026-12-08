@@ -111,6 +111,11 @@ depends on the system:
 | `mast3r` | `jobs/scripts/mast3r_run.py` (env `mast3r-slam`): runs the fork's `main.py --vamr-log` with a loader for `rgb.txt` and `mast3r_calib.yaml`; config `MAST3R_CONFIG` (default `config/eval_calib.yaml`: single thread, subsample 2), `MAST3R_SUBSAMPLE` | same files as `orbslam3` plus `traj_online.txt`, `T_CkCf.csv`, `loop_closures.csv`; `stdout.log`. Mapping: `eval/POSTPROCESSING.md` |
 | `dpvo` | `jobs/scripts/dpvo_run.py` (env `dpvo`): DPVO's `demo.run` loop with the fork's logging hooks; `DPVO_OPTS` (default `LOOP_CLOSURE True`, DPV-SLAM), `DPVO_STRIDE` (default 1), seed `RUN_ID - 1` | same files as `orbslam3` plus `traj_online.txt`, `loop_closures.csv`; `stdout.log` |
 
+`events` in `poses_per_image.csv`: several events of one frame are separated by `;`, each `name` or
+`name:detail` (e.g. `tracking_lost;new_map:0->1`, `loop_closure:120-860`). Vocabulary per system:
+`eval/POSTPROCESSING.md`. `droid` is not instrumented: `run_one.sh` converts its `traj.txt` with
+`eval/runs/adapt_droid.py` and evaluates it like the others (final trajectory only).
+
 After the run, `run_one.sh` activates the conda env `slambench-eval` and starts the post-processing
 of step 3 itself. Without conda (no `$CONDA_ROOT/etc/profile.d/conda.sh`) it prints
 `no conda at ...` and stops after the run; then run step 3 with the `.venv`.
@@ -144,7 +149,7 @@ done
 |---|---|
 | `check_outputs` | nothing; exit code 1 if a check fails (row counts, timestamps, quaternions, map sidecars, totals vs `meta.json`) |
 | `postprocess` | `run_<n>/eval/`: `frames_eval.csv` (one row per image: state, map, ATE final/kf/online, RPE, windowed scale, counts, sequence signals), `metrics.json` (ATE per trajectory and map, coverage, RPE 1 s / 1 m, scale drift, event counts, `ok`), `episodes.csv` (detected failure episodes with suggested causes), `timeline.png`, `trajectory.png`, `ate.png` |
-| `aggregate` | `results/orbslam3/`: `summary_runs.csv` (one row per run), `summary.csv` / `summary.md` (one row per sequence, median over runs, `x/N successful`), `episode_labels.csv` (one row per episode, for manual labelling; existing rows are kept) |
+| `aggregate` | `results/orbslam3/`: `summary_runs.csv` (one row per run), `summary.csv` / `summary.md` (one row per sequence, median over runs, `x/N successful`), `episode_labels.csv` (view, regenerated) ; `results/comparison/episode_labels.csv`: the labels file of all systems (one row per episode, `overlap_group` across systems and runs; labels are kept, edit only this file) |
 
 ATE is computed on `traj_final` after a Sim(3) alignment per final map; the headline is the
 largest map.

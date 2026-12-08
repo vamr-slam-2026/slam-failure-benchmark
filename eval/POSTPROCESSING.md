@@ -42,11 +42,24 @@ subsample only the processed images have rows, and the loader expands the table 
 | `traj_final` | `terminate()`, without the frames the motion probe dropped before initialisation (copied poses) | keyframes: final pose; other tracked frames: final reference keyframe × `T_CkCf`; `as_SE3` |
 | `is_keyframe` | final decision (frame still in the patch graph at the end) | `new_kf` (keyframes are never removed) |
 | system events | `global_ba` | `reloc_attempt`, `reloc_failed`, `global_opt` |
+| extra | `motion_probe, motion_mag, conf_median, conf_mean, n_edges, ref_frame_idx` | `raw_mode, try_reloc, ref_kf_id, ref_frame_idx, match_frac, kf_overlap, mean_C, mean_Q, track_iters, final_cost, cholesky_failed, backend_wait_ms, sim3_scale` (Sim(3) scale of the online `T_WC` before `as_SE3`; keyframes: `traj_kf_scale.csv`) |
 | `loop_closure:a-b` | proximity loop edges added at this step; pair with the oldest frame, all pairs in `loop_closures.csv` | retrieved non-neighbour keyframe that got an edge; all in `loop_closures.csv` |
 | counts columns | empty | empty (matching quality in `match_frac`, `kf_overlap`) |
 
 State events (`init_done`, `recently_lost`, `tracking_lost`, `relocalized`, `new_map`) follow the
-ORB-SLAM3 rules for every system (`run_format.state_events`).
+ORB-SLAM3 rules for every system (`run_format.state_events`). A frame can have several events,
+separated by `;`, each `name` or `name:detail` (e.g. `tracking_lost;new_map:0->1`).
+
+**DROID-SLAM** is not instrumented: `eval/runs/adapt_droid.py` turns its `traj.txt` into
+`poses_per_image.csv` (one row per processed frame: `frame_idx, image_file, timestamp`, everything
+else empty) and `traj_final.txt`; no online pose, keyframes or states. Episodes then use "has a
+final pose" instead of the state. Summaries mark it as not instrumented.
+
+**`meta.json` setup keys** (`run_one.sh` → `jobs/scripts/meta_setup.py`, runs from 2026-12-08 on):
+`gpu_model, cpu_model, n_threads`, `input_width/height/fx/fy/cx/cy` (image size and intrinsics
+actually fed to the system: ORB-SLAM3 `orbslam3.yaml`, DPVO the cropped stream, MASt3R-SLAM the
+512-px resize `K_frame`, DROID-SLAM its resize), `undistorted`, `calibrated`, `calib_sha256`,
+`frames_sha256` (`rgb.txt`). ORB-SLAM3 also gets `system_specific.ORBextractor` from its settings.
 
 ## Conventions
 
@@ -117,6 +130,12 @@ One row per input image, NaN/empty where not available.
 | `scale_t` | windowed scale: Sim(3) of `traj_final` vs GT in 5 s windows with 50 % overlap, only windows with GT path ≥ 0.5 m and ≥ 10 poses; relative to the map's global scale (1 = consistent); per frame the median of the windows containing it |
 | `n_features, n_matches, n_inliers, f2f_method, n_matches_f2f, n_inliers_f2f, track_time_ms` | from `poses_per_image.csv` |
 | sequence signals | all columns of section 1 except the GT orientation (`gt_tx, gt_ty, gt_tz` kept) |
+| `processed` | 1 if the system processed this image (0: skipped by stride / subsample; then no state, NaN pose) |
+| system extras | the system's extra columns of `poses_per_image.csv`, at the end |
+
+Gaps: a consecutive-RPE pair spans a gap (`rpe_spans_gap`) only if a *processed* image without a
+final pose lies between the two; images skipped by a stride are not gaps. Episodes are detected on
+the processed images only.
 
 ## 3. Run metrics — `eval/metrics.json` (per run)
 
@@ -130,7 +149,14 @@ One row per input image, NaN/empty where not available.
 - `scale_drift`: `min, max, max/min` of `scale_t`.
 - `counts`: `recently_lost`, `tracking_lost`, `new_maps`, `loop_closures`, `map_merges`, `resets`
   (from events), `maps_final`, `keyframes`.
-- `evaluated`: `{"headline": "final", "alignment": "sim3 per final map"}`.
+- `evaluated`: headline trajectory (`final`, also `kf`, `online`), alignment (`sim3 per final
+  map`, `min_poses_per_map`), `scale` of the largest map, `gt_source` (signals file or GT file),
+  `gt_at_images` (interpolation rule), `association_tolerance_s` (trajectory → image timestamp),
+  `filtering: none`.
+- `run_info` (same keys for every system, null where not applicable): `system, instrumented,
+  stride, n_processed, n_images_sequence, init_frame_idx, init_time_s, n_keyframes_final, seed,
+  gpu_peak_mem_mb`.
+- `coverage.processed`: share of images the system processed.
 - `ok`: the run finished and the largest final map could be aligned (used for "x/N successful").
 
 ## 4. Episodes — `eval/episodes.csv` (per run)
@@ -150,9 +176,13 @@ min_blur_rel_local, max_abs_brightness_change, min_fast_rel_seq, suggested_cause
 (`blur_rel_local < 0.5`), `exposure_change` (|brightness change| > 15), `low_light` (brightness <
 10th percentile and < 40), `low_texture` (`fast_rel_seq < 0.4`).
 
-**Labels table** — `results/orbslam3/episode_labels.csv`, one row per episode of all runs, filled
-by hand (existing rows are never overwritten): `episode_id, system, sequence, run, frame_start,
-frame_end, t_start, t_end, recovered, failure_type, primary_cause, secondary_causes, notes`.
+**Labels table** — `results/comparison/episode_labels.csv`, one row per episode of all runs of
+all systems, filled by hand (existing rows, key `system, dataset, sequence, run, frame_start`, are
+never overwritten): `episode_id, system, dataset, sequence, run, frame_start, frame_end, t_start,
+t_end, recovered, suggested_causes, failure_type, primary_cause, secondary_causes, notes,
+overlap_group`. `overlap_group` (`<dataset>/<sequence>#k`, recomputed by every `aggregate`):
+episodes overlapping in `frame_idx` on the same sequence, any system and run. Edit only this file:
+`results/<system>/episode_labels.csv` is a view of it, regenerated by `aggregate`.
 `failure_type ∈ {init_failure, tracking_loss, pose_jump, scale_drift, drift}`;
 causes `∈ {pure_rotation, fast_motion, blur, low_light, exposure_change, low_texture,
 dynamic_object, repetitive_texture, other}`.
