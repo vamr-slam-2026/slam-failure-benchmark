@@ -6,7 +6,19 @@
   "evaluated": {
     "headline": "final",
     "alignment": "sim3 per final map",
-    "min_poses_per_map": 10
+    "min_poses_per_map": 10,
+    "trajectories": {
+      "headline": "final",
+      "also": [
+        "kf",
+        "online"
+      ]
+    },
+    "scale": 0.31075571801772783,
+    "gt_source": "signals file signals/euroc/V1_02_medium.csv",
+    "gt_at_images": "interpolated (position linear, rotation slerp) between GT samples <= gt_max_gap apart (sequence_signals --gt-max-gap, default 0.1 s)",
+    "association_tolerance_s": 0.0001,
+    "filtering": "none"
   },
   "ok": true,
   "ate": {
@@ -109,6 +121,7 @@
   },
   "coverage": {
     "n_images": 1710,
+    "processed": 1.0,
     "online_valid": 0.9514619883040936,
     "final": 0.9514619883040936,
     "largest_final_map": 0.9514619883040936,
@@ -205,5 +218,17 @@
     "slurm_job_id": "",
     "run_id": "2",
     "settings_sha256": "8004b44650136302cf14bac4b3613547a54d7cb2bffd6d8793a9ee93e8e81104"
+  },
+  "run_info": {
+    "system": "orbslam3",
+    "instrumented": true,
+    "stride": 1,
+    "n_processed": 1710,
+    "n_images_sequence": 1710,
+    "init_frame_idx": 83,
+    "init_time_s": 4.1499998569488525,
+    "n_keyframes_final": 230,
+    "seed": null,
+    "gpu_peak_mem_mb": null
   }
 }

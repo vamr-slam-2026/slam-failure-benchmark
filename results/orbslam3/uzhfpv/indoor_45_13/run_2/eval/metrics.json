@@ -6,7 +6,19 @@
   "evaluated": {
     "headline": "final",
     "alignment": "sim3 per final map",
-    "min_poses_per_map": 10
+    "min_poses_per_map": 10,
+    "trajectories": {
+      "headline": "final",
+      "also": [
+        "kf",
+        "online"
+      ]
+    },
+    "scale": 0.3447917022800613,
+    "gt_source": "signals file signals/uzhfpv/indoor_45_13.csv",
+    "gt_at_images": "interpolated (position linear, rotation slerp) between GT samples <= gt_max_gap apart (sequence_signals --gt-max-gap, default 0.1 s)",
+    "association_tolerance_s": 0.0001,
+    "filtering": "none"
   },
   "ok": true,
   "ate": {
@@ -205,6 +217,7 @@
   },
   "coverage": {
     "n_images": 1740,
+    "processed": 1.0,
     "online_valid": 0.5413793103448276,
     "final": 0.5413793103448276,
     "largest_final_map": 0.2706896551724138,
@@ -301,5 +314,17 @@
     "slurm_job_id": "",
     "run_id": "2",
     "settings_sha256": "b0277e602457607788f65616cbb17b6b3e552a9b8493ed97e786de5402b53af5"
+  },
+  "run_info": {
+    "system": "orbslam3",
+    "instrumented": true,
+    "stride": 1,
+    "n_processed": 1740,
+    "n_images_sequence": 1740,
+    "init_frame_idx": 221,
+    "init_time_s": 7.563649526000063,
+    "n_keyframes_final": 269,
+    "seed": null,
+    "gpu_peak_mem_mb": null
   }
 }
