@@ -77,8 +77,9 @@ def per_frame_traj(tr: Traj | None, n: int):
     return xyz, q, m
 
 
-def consecutive_rpe(t, a_xyz, a_q, groups, gt_xyz, gt_q, gt_valid):
-    """RPE between each valid pose and the previous valid pose (same map, both with GT)."""
+def consecutive_rpe(t, a_xyz, a_q, groups, gt_xyz, gt_q, gt_valid, processed=None):
+    """RPE between each valid pose and the previous valid pose (same map, both with GT). A pair spans
+    a gap if a processed image lies between the two (images skipped by a stride do not count)."""
     n = len(t)
     cols = {k: np.full(n, np.nan) for k in ("rpe_trans_m", "rpe_rot_deg", "rpe_gap_frames", "rpe_dt_s",
                                             "rpe_trans_mpm", "rpe_rot_dps")}
@@ -96,7 +97,11 @@ def consecutive_rpe(t, a_xyz, a_q, groups, gt_xyz, gt_q, gt_valid):
         cols["rpe_gap_frames"][i], cols["rpe_dt_s"][i] = i - j, dt
         cols["rpe_trans_mpm"][i] = np.where(path >= MIN_PATH_RPE, tr / np.maximum(path, MIN_PATH_RPE), np.nan)
         cols["rpe_rot_dps"][i] = rot / dt
-        spans[i] = (i - j) > 1
+        if processed is None:
+            spans[i] = (i - j) > 1
+        else:
+            cp = np.cumsum(np.asarray(processed, bool))
+            spans[i] = (cp[i - 1] - cp[j]) > 0
     cols["rpe_spans_gap"] = spans
     return cols
 
@@ -157,7 +162,7 @@ def build(run: Run, signals: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     T["online_final_diff_m"] = np.linalg.norm(a_ox - a_fx, axis=1)
 
     # consecutive RPE on the aligned final trajectory
-    for k, v in consecutive_rpe(t, a_fx, a_fq, fm, gt_xyz, gt_q, gt_valid).items():
+    for k, v in consecutive_rpe(t, a_fx, a_fq, fm, gt_xyz, gt_q, gt_valid, f["processed"].to_numpy()).items():
         T[k] = v
     T["rpe_spans_gap"] = T["rpe_spans_gap"].astype(int)
     T["rpe_trans_mpm_med"] = running_median(T["rpe_trans_mpm"].to_numpy(), t, MED_HALF_WINDOW)

@@ -20,7 +20,17 @@ def _frame_at(t: np.ndarray, value: float, side: str) -> int:
 
 def detect(T: pd.DataFrame, k=DEFAULTS["k"], recover_s=DEFAULTS["recover_s"], init_s=DEFAULTS["init_s"],
            merge_s=DEFAULTS["merge_s"]) -> list[tuple[int, int, bool, str]]:
-    """Returns (start, end, recovered, kind) frame ranges (inclusive)."""
+    """Returns (start, end, recovered, kind) frame ranges (inclusive, rows of T).
+
+    Only processed images take part (a stride leaves rows without state); ranges are mapped back to
+    the rows of T. Systems without a tracking state (DROID-SLAM) count a frame as tracked when it
+    has a final pose."""
+    if "processed" in T and not T["processed"].astype(bool).all():
+        rows = np.flatnonzero(T["processed"].astype(bool).to_numpy())
+        sub = detect(T.iloc[rows].reset_index(drop=True), k, recover_s, init_s, merge_s)
+        return [(int(rows[a]), int(rows[b]), rec, kind) for a, b, rec, kind in sub]
+    if "state" in T and (T["state"].fillna("") == "").all() and "in_final" in T:
+        T = T.assign(state=np.where(T["in_final"].astype(bool), "OK", "LOST"))
     t = T["timestamp"].astype(float).to_numpy()
     n = len(t)
     state = T["state"].to_numpy()

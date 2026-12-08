@@ -44,11 +44,11 @@ class Run:
 
 
 def read_frames_csv(path: Path) -> pd.DataFrame:
-    df = pd.read_csv(path, dtype={"timestamp": str, "events": str, "f2f_method": str, "image_file": str},
-                     keep_default_na=True)
+    df = pd.read_csv(path, dtype={"timestamp": str, "events": str, "f2f_method": str, "image_file": str,
+                                  "state": str}, keep_default_na=True)
     df["timestamp_text"] = df["timestamp"]
     df["timestamp"] = df["timestamp"].astype(float)
-    for c in ("events", "f2f_method"):
+    for c in ("events", "f2f_method", "state"):
         df[c] = df[c].fillna("")
     for c in ("pose_valid", "is_keyframe"):
         df[c] = df[c].astype(bool)
@@ -74,7 +74,7 @@ def expand_frames(df: pd.DataFrame, frame_list: list[tuple[str, str]]) -> pd.Dat
     for c in ("pose_valid", "is_keyframe"):
         full[c] = full[c].fillna(False).astype(bool)
     for c in ("events", "f2f_method", "state"):
-        full[c] = full[c].fillna("")
+        full[c] = full[c].astype(object).fillna("")
     full["map_id"] = full["map_id"].fillna(-1).astype(int)
     return full
 
