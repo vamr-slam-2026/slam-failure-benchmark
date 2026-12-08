@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from eval.orbslam3.io import split_events
+from eval.runs.io import split_events
 
 INK, MUTED, GRID, GT = "#191919", "#666666", "#e7e7e7", "#9a9a9a"
 C1, C2, C3 = "#f47230", "#257de0", "#2a9d8f"

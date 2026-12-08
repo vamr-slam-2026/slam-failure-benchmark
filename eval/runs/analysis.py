@@ -1,4 +1,4 @@
-"""Per-frame table and run metrics of one ORB-SLAM3 run. See eval/POSTPROCESSING.md, sections 2-3."""
+"""Per-frame table and run metrics of one run (any system). See eval/POSTPROCESSING.md, sections 2-3."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from eval.align import apply_sim3, path_length, relative_error, rotate_quat, running_median, umeyama
-from eval.orbslam3.io import Run, Traj, split_events
+from eval.runs.io import Run, Traj, split_events
 
 MIN_ALIGN = 10            # poses with GT needed to align a map
 MED_HALF_WINDOW = 1.0     # s, running median of the per-frame RPE
@@ -175,6 +175,11 @@ def build(run: Run, signals: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         T[c] = f[c]
     sig = signals.drop(columns=[c for c in ("frame_idx", "timestamp", "image_file", *GT_COLS[3:]) if c in signals])
     T = pd.concat([T, sig.reset_index(drop=True)], axis=1)
+    # after the ORB-SLAM3 columns: processed flag (0 = image skipped by stride/subsample), system extras
+    T["processed"] = f["processed"].astype(int).to_numpy()
+    for c in run.extra_columns:
+        if c not in T:
+            T[c] = f[c].to_numpy()
 
     metrics = run_metrics(run, T, a_fx, fm, gt_xyz, gt_q, a_fq, gt_valid, info_f, info_k, info_o, km, om)
     return T, metrics
@@ -219,9 +224,8 @@ def run_metrics(run, T, a_fx, fm, gt_xyz, gt_q, a_fq, gt_valid, info_f, info_k, 
     counts = {k: 0 for k in ("recently_lost", "tracking_lost", "new_map", "loop_closure", "map_merge", "reset",
                              "init_done", "relocalized")}
     for s in T["events"]:
-        for name, detail in split_events(s):
-            if name in counts:
-                counts[name] += int(detail) if detail.isdigit() else 1
+        for name, detail in split_events(s):     # system-specific events are counted too
+            counts[name] = counts.get(name, 0) + (int(detail) if detail.isdigit() else 1)
     sc = T["scale_t"].to_numpy()
     sc = sc[np.isfinite(sc)]
     in_largest = (fm == largest["map_id"]) if largest else np.zeros(n, bool)
@@ -231,6 +235,7 @@ def run_metrics(run, T, a_fx, fm, gt_xyz, gt_q, a_fq, gt_valid, info_f, info_k, 
         "ate": ate,
         "coverage": {
             "n_images": n,
+            "processed": float(T["processed"].mean()),
             "online_valid": float(T["pose_valid"].mean()),
             "final": float(T["in_final"].mean()),
             "largest_final_map": float(in_largest.mean()),

@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from eval.orbslam3.check_outputs import COLUMNS, expected_events
+from eval.runs.check_outputs import COLUMNS, expected_events
 from eval.tests.synthetic import corrupt, make_gt
 
 N = 600

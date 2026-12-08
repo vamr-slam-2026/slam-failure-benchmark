@@ -6,8 +6,8 @@ import pytest
 from scipy.spatial.transform import Rotation
 
 from eval.align import interpolate_poses, umeyama
-from eval.orbslam3 import aggregate, check_outputs, postprocess
-from eval.orbslam3.episodes import detect
+from eval.runs import aggregate, check_outputs, postprocess
+from eval.runs.episodes import detect
 from eval.sequence_signals import compute
 from eval.tests import orb_synthetic as syn
 

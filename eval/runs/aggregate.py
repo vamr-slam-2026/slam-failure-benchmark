@@ -1,7 +1,7 @@
-"""Aggregate evaluated ORB-SLAM3 runs (eval/metrics.json of every run).
+"""Aggregate the evaluated runs of one system (eval/metrics.json of every run).
 
 CLI:
-    python -m eval.orbslam3.aggregate --results-root results/orbslam3
+    python -m eval.runs.aggregate --results-root results/orbslam3
 Writes to the results root:
     summary_runs.csv       one row per run
     summary.csv / .md      one row per sequence: median over runs, 'x/N successful'
@@ -104,14 +104,17 @@ def update_labels(E: pd.DataFrame, path: Path) -> int:
     return len(add)
 
 
-def to_markdown(S: pd.DataFrame) -> str:
+NAMES = {"orbslam3": "ORB-SLAM3", "dpvo": "DPV-SLAM", "mast3r": "MASt3R-SLAM"}
+
+
+def to_markdown(S: pd.DataFrame, system: str = "orbslam3") -> str:
     cols = ["dataset", "sequence", "successful", "ate_final_rmse", "ate_kf_rmse", "coverage_final",
             "coverage_largest_map", "maps_final", "tracking_lost", "loop_closures", "episodes"]
     head = "| " + " | ".join(cols) + " |\n|" + "---|" * len(cols) + "\n"
     body = ""
     for _, r in S.iterrows():
         body += "| " + " | ".join(f"{r[c]:.3f}" if isinstance(r[c], float) else str(r[c]) for c in cols) + " |\n"
-    return ("ORB-SLAM3, median over runs (ATE/RPE/scale over successful runs only). ATE: largest final map, "
+    return (f"{NAMES.get(system, system)}, median over runs (ATE/RPE/scale over successful runs only). ATE: largest final map, "
             "Sim(3), traj_final / traj_kf.\n\n" + head + body)
 
 
@@ -125,7 +128,8 @@ def main(argv=None):
     R.to_csv(a.results_root / "summary_runs.csv", index=False, float_format="%.6g")
     S = per_sequence(R)
     S.to_csv(a.results_root / "summary.csv", index=False, float_format="%.6g")
-    (a.results_root / "summary.md").write_text(to_markdown(S))
+    system = str(R["system"].iloc[0]) if "system" in R else a.results_root.name
+    (a.results_root / "summary.md").write_text(to_markdown(S, system))
     n_new = update_labels(E, a.results_root / "episode_labels.csv")
     print(f"[aggregate] {len(R)} runs, {len(S)} sequences, {n_new} new episodes -> {a.results_root}")
 

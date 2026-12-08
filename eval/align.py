@@ -1,6 +1,6 @@
 """Shared helpers: TUM loading, GT interpolation to image timestamps, Sim(3) alignment, RPE.
 
-System-independent (used by eval.sequence_signals and eval.orbslam3). Poses are camera-to-world,
+System-independent (used by eval.sequence_signals and eval.runs). Poses are camera-to-world,
 quaternions in TUM order (qx qy qz qw).
 """
 from __future__ import annotations

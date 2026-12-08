@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from eval.orbslam3.io import split_events
+from eval.runs.io import split_events
 
 DEFAULTS = dict(k=5.0, recover_s=1.0, init_s=2.0, merge_s=1.0, ctx_before_s=2.0, ctx_after_s=1.0)
 

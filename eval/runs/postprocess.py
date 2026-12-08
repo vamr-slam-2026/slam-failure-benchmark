@@ -1,7 +1,7 @@
-"""Evaluate one ORB-SLAM3 run: per-frame table, run metrics, episodes and figures.
+"""Evaluate one run of any system (ORB-SLAM3, DPVO, MASt3R-SLAM): per-frame table, run metrics, episodes, figures.
 
 CLI:
-    python -m eval.orbslam3.postprocess --run-dir results/orbslam3/euroc/MH_04_difficult/run_1 \
+    python -m eval.runs.postprocess --run-dir results/orbslam3/euroc/MH_04_difficult/run_1 \
         --prepared $PREPARED_ROOT/euroc/MH_04_difficult [--signals signals/euroc/MH_04_difficult.csv] [--no-plots]
 Writes <run-dir>/eval/: frames_eval.csv, metrics.json, episodes.csv, timeline.png, trajectory.png, ate.png.
 Sequence signals: --signals, else <prepared>/sequence_signals.csv, else signals/<dataset>/<sequence>.csv
@@ -17,18 +17,19 @@ from pathlib import Path
 
 import numpy as np
 
-from eval.orbslam3 import analysis, episodes as ep, plots
-from eval.orbslam3.io import load_run
+from eval.runs import analysis, episodes as ep, plots
+from eval.run_format import read_frame_list
+from eval.runs.io import frame_list_from_signals, load_run, needs_frame_list, read_frames_csv
 
 REPO = Path(__file__).resolve().parents[2]
 
 
-def run_ids(run_dir: Path, meta: dict) -> dict:
+def run_ids(run_dir: Path, meta: dict, system: str = "orbslam3") -> dict:
     """dataset / sequence / run from meta.json (run_one.sh) or the path .../<dataset>/<sequence>[/run_N]."""
     parts = run_dir.resolve().parts
     m = re.fullmatch(r"run_(\d+)", parts[-1])
     seq_i = -2 if m else -1
-    return {"system": "orbslam3",
+    return {"system": system,
             "dataset": meta.get("dataset") or parts[seq_i - 1],
             "sequence": meta.get("sequence") or parts[seq_i],
             "run": int(m.group(1)) if m else 1}
@@ -50,11 +51,19 @@ def _clean(o):
 
 def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | None = None,
                 make_plots: bool = True) -> dict:
-    run = load_run(run_dir)
-    ids = run_ids(run_dir, run.meta)
+    meta = json.loads((run_dir / "meta.json").read_text()) if (run_dir / "meta.json").exists() else {}
+    ids = run_ids(run_dir, meta)
     if signals is None and not (prepared and (prepared / "sequence_signals.csv").exists()):
         repo_copy = REPO / "signals" / ids["dataset"] / f"{ids['sequence']}.csv"
         signals = repo_copy if repo_copy.exists() else None
+    frame_list = None
+    if needs_frame_list(read_frames_csv(run_dir / "poses_per_image.csv"), meta):   # stride / subsample
+        if prepared is not None and (prepared / "rgb.txt").exists():
+            frame_list = read_frame_list(prepared)
+        else:
+            frame_list = frame_list_from_signals(signals or (prepared / "sequence_signals.csv" if prepared else None))
+    run = load_run(run_dir, frame_list)
+    ids = run_ids(run_dir, meta, run.system)
     sig = analysis.load_signals(prepared, signals, len(run.frames))
     T, metrics = analysis.build(run, sig)
     E = ep.episodes(T)
@@ -71,7 +80,7 @@ def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | Non
         def fmt(key):
             lm = metrics["ate"][key]["largest_map"]
             return f"{lm['rmse']:.3f} m" if lm and lm.get("rmse") is not None else "n/a"
-        name = f"orbslam3 · {ids['dataset']}/{ids['sequence']} · run {ids['run']}"
+        name = f"{ids['system']} · {ids['dataset']}/{ids['sequence']} · run {ids['run']}"
         head = f"{name} · traj final · ATE final {fmt('final')} · ATE kf {fmt('kf')} (largest map, Sim(3))"
         plots.timeline(T, E, out / "timeline.png", head)
         plots.trajectory(T, out / "trajectory.png", head)
