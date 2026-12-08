@@ -1,23 +1,52 @@
-# Post-processing (ORB-SLAM3)
+# Post-processing (ORB-SLAM3, DPV-SLAM, MASt3R-SLAM)
 
-What the evaluation of one ORB-SLAM3 run produces, and how. DROID-SLAM and MASt3R-SLAM will get
-their own pipeline later; system-independent parts (sequence signals, alignment) are shared.
+What the evaluation of one run produces, and how. ORB-SLAM3, DPVO / DPV-SLAM and MASt3R-SLAM write
+the same run folder (ORB-SLAM3's `mono_tum` outputs are the template) and go through the same code;
+DROID-SLAM still uses the older `eval/evaluate.py` path.
 
-Code: `eval/sequence_signals.py` (per sequence) and `eval/orbslam3/` (per run, across runs).
+Code: `eval/run_format.py` (the format: columns, states, events, meta keys, writer),
+`eval/sequence_signals.py` (per sequence) and `eval/runs/` (per run, across runs).
 
 ## Input
 
-One run folder written by `mono_tum` (vamr fork, see `systems/ORB_SLAM3/CHANGES.md`):
+One run folder written by `mono_tum` (vamr fork, see `systems/ORB_SLAM3/CHANGES.md`), by
+`jobs/scripts/dpvo_run.py` or by `jobs/scripts/mast3r_run.py` (forks: `systems/*/CHANGES.md`):
 
 | file | content |
 |---|---|
 | `poses_per_image.csv` | one row per input image: state, map id (active map), pose as returned at this frame (camera-to-world), keyframe flag, feature / match / inlier counts, track time, events |
 | `traj_final.txt` + `traj_final_maps.csv` | all frames, every map, end of run (after loop closing / global BA), TUM; final map id per pose |
 | `traj_kf.txt` + `traj_kf_maps.csv` | keyframes, same |
-| `meta.json` | run information and totals (`run_one.sh` adds commits, settings hash, dataset, sequence) |
+| `traj_online.txt` | pose of each frame as estimated at that frame (the `pose_valid` rows), TUM. For ORB-SLAM3 derived from `poses_per_image.csv` (`eval.runs.derive_online`) |
+| `KeyFrameTrajectory.txt`, `FrameTrajectory_euroc.txt` | ORB-SLAM3's own savers; the other systems write the same formats |
+| `meta.json` | run information and totals (`run_one.sh` adds commits, settings hash, dataset, sequence); system information only under `system_specific` |
 | `stdout.log` | console output |
 
 Plus the prepared sequence (`rgb.txt`, `gt_tum.txt`, images) and its `sequence_signals.csv`.
+
+### Other systems
+
+Same files, same columns in the same order, same units and vocabulary; system values only in extra
+columns after the ORB-SLAM3 ones (`SYSTEM_EXTRA_COLUMNS`), extra files (`loop_closures.csv`, MASt3R
+`T_CkCf.csv`) and `meta.json` `system_specific`. Fields a system does not have are empty / NaN /
+null. One map (`map_id` 0, map counts 1). `frame_idx` is the index in `rgb.txt`; with a stride /
+subsample only the processed images have rows, and the loader expands the table to every image
+(`processed` = 0 and NaN for the others), so `frames_eval.csv` always has one row per image.
+
+| | DPVO / DPV-SLAM | MASt3R-SLAM |
+|---|---|---|
+| runs as | `dpvo_run.py`: `demo.run` loop, `LOOP_CLOSURE True` (proximity), seed = `RUN_ID - 1`, stride 1 | `mast3r_run.py`: `main.py --vamr-log`, `config/eval_calib.yaml` (single thread, subsample 2) |
+| `NOT_INITIALIZED` | until the 8-frame initialisation; no online pose | first frame (INIT) |
+| `OK` | every frame after | TRACKING; RELOC frame that relocalises (becomes a keyframe) |
+| `RECENTLY_LOST` / `LOST` | never | frame with `try_reloc` / frames in RELOC mode |
+| `traj_final` | `terminate()`, without the frames the motion probe dropped before initialisation (copied poses) | keyframes: final pose; other tracked frames: final reference keyframe × `T_CkCf`; `as_SE3` |
+| `is_keyframe` | final decision (frame still in the patch graph at the end) | `new_kf` (keyframes are never removed) |
+| system events | `global_ba` | `reloc_attempt`, `reloc_failed`, `global_opt` |
+| `loop_closure:a-b` | proximity loop edges added at this step; pair with the oldest frame, all pairs in `loop_closures.csv` | retrieved non-neighbour keyframe that got an edge; all in `loop_closures.csv` |
+| counts columns | empty | empty (matching quality in `match_frac`, `kf_overlap`) |
+
+State events (`init_done`, `recently_lost`, `tracking_lost`, `relocalized`, `new_map`) follow the
+ORB-SLAM3 rules for every system (`run_format.state_events`).
 
 ## Conventions
 
@@ -144,7 +173,7 @@ Videos / image overlays per episode: not in this version (can be built on `episo
 
 ## 6. Across runs and sequences
 
-`python -m eval.orbslam3.aggregate --results-root results/orbslam3` → `summary_runs.csv` (one row per
+`python -m eval.runs.aggregate --results-root results/orbslam3` → `summary_runs.csv` (one row per
 run) and `summary.csv` / `summary.md` (one row per sequence): median over runs of the metrics,
 `x/N successful` (`ok`), N = number of runs found (5 in the benchmark, any N works).
 
@@ -154,18 +183,28 @@ bin), shared vs system-specific episodes.
 
 ## 7. Checks
 
-`python -m eval.orbslam3.check_outputs <run dir>` validates the raw outputs before evaluation: row
-count = images, timestamps monotonic, quaternions unit norm, valid poses finite, `traj_final` /
+`python -m eval.runs.check_outputs <run dir>` validates the raw outputs before evaluation: row
+count = processed images, `frame_idx` = 0, stride, 2 stride, ... and image file / timestamp equal
+`rgb.txt` there, timestamps monotonic, quaternions unit norm, valid poses finite, `traj_final` /
 `traj_kf` timestamps are images and match their map sidecars, keyframe poses equal `traj_final` at
-the same timestamps, state-derived events consistent with the state sequence, totals equal
-`meta.json`.
+the same timestamps, state-derived events consistent with the state sequence, only known events,
+`traj_online` = the valid rows, totals equal `meta.json`.
+
+`python -m eval.check_format --reference <ORB-SLAM3 run> <run> ...` compares the layout of other
+systems' runs with an ORB-SLAM3 run: files, `poses_per_image.csv` header (then exactly the
+documented extras), TUM files, sidecar headers, `meta.json` keys, `status.txt` keys.
+
+`python -m eval.instrumentation_report --prepared <seq> <run> ... [--reference <run>=<tum>]`:
+checks after changing the instrumentation (states histogram, events, valid-pose share, the
+`pose_valid` rule of the system, ATE of the system's own trajectory, ATE of the unmodified code's
+trajectory from `dpvo_run.py` / `mast3r_run.py --reference`).
 
 ## Commands
 
 ```bash
 python -m eval.sequence_signals --prepared $PREPARED_ROOT/euroc/MH_04_difficult --copy-to signals/euroc/MH_04_difficult.csv
-python -m eval.orbslam3.check_outputs results/orbslam3/euroc/MH_04_difficult/run_1
-python -m eval.orbslam3.postprocess --run-dir results/orbslam3/euroc/MH_04_difficult/run_1 \
+python -m eval.runs.check_outputs results/orbslam3/euroc/MH_04_difficult/run_1
+python -m eval.runs.postprocess --run-dir results/orbslam3/euroc/MH_04_difficult/run_1 \
     --prepared $PREPARED_ROOT/euroc/MH_04_difficult
-python -m eval.orbslam3.aggregate --results-root results/orbslam3
+python -m eval.runs.aggregate --results-root results/orbslam3
 ```

@@ -15,7 +15,7 @@ Forks live in `systems/` (git submodules, `vamr` branch). All trajectories use T
 | `jobs/common.sh` | paths, conda envs and system binaries used by `run_one.sh` (every variable can be overridden) |
 | `jobs/scripts/{droid,mast3r,dpvo}_run.py` | wrappers that run DROID-SLAM / MASt3R-SLAM / DPVO and write a TUM trajectory |
 | `eval/` | generic evaluation from a TUM trajectory (ATE/RPE/coverage, RPE timeline, spike frame export, aggregation) |
-| `eval/orbslam3/`, `eval/sequence_signals.py` | ORB-SLAM3 post-processing (per-frame table, metrics, episodes, figures): see `eval/POSTPROCESSING.md` |
+| `eval/runs/`, `eval/sequence_signals.py` | ORB-SLAM3 post-processing (per-frame table, metrics, episodes, figures): see `eval/POSTPROCESSING.md` |
 | `signals/<dataset>/<sequence>.csv` | per-sequence signals (GT motion, image statistics), copies of `<prepared>/sequence_signals.csv` |
 | `results/<system>/<dataset>/<sequence>/run_<n>/` | run outputs and evaluation; `results/old/` holds the runs of the previous pipeline |
 
@@ -29,7 +29,7 @@ $DATA_ROOT/raw/<path>                 $PREPARED_ROOT/<dataset>/<seq>/    results
 1. **Prepare** (once per sequence): undistort the images to pinhole, write the frame list,
    calibrations for every system and the ground truth in TUM format.
 2. **Run** a system on the prepared sequence: `run_one.sh` (5 runs per sequence, `RUN_ID=1..5`).
-3. **Post-process** each run: ORB-SLAM3 has its own pipeline (`eval/orbslam3/`), the other systems
+3. **Post-process** each run: ORB-SLAM3 has its own pipeline (`eval/runs/`), the other systems
    use the generic `eval/evaluate.py`.
 4. **Aggregate** over runs and sequences.
 
@@ -108,8 +108,8 @@ depends on the system:
 |---|---|---|
 | `orbslam3` | `systems/ORB_SLAM3/Examples/Monocular/mono_tum --vocab --settings <prepared>/orbslam3.yaml --sequence_dir <prepared> --output_dir <run> --no_viewer`. Frames are fed at the camera rate, so a run takes about as long as the sequence. | `poses_per_image.csv` (per image: state, map id, online pose, keyframe flag, feature/match/inlier counts, track time, events), `traj_final.txt` + `traj_final_maps.csv` (all frames, all maps, after loop closing/BA), `traj_kf.txt` + `traj_kf_maps.csv` (keyframes), `meta.json` (totals; `run_one.sh` adds dataset, commits, settings hash, run id), `stdout.log`, ORB-SLAM3's own `KeyFrameTrajectory.txt` / `FrameTrajectory_euroc.txt`. Details: `systems/ORB_SLAM3/CHANGES.md`. |
 | `droid` | `jobs/scripts/droid_run.py` (env `droidenv`): streams `rgb.txt` with `calib.txt` through DROID-SLAM (`DROID_STRIDE`, default 1) | `traj.txt` (TUM, every processed frame, dataset timestamps), `log.txt` |
-| `mast3r` | `jobs/scripts/mast3r_run.py` (env `mast3r-slam`): runs upstream `main.py` with a loader for `rgb.txt` and `mast3r_calib.yaml` | `traj.txt` (TUM, **keyframes only**), `mast3r_raw/` (MASt3R-SLAM's own output), `log.txt` |
-| `dpvo` | `jobs/scripts/dpvo_run.py` (env `dpvo`): maps DPVO's frame indices back to the dataset timestamps | `traj.txt` (TUM), `log.txt` |
+| `mast3r` | `jobs/scripts/mast3r_run.py` (env `mast3r-slam`): runs the fork's `main.py --vamr-log` with a loader for `rgb.txt` and `mast3r_calib.yaml`; config `MAST3R_CONFIG` (default `config/eval_calib.yaml`: single thread, subsample 2), `MAST3R_SUBSAMPLE` | same files as `orbslam3` plus `traj_online.txt`, `T_CkCf.csv`, `loop_closures.csv`; `stdout.log`. Mapping: `eval/POSTPROCESSING.md` |
+| `dpvo` | `jobs/scripts/dpvo_run.py` (env `dpvo`): DPVO's `demo.run` loop with the fork's logging hooks; `DPVO_OPTS` (default `LOOP_CLOSURE True`, DPV-SLAM), `DPVO_STRIDE` (default 1), seed `RUN_ID - 1` | same files as `orbslam3` plus `traj_online.txt`, `loop_closures.csv`; `stdout.log` |
 
 After the run, `run_one.sh` activates the conda env `slambench-eval` and starts the post-processing
 of step 3 itself. Without conda (no `$CONDA_ROOT/etc/profile.d/conda.sh`) it prints
@@ -117,9 +117,10 @@ of step 3 itself. Without conda (no `$CONDA_ROOT/etc/profile.d/conda.sh`) it pri
 
 ## 3. Post-processing
 
-### ORB-SLAM3
+### ORB-SLAM3, DPV-SLAM, MASt3R-SLAM
 
-Spec of every column, metric and figure: `eval/POSTPROCESSING.md`.
+Spec of every column, metric and figure: `eval/POSTPROCESSING.md`. The same commands work for
+`results/dpvo` and `results/mast3r`; `run_one.sh` runs a) and b) itself.
 
 ```bash
 SEQ=euroc/MH_04_difficult
@@ -131,12 +132,12 @@ P=$PREPARED_ROOT/$SEQ
 
 # b) per run: check the raw outputs, then evaluate
 for d in results/orbslam3/$SEQ/run_*; do
-  .venv/bin/python -m eval.orbslam3.check_outputs "$d" --prepared $P
-  .venv/bin/python -m eval.orbslam3.postprocess --run-dir "$d" --prepared $P
+  .venv/bin/python -m eval.runs.check_outputs "$d" --prepared $P
+  .venv/bin/python -m eval.runs.postprocess --run-dir "$d" --prepared $P
 done
 
 # c) across runs and sequences
-.venv/bin/python -m eval.orbslam3.aggregate --results-root results/orbslam3
+.venv/bin/python -m eval.runs.aggregate --results-root results/orbslam3
 ```
 
 | step | writes |
@@ -148,7 +149,7 @@ done
 ATE is computed on `traj_final` after a Sim(3) alignment per final map; the headline is the
 largest map.
 
-### DROID-SLAM, MASt3R-SLAM, DPVO
+### DROID-SLAM (and runs made before the instrumentation)
 
 ```bash
 SEQ=euroc/MH_04_difficult; P=$PREPARED_ROOT/$SEQ
@@ -167,7 +168,7 @@ done
 | `eval.aggregate` | `results/summary.csv` / `summary.md` (system x sequence table per metric) |
 | `eval.export_frames --results-root results --prepared-root $PREPARED_ROOT --out labeling` | images around every RPE spike + `labels_todo.csv` per run, for manual labelling |
 
-MASt3R-SLAM only saves keyframes, so its coverage counts keyframes, not frames.
+In this older path MASt3R-SLAM only saves keyframes, so its coverage counts keyframes, not frames.
 
 ## Results layout
 
