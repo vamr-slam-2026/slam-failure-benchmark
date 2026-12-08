@@ -1,12 +1,17 @@
 """Aggregate the evaluated runs of one system (eval/metrics.json of every run).
 
 CLI:
-    python -m eval.runs.aggregate --results-root results/orbslam3
+    python -m eval.runs.aggregate --results-root results/orbslam3 [--comparison-root results/comparison]
 Writes to the results root:
     summary_runs.csv       one row per run
     summary.csv / .md      one row per sequence: median over runs, 'x/N successful'
-    episode_labels.csv     one row per episode of every run, for manual labelling; rows already in the
-                           file (same dataset, sequence, run, frame_start) are kept untouched
+    episode_labels.csv     view (regenerated, do not edit) of this system's rows of the labels file
+and to the comparison root (default: <results root>/../comparison):
+    episode_labels.csv     THE labels file: one row per episode of every run of every system, for
+                           manual labelling; rows already in it (same system, dataset, sequence, run,
+                           frame_start) keep their labels. overlap_group: episodes overlapping in
+                           frame_idx on the same sequence (any system, any run) share a group;
+                           recomputed on every update.
 """
 from __future__ import annotations
 
@@ -16,6 +21,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from eval.run_format import INSTRUMENTED
 
 RUN_FIELDS = {
     "ate_final_rmse": "ate.final.largest_map.rmse",
@@ -88,23 +95,63 @@ def per_sequence(R: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def update_labels(E: pd.DataFrame, path: Path) -> int:
-    if E.empty:
-        return 0
-    new = E.assign(failure_type="", primary_cause="", secondary_causes="", notes="")[LABEL_COLUMNS]
-    key = ["dataset", "sequence", "run", "frame_start"]
+LABEL_KEY = ["system", "dataset", "sequence", "run", "frame_start"]
+
+
+def overlap_groups(L: pd.DataFrame) -> pd.Series:
+    """'<dataset>/<sequence>#k': connected runs of episodes overlapping in frame_idx (inclusive ranges)."""
+    g = pd.Series("", index=L.index, dtype=object)
+    for (ds, seq), sub in L.groupby(["dataset", "sequence"], sort=False):
+        a = pd.to_numeric(sub["frame_start"]).to_numpy()
+        b = pd.to_numeric(sub["frame_end"]).to_numpy()
+        order = np.lexsort((b, a))
+        k, end = -1, -np.inf
+        for i in order:
+            if a[i] > end:
+                k += 1
+                end = b[i]
+            else:
+                end = max(end, b[i])
+            g.loc[sub.index[i]] = f"{ds}/{seq}#{k}"
+    return g
+
+
+def update_labels(E: pd.DataFrame, path: Path, seed: Path | None = None) -> int:
+    """Add the episodes of E to the labels file at path (labels of existing rows kept). seed: an old
+    per-system labels file, imported once if path does not exist yet."""
+    old = None
     if path.exists():
         old = pd.read_csv(path, dtype=str, keep_default_na=False)
-        have = set(map(tuple, old[key].astype(str).to_numpy()))
-        add = new[[tuple(map(str, r)) not in have for r in new[key].to_numpy()]]
+    elif seed is not None and seed.exists():
+        old = pd.read_csv(seed, dtype=str, keep_default_na=False)
+    if E.empty and old is None:
+        return 0
+    new = E.assign(failure_type="", primary_cause="", secondary_causes="", notes="")[LABEL_COLUMNS] \
+        if not E.empty else pd.DataFrame(columns=LABEL_COLUMNS)
+    if old is not None:
+        old = old[[c for c in LABEL_COLUMNS if c in old.columns]]
+        have = set(map(tuple, old[LABEL_KEY].astype(str).to_numpy()))
+        add = new[[tuple(map(str, r)) not in have for r in new[LABEL_KEY].to_numpy()]]
         out = pd.concat([old, add.astype(str)], ignore_index=True)
     else:
-        add, out = new, new
+        add, out = new, new.astype(str)
+    out = out.sort_values(["dataset", "sequence", "system", "run", "frame_start"],
+                          key=lambda c: pd.to_numeric(c, errors="coerce").fillna(0) if c.name in ("run", "frame_start")
+                          else c).reset_index(drop=True)
+    out["overlap_group"] = overlap_groups(out)
+    path.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(path, index=False)
     return len(add)
 
 
-NAMES = {"orbslam3": "ORB-SLAM3", "dpvo": "DPV-SLAM", "mast3r": "MASt3R-SLAM"}
+def write_label_view(master: Path, path: Path, system: str) -> None:
+    """Per-system view of the labels file (regenerated; edit the labels file, not this)."""
+    if master.exists():
+        L = pd.read_csv(master, dtype=str, keep_default_na=False)
+        L[L["system"] == system].to_csv(path, index=False)
+
+
+NAMES = {"orbslam3": "ORB-SLAM3", "dpvo": "DPV-SLAM", "mast3r": "MASt3R-SLAM", "droid": "DROID-SLAM"}
 
 
 def to_markdown(S: pd.DataFrame, system: str = "orbslam3") -> str:
@@ -114,14 +161,17 @@ def to_markdown(S: pd.DataFrame, system: str = "orbslam3") -> str:
     body = ""
     for _, r in S.iterrows():
         body += "| " + " | ".join(f"{r[c]:.3f}" if isinstance(r[c], float) else str(r[c]) for c in cols) + " |\n"
+    note = "" if system in INSTRUMENTED else " Not instrumented: final trajectory only (no states, online poses, keyframes)."
     return (f"{NAMES.get(system, system)}, median over runs (ATE/RPE/scale over successful runs only). ATE: largest final map, "
-            "Sim(3), traj_final / traj_kf.\n\n" + head + body)
+            f"Sim(3), traj_final / traj_kf.{note}\n\n" + head + body)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--results-root", type=Path, default=Path("results/orbslam3"))
+    ap.add_argument("--comparison-root", type=Path, default=None, help="default: <results root>/../comparison")
     a = ap.parse_args(argv)
+    comp = a.comparison_root or a.results_root.parent / "comparison"
     R, E = collect(a.results_root)
     if R.empty:
         raise SystemExit(f"no eval/metrics.json under {a.results_root}")
@@ -130,8 +180,10 @@ def main(argv=None):
     S.to_csv(a.results_root / "summary.csv", index=False, float_format="%.6g")
     system = str(R["system"].iloc[0]) if "system" in R else a.results_root.name
     (a.results_root / "summary.md").write_text(to_markdown(S, system))
-    n_new = update_labels(E, a.results_root / "episode_labels.csv")
-    print(f"[aggregate] {len(R)} runs, {len(S)} sequences, {n_new} new episodes -> {a.results_root}")
+    master, view = comp / "episode_labels.csv", a.results_root / "episode_labels.csv"
+    n_new = update_labels(E, master, seed=view)
+    write_label_view(master, view, system)
+    print(f"[aggregate] {len(R)} runs, {len(S)} sequences, {n_new} new episodes -> {a.results_root}, {master}")
 
 
 if __name__ == "__main__":
