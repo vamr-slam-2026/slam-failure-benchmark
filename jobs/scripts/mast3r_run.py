@@ -70,9 +70,21 @@ def run_mast3r(prepared: Path, raw: Path, config: str, mast3r_dir: Path, subsamp
         Path(cfg).write_text(f"inherit: \"{Path(config).resolve()}\"\ndataset:\n  subsample: {subsample}\n")
     sys.argv = ["main.py", "--dataset", str(prepared), "--config", cfg, "--calib", str(prepared / "mast3r_calib.yaml"),
                 "--no-viz", "--save-as", str(raw / "mast3r_logs")] + (["--vamr-log", str(raw)] if log else [])
-    runpy.run_path("main.py", run_name="__main__")
+    g = runpy.run_path("main.py", run_name="__main__")   # main.py's module globals after the run
     from mast3r_slam.config import config as eff
-    return eff
+    return eff, input_setup(g, prepared)
+
+
+def input_setup(g: dict, prepared: Path) -> dict:
+    """Image size and intrinsics MASt3R-SLAM actually works with (resized to img_size, K_frame)."""
+    ds = g.get("dataset")
+    out = {"width": g.get("w"), "height": g.get("h"), "fx": None, "fy": None, "cx": None, "cy": None,
+           "undistorted": True, "calibrated": bool(g.get("use_calib")), "calib_file": str(prepared / "mast3r_calib.yaml")}
+    intr = getattr(ds, "camera_intrinsics", None)
+    if intr is not None:
+        K = intr.K_frame
+        out.update(fx=float(K[0, 0]), fy=float(K[1, 1]), cx=float(K[0, 2]), cy=float(K[1, 2]))
+    return out
 
 
 def convert(out: Path, raw: Path, frames, subsample: int):
@@ -119,6 +131,8 @@ def convert(out: Path, raw: Path, frames, subsample: int):
         extra = {"raw_mode": mode, "try_reloc": bool(r["try_reloc"]), "ref_kf_id": ref_kf,
                  "ref_frame_idx": kf_frame.get(ref_kf) if ref_kf is not None else None,
                  "backend_wait_ms": r["backend_wait_ms"],
+                 "sim3_scale": float(r["T_WC"][7]) if pose is not None and mode == "TRACKING" else
+                 (float(r["new_kf_T_WC"][7]) if pose is not None else None),
                  **{k: tr.get(k) for k in ("match_frac", "kf_overlap", "mean_C", "mean_Q", "track_iters",
                                            "final_cost", "cholesky_failed")}}
         W.add_frame(fidx, state, pose is not None, pose, is_keyframe=is_kf, track_time_ms=r["track_ms"],
@@ -159,6 +173,10 @@ def convert(out: Path, raw: Path, frames, subsample: int):
     W.add_state_events()
     W.write_frames()
     W.write_trajectories(final, kf_poses)
+    with open(out / "traj_kf_scale.csv", "w") as f:        # Sim(3) scale of each final keyframe pose
+        f.write("timestamp,sim3_scale\n")
+        for k in sorted(kfs, key=lambda k: k["frame_id"]):
+            f.write(f"{float(frames[k['frame_id'] * subsample][0]):.9f},{k['T_WC'][7]:.9g}\n")
     with open(out / "T_CkCf.csv", "w") as f:
         f.write("frame_idx,ref_frame_idx,tx,ty,tz,qx,qy,qz,qw,s\n")
         for fidx, ref, d in tck_rows:
@@ -204,13 +222,13 @@ def main(argv=None):
     torch.cuda.reset_peak_memory_stats()
     if a.reference is not None:
         ref = a.reference if a.reference.is_absolute() else out / a.reference
-        run_mast3r(prepared, raw, a.config, mast3r_dir, a.subsample, log=False)
+        _ = run_mast3r(prepared, raw, a.config, mast3r_dir, a.subsample, log=False)
         ref.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(raw / "mast3r_logs" / f"{prepared.stem}.txt", ref)   # eval.save_traj: keyframes, TUM
         shutil.rmtree(raw, ignore_errors=True)
         print(f"[mast3r_run] reference: MASt3R-SLAM's own keyframe trajectory -> {ref}")
         return
-    cfg = run_mast3r(prepared, raw, a.config, mast3r_dir, a.subsample)
+    cfg, setup = run_mast3r(prepared, raw, a.config, mast3r_dir, a.subsample)
     sub = int(cfg["dataset"]["subsample"])
 
     frames = read_frame_list(prepared)
@@ -224,7 +242,8 @@ def main(argv=None):
                   n_map_merges=0, n_resets=0, **W.frame_totals())
     specific = {"system": "mast3r", "subsample": sub, "n_processed": len(W.processed()),
                 "n_images_sequence": len(frames), **stats,
-                "gpu_peak_mem_mb_main": torch.cuda.max_memory_allocated() / 2**20,
+                "gpu_peak_mem_mb": torch.cuda.max_memory_allocated() / 2**20,   # main process (tracking)
+                "input": setup,
                 "config": {"use_calib": cfg.get("use_calib"), "single_thread": cfg.get("single_thread"),
                            "dataset": cfg.get("dataset"), "tracking": cfg.get("tracking"),
                            "local_opt": cfg.get("local_opt"), "retrieval": cfg.get("retrieval"),

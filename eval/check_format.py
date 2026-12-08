@@ -18,11 +18,15 @@ import json
 import sys
 from pathlib import Path
 
-from eval.run_format import FRAME_COLUMNS, RUN_FILES, SYSTEM_EXTRA_COLUMNS, SYSTEM_EXTRA_FILES
+from eval.run_format import (FRAME_COLUMNS, INSTRUMENTED, META_SETUP_KEYS, RUN_FILES, SYSTEM_EXTRA_COLUMNS,
+                             SYSTEM_EXTRA_FILES)
 from eval.runs.io import system_of
 
 TUM_FILES = ["traj_final.txt", "traj_online.txt", "traj_kf.txt", "KeyFrameTrajectory.txt", "FrameTrajectory_euroc.txt"]
 OPTIONAL_IN_REFERENCE = {"traj_online.txt"}
+# not instrumented (DROID-SLAM): only the final trajectory exists
+NOT_INSTRUMENTED_FILES = {"poses_per_image.csv", "meta.json", "status.txt", "traj_final.txt", "traj_final_maps.csv",
+                          "FrameTrajectory_euroc.txt"}
 
 
 def _header(p: Path) -> list[str]:
@@ -57,6 +61,8 @@ def compare(reference: Path, run: Path) -> list[str]:
     ref_files = {f for f in RUN_FILES + ["status.txt"] if (reference / f).exists()}
     expected = (ref_files | OPTIONAL_IN_REFERENCE) - ({"FrameTrajectory_euroc.txt"}
                                                      if not (run / "traj_final.txt").exists() else set())
+    if system not in INSTRUMENTED:
+        expected &= NOT_INSTRUMENTED_FILES
     for f in sorted(expected):
         if not (run / f).exists():
             diffs.append(f"missing file {f}")
@@ -97,10 +103,13 @@ def compare(reference: Path, run: Path) -> list[str]:
     if meta:
         ref_keys = set(ref_meta) - {"system_specific"}
         keys = set(meta) - {"system_specific"}
-        if keys - ref_keys:
-            diffs.append(f"meta.json keys not in the reference (belong in system_specific): {sorted(keys - ref_keys)}")
+        extra = keys - ref_keys - set(META_SETUP_KEYS)    # setup keys: reference runs may predate them
+        if extra:
+            diffs.append(f"meta.json keys not in the reference (belong in system_specific): {sorted(extra)}")
         if ref_keys - keys:
             diffs.append(f"meta.json keys missing: {sorted(ref_keys - keys)}")
+        if set(META_SETUP_KEYS) & ref_keys and set(META_SETUP_KEYS) - keys:
+            diffs.append(f"meta.json setup keys missing: {sorted(set(META_SETUP_KEYS) - keys)}")
         if system != "orbslam3" and not isinstance(meta.get("system_specific"), dict):
             diffs.append("meta.json: no system_specific block")
 

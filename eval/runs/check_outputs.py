@@ -16,8 +16,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from eval.run_format import (COUNTED_EVENTS, FRAME_COLUMNS, POSE_COLUMNS, STATE_EVENTS, STATES, SYSTEM_EVENTS,
-                             read_frame_list, state_events)
+from eval.run_format import (COUNTED_EVENTS, FRAME_COLUMNS, INSTRUMENTED, POSE_COLUMNS, STATE_EVENTS, STATES,
+                             SYSTEM_EVENTS, read_frame_list, state_events)
 from eval.runs.io import load_traj, read_frames_csv, split_events, system_of
 
 COLUMNS = FRAME_COLUMNS
@@ -41,6 +41,7 @@ def check(run_dir: Path, prepared: Path | None = None) -> list[str]:
     run_dir = Path(run_dir)
     meta = json.loads((run_dir / "meta.json").read_text()) if (run_dir / "meta.json").exists() else {}
     system = system_of(run_dir, meta)
+    instrumented = system in INSTRUMENTED
     spec = meta.get("system_specific") or {}
     stride = int(spec.get("stride") or spec.get("subsample") or 1)
     f = read_frames_csv(run_dir / "poses_per_image.csv")
@@ -69,7 +70,8 @@ def check(run_dir: Path, prepared: Path | None = None) -> list[str]:
             "is_keyframe count != meta.n_keyframes_created")
     t = f["timestamp"].to_numpy()
     req(bool(np.all(np.diff(t) > 0)), "timestamps not strictly increasing")
-    req(set(f["state"]) <= set(STATES), f"unknown states {set(f['state']) - set(STATES)}")
+    states = set(STATES) | (set() if instrumented else {""})
+    req(set(f["state"]) <= states, f"unknown states {set(f['state']) - states}")
 
     P = f[POSE_COLUMNS].to_numpy(float)
     v = f["pose_valid"].to_numpy()
@@ -79,10 +81,11 @@ def check(run_dir: Path, prepared: Path | None = None) -> list[str]:
         req(bool(np.allclose(np.linalg.norm(P[v, 3:], axis=1), 1, atol=1e-4)), "quaternion not unit norm")
 
     # events
-    exp = expected_events(f["state"].tolist(), f["map_id"].tolist())
-    bad = [i for i, (e, s) in enumerate(zip(exp, f["events"]))
-           if {n for n, _ in split_events(s)} & set(STATE_EVENTS) != e]
-    req(not bad, f"state events inconsistent at rows {bad[:10]}")
+    if instrumented:
+        exp = expected_events(f["state"].tolist(), f["map_id"].tolist())
+        bad = [i for i, (e, s) in enumerate(zip(exp, f["events"]))
+               if {n for n, _ in split_events(s)} & set(STATE_EVENTS) != e]
+        req(not bad, f"state events inconsistent at rows {bad[:10]}")
     known = set(STATE_EVENTS) | set(COUNTED_EVENTS) | set(SYSTEM_EVENTS.get(system, []))
     names = {n for s in f["events"] for n, _ in split_events(s)}
     req(names <= known, f"unknown events {names - known}")
@@ -93,7 +96,8 @@ def check(run_dir: Path, prepared: Path | None = None) -> list[str]:
         tr = load_traj(run_dir / f"{name}.txt", run_dir / f"{name}_maps.csv", t)
         trajs[name] = tr
         if tr is None:
-            errors.append(f"{name}.txt missing")
+            if instrumented or name == "traj_final":
+                errors.append(f"{name}.txt missing")
             continue
         req((tr.idx >= 0).all(), f"{name}: {int((tr.idx < 0).sum())} timestamps match no processed image")
         req((tr.map_id >= 0).all(), f"{name}: poses without map id in the sidecar")
@@ -105,8 +109,18 @@ def check(run_dir: Path, prepared: Path | None = None) -> list[str]:
     online = load_traj(run_dir / "traj_online.txt", Path("/nonexistent"), t)
     if online is not None:
         req(len(online) == int(v.sum()), f"traj_online: {len(online)} poses for {int(v.sum())} valid rows")
-    elif system != "orbslam3":
+    elif instrumented and system != "orbslam3":
         errors.append("traj_online.txt missing")
+    # after a loop closure the final trajectory must differ from the online poses (traj_online is
+    # what tracking returned at each frame, not a copy of traj_final)
+    has_lc = any(n == "loop_closure" for s in f["events"] for n, _ in split_events(s))
+    if has_lc and trajs["traj_final"] is not None and v.any():
+        fin = trajs["traj_final"]
+        row_of = {int(i): k for k, i in enumerate(fin.idx) if i >= 0}
+        rows = [r for r in np.flatnonzero(v) if r in row_of and fin.map_id[row_of[r]] == f["map_id"].iloc[r]]
+        if rows:
+            diff = max(np.linalg.norm(P[r, :3] - fin.xyz[row_of[r]]) for r in rows)
+            req(diff > 1e-6, "loop closure but the online poses equal traj_final (online copied from the final trajectory?)")
     final, kf = trajs["traj_final"], trajs["traj_kf"]
     if final is not None and kf is not None and len(kf):
         pos = {i: k for k, i in enumerate(final.idx) if i >= 0}

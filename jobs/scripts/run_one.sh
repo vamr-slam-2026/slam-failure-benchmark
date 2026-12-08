@@ -16,6 +16,7 @@
 #           ORB-SLAM3's own trajectory files; evaluation in eval/ (check_outputs + postprocess)
 #           dpvo: seed = RUN_ID - 1 (0 without RUN_ID), DPVO_OPTS (default 'LOOP_CLOSURE True'), DPVO_STRIDE
 #           mast3r: MAST3R_CONFIG (default config/eval_calib.yaml), MAST3R_SUBSAMPLE (default: the config's)
+# droid (not instrumented): traj.txt -> common format (eval/runs/adapt_droid.py), then the same evaluation
 set -uo pipefail
 if [[ $# -lt 3 ]]; then
     echo "usage: $0 SYSTEM DATASET SEQUENCE" >&2
@@ -114,22 +115,10 @@ case "$SYSTEM" in
 esac
 END=$(date +%s)
 
-# add what the runner does not know to meta.json (standard library only)
+# add what the runner does not know to meta.json: commits, run id, hardware, input setup
 if [[ $INSTRUMENTED == 1 && -f "$OUT/meta.json" ]]; then
-    python3 - "$OUT/meta.json" "$DATASET" "$SEQ" "$SYS_COMMIT" "$(sys_commit "$REPO_ROOT")" \
-        "${SLURM_JOB_ID:-}" "${RUN_ID:-}" <<'PY'
-import hashlib, json, os, sys
-p, ds, seq, sc, bc, job, run = sys.argv[1:]
-m = json.load(open(p))
-settings = m.get("settings")
-sha = hashlib.sha256(open(settings, "rb").read()).hexdigest() if settings and os.path.isfile(settings) else None
-spec = m.pop("system_specific", None)          # keep system_specific last
-m.update(dataset=ds, sequence=seq, system_commit=sc, bench_commit=bc, slurm_job_id=job, run_id=run,
-         settings_sha256=sha)
-if spec is not None:
-    m["system_specific"] = spec
-json.dump(m, open(p, "w"), indent=2)
-PY
+    python3 "$SCRIPTS/meta_setup.py" "$OUT/meta.json" "$SYSTEM" "$DATASET" "$SEQ" "$SYS_COMMIT" \
+        "$(sys_commit "$REPO_ROOT")" "${SLURM_JOB_ID:-}" "${RUN_ID:-}" "$IN" || echo "[run_one] meta.json update failed" >&2
 fi
 
 if [[ $RC != 0 ]]; then
@@ -144,6 +133,16 @@ echo "[run_one] $SYSTEM $DATASET/$SEQ -> $STATE (rc=$RC, $((END - START)) s)"
 tail -n 20 "$LOG" 2>/dev/null | sed 's/^/  | /'
 
 # --------------------------------------------------------------------------- evaluate
+# DROID-SLAM is not instrumented: its traj.txt is turned into the common format, then evaluated the same way
+if [[ "$SYSTEM" == droid && -s "$OUT/traj.txt" ]] && conda_activate "$CONDA_ENV_EVAL"; then
+    if (cd "$REPO_ROOT" && python -m eval.runs.adapt_droid "$OUT" --prepared "$IN"); then
+        INSTRUMENTED=1
+        python3 "$SCRIPTS/meta_setup.py" "$OUT/meta.json" "$SYSTEM" "$DATASET" "$SEQ" "$SYS_COMMIT" \
+            "$(sys_commit "$REPO_ROOT")" "${SLURM_JOB_ID:-}" "${RUN_ID:-}" "$IN" || echo "[run_one] meta.json update failed" >&2
+    else
+        echo "[run_one] DROID-SLAM adapter failed" >&2
+    fi
+fi
 if [[ $INSTRUMENTED == 1 && -f "$OUT/poses_per_image.csv" ]] && conda_activate "$CONDA_ENV_EVAL"; then
     # sequence signals once per sequence, next to the data, copied into the repo (signals/)
     if [[ ! -f "$IN/sequence_signals.csv" ]]; then

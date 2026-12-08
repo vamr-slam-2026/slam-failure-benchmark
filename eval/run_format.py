@@ -42,17 +42,23 @@ SYSTEM_EVENTS = {
     "orbslam3": [],
     "dpvo": ["global_ba"],
     "mast3r": ["reloc_attempt", "reloc_failed", "global_opt"],
+    "droid": [],
 }
+# Systems whose internals are logged. DROID-SLAM only has its final trajectory (traj.txt), turned
+# into this format by eval/runs/adapt_droid.py: no state, no online pose, no keyframes.
+INSTRUMENTED = {"orbslam3", "dpvo", "mast3r"}
 
 # Documented extra columns of poses_per_image.csv, after FRAME_COLUMNS, in this order.
 SYSTEM_EXTRA_COLUMNS = {
     "orbslam3": [],
     "dpvo": ["motion_probe", "motion_mag", "conf_median", "conf_mean", "n_edges", "ref_frame_idx"],
     "mast3r": ["raw_mode", "try_reloc", "ref_kf_id", "ref_frame_idx", "match_frac", "kf_overlap", "mean_C",
-               "mean_Q", "track_iters", "final_cost", "cholesky_failed", "backend_wait_ms"],
+               "mean_Q", "track_iters", "final_cost", "cholesky_failed", "backend_wait_ms", "sim3_scale"],
+    "droid": [],
 }
 # Extra files a system writes besides RUN_FILES.
-SYSTEM_EXTRA_FILES = {"orbslam3": [], "dpvo": ["loop_closures.csv"], "mast3r": ["loop_closures.csv", "T_CkCf.csv"]}
+SYSTEM_EXTRA_FILES = {"orbslam3": [], "dpvo": ["loop_closures.csv"],
+                      "mast3r": ["loop_closures.csv", "T_CkCf.csv", "traj_kf_scale.csv"], "droid": []}
 
 META_KEYS = ["program", "argv", "vocabulary", "settings", "sequence_dir", "timestamps", "viewer", "hostname",
              "start_time", "end_time", "runtime_s", "n_images", "n_valid_poses", "n_keyframes_created",
@@ -61,6 +67,12 @@ META_KEYS = ["program", "argv", "vocabulary", "settings", "sequence_dir", "times
 # added by run_one.sh after the run
 META_RUN_KEYS = ["dataset", "sequence", "system_commit", "bench_commit", "slurm_job_id", "run_id",
                  "settings_sha256"]
+# hardware and input setup, added by run_one.sh after the run (runs made before 2026-12-08 do not
+# have them, so the format check accepts a reference without them). input_*: image size and
+# pinhole intrinsics actually fed to the system; undistorted: images undistorted by
+# prepare_sequence.py; calibrated: the system uses the intrinsics (MASt3R-SLAM: use_calib).
+META_SETUP_KEYS = ["gpu_model", "cpu_model", "n_threads", "input_width", "input_height", "input_fx", "input_fy",
+                   "input_cx", "input_cy", "undistorted", "calibrated", "calib_sha256", "frames_sha256"]
 
 TRAJ_FILES = ["traj_final.txt", "traj_online.txt", "traj_kf.txt", "traj_final_maps.csv", "traj_kf_maps.csv",
               "KeyFrameTrajectory.txt", "FrameTrajectory_euroc.txt"]
@@ -149,7 +161,7 @@ class RunWriter:
     def add_frame(self, frame_idx: int, state: str, pose_valid: bool, pose=None, is_keyframe: bool = False,
                   track_time_ms: float = float("nan"), events: list[str] | None = None, map_id: int = 0,
                   counts: dict | None = None, extra: dict | None = None) -> dict:
-        if state not in STATES:
+        if state not in STATES and not (state == "" and self.system not in INSTRUMENTED):
             raise ValueError(f"unknown state {state}")
         if frame_idx in self.rows:
             raise ValueError(f"frame {frame_idx} added twice")

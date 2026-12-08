@@ -130,6 +130,10 @@ def main(argv=None):
                 _, H, Wd = image.shape
                 slam = DPVO(cfg, weights, ht=H, wd=Wd, viz=False)
                 slam.vamr_log = log
+                k_in = [float(x) for x in intrinsics.cpu().tolist()]   # image_stream: no resize, crop to /16
+                setup = {"width": int(Wd), "height": int(H), "fx": k_in[0], "fy": k_in[1], "cx": k_in[2],
+                         "cy": k_in[3], "undistorted": True, "calibrated": True,
+                         "calib_file": str(prepared / "calib.txt")}
 
             torch.cuda.synchronize()
             t0 = time.perf_counter()
@@ -223,6 +227,7 @@ def main(argv=None):
         "conf_median": float(np.median(conf)) if conf.size else None,
         "conf_mean": float(conf.mean()) if conf.size else None,
         "gpu_peak_mem_mb": torch.cuda.max_memory_allocated() / 2**20,
+        "input": setup,
         "config": {k: cfg[k] for k in ("LOOP_CLOSURE", "CLASSIC_LOOP_CLOSURE", "BUFFER_SIZE", "PATCHES_PER_FRAME",
                                        "KEYFRAME_INDEX", "KEYFRAME_THRESH", "REMOVAL_WINDOW",
                                        "OPTIMIZATION_WINDOW", "PATCH_LIFETIME", "GLOBAL_OPT_FREQ",
