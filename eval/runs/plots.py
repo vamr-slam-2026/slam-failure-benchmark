@@ -77,7 +77,11 @@ def timeline(T: pd.DataFrame, episodes: pd.DataFrame, path: Path, title: str) ->
     t = T["timestamp"].astype(float).to_numpy()
     panels = ["rot", "trans", "motion", "image", "tracking", "scale", "state"]
     heights = [1.2, 1.2, 1, 1, 1, 0.8, 0.35]
-    fig, axes = plt.subplots(len(panels), 1, figsize=(13, 13), sharex=True,
+    refined = "tracking_error_m" in T and T["tracking_error_m"].notna().any()
+    if refined:   # mono_tum --refine: online vs refined pose
+        panels.insert(5, "trackerr")
+        heights.insert(5, 0.9)
+    fig, axes = plt.subplots(len(panels), 1, figsize=(13, 13 + (1.3 if refined else 0)), sharex=True,
                              gridspec_kw={"height_ratios": heights, "hspace": 0.12})
     ax = dict(zip(panels, axes))
 
@@ -121,6 +125,16 @@ def timeline(T: pd.DataFrame, episodes: pd.DataFrame, path: Path, title: str) ->
     line(ax["tracking"], "n_inliers", C1, "inliers", 0.8, 1)
     _style(ax["tracking"], "count")
 
+    if refined:
+        line(ax["trackerr"], "tracking_error_m", C2, "tracking error: online vs refined position [m]", 0.8, 1)
+        _style(ax["trackerr"], "m")
+        if T["tracking_error_deg"].notna().any():
+            a2 = ax["trackerr"].twinx()
+            a2.plot(x, T["tracking_error_deg"], color=C1, lw=0.6, alpha=0.7, label="rotation [deg]")
+            a2.tick_params(colors=MUTED, labelsize=8)
+            a2.set_ylabel("deg", color=MUTED, fontsize=8)
+            a2.legend(loc="upper right", fontsize=7, framealpha=0.85, edgecolor="none")
+
     line(ax["scale"], "scale_t", INK, "scale (5 s windows)", 1.2, 1)
     ax["scale"].axhline(1, color=MUTED, lw=0.8, ls="--")
     _style(ax["scale"], "scale")
@@ -136,7 +150,9 @@ def timeline(T: pd.DataFrame, episodes: pd.DataFrame, path: Path, title: str) ->
     for _, e in episodes.iterrows():
         for a in axes[:-1]:
             a.axvspan(e["frame_start"] - 0.5, e["frame_end"] + 0.5, color="#e15759", alpha=0.08, lw=0)
-    for k in ("rot", "trans", "motion", "image", "tracking", "scale"):
+    for k in ("rot", "trans", "motion", "image", "tracking", "trackerr", "scale"):
+        if k not in ax:
+            continue
         handles, labels = ax[k].get_legend_handles_labels()
         if handles:
             ax[k].legend(loc="upper left", fontsize=7, framealpha=0.85, edgecolor="none", ncol=3)
@@ -204,7 +220,11 @@ def ate(T: pd.DataFrame, metrics: dict, path: Path, title: str) -> None:
         ax.axvspan(a - 0.5, b + 0.5, color=STATE_COLORS.get(s, "#e7e7e7"), alpha=0.35, lw=0)
     ax.plot(x, T["ate_final_m"], color=C1, lw=1, label="final")
     ax.plot(x, T["ate_online_m"], color=C2, lw=0.8, alpha=0.8, label="online")
-    for key, color in (("final", C1), ("online", C2)):
+    keys = [("final", C1), ("online", C2)]
+    if "ate_refined_m" in T and "refined" in metrics["ate"]:
+        ax.plot(x, T["ate_refined_m"], color=C3, lw=0.8, alpha=0.9, label="refined")
+        keys.append(("refined", C3))
+    for key, color in keys:
         lm = metrics["ate"][key]["largest_map"]
         if lm and lm.get("rmse") is not None:
             ax.axhline(lm["rmse"], color=color, ls="--", lw=1, label=f"RMSE {key}, largest map: {lm['rmse']:.3f} m")

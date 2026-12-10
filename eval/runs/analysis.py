@@ -69,6 +69,12 @@ def ate_summary(err: np.ndarray, groups: np.ndarray, info: list[dict]) -> dict:
 
 
 # --------------------------------------------------------------------------- per-frame table
+def quat_angle_deg(qa: np.ndarray, qb: np.ndarray) -> np.ndarray:
+    """Rotation angle between two quaternions per row (x, y, z, w), degrees; NaN where either is NaN."""
+    d = np.abs(np.sum(qa * qb, axis=1)) / (np.linalg.norm(qa, axis=1) * np.linalg.norm(qb, axis=1))
+    return np.degrees(2 * np.arccos(np.clip(d, 0, 1)))
+
+
 def per_frame_traj(tr: Traj | None, n: int):
     xyz, q, m = np.full((n, 3), np.nan), np.full((n, 4), np.nan), np.full(n, -1)
     if tr is not None and len(tr):
@@ -157,9 +163,20 @@ def build(run: Run, signals: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     ox = f[["tx", "ty", "tz"]].to_numpy(float)
     oq = f[["qx", "qy", "qz", "qw"]].to_numpy(float)
     om = np.where(f["pose_valid"].to_numpy(), f["map_id"].to_numpy(), -1)
-    a_ox, _, info_o = align_groups(ox, oq, om, gt_xyz, gt_q, gt_valid)
+    a_ox, a_oq, info_o = align_groups(ox, oq, om, gt_xyz, gt_q, gt_valid)
     T["ate_online_m"] = np.where(gt_valid, np.linalg.norm(a_ox - gt_xyz, axis=1), np.nan)
     T["online_final_diff_m"] = np.linalg.norm(a_ox - a_fx, axis=1)
+
+    # refined poses (mono_tum --refine), aligned per final map like traj_final. Tracking error: aligned
+    # online pose (what tracking returned) vs aligned refined pose (same frame against the final map).
+    rm, info_r = None, None
+    if run.refined is not None:
+        rx, rq, rm = per_frame_traj(run.refined, n)
+        a_rx, a_rq, info_r = align_groups(rx, rq, rm, gt_xyz, gt_q, gt_valid)
+        T["in_refined"] = (rm >= 0).astype(int)
+        T["ate_refined_m"] = np.where(gt_valid, np.linalg.norm(a_rx - gt_xyz, axis=1), np.nan)
+        T["tracking_error_m"] = np.linalg.norm(a_ox - a_rx, axis=1)
+        T["tracking_error_deg"] = quat_angle_deg(a_oq, a_rq)
 
     # consecutive RPE on the aligned final trajectory
     for k, v in consecutive_rpe(t, a_fx, a_fq, fm, gt_xyz, gt_q, gt_valid, f["processed"].to_numpy()).items():
@@ -186,7 +203,8 @@ def build(run: Run, signals: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         if c not in T:
             T[c] = f[c].to_numpy()
 
-    metrics = run_metrics(run, T, a_fx, fm, gt_xyz, gt_q, a_fq, gt_valid, info_f, info_k, info_o, km, om)
+    metrics = run_metrics(run, T, a_fx, fm, gt_xyz, gt_q, a_fq, gt_valid, info_f, info_k, info_o, km, om,
+                          info_r, rm)
     return T, metrics
 
 
@@ -218,12 +236,17 @@ def delta_rpe(t, a_xyz, a_q, groups, gt_xyz, gt_q, gt_valid, delta: float, by: s
     return {"trans_m": _basic(tr), "rot_deg": _basic(rot)}
 
 
-def run_metrics(run, T, a_fx, fm, gt_xyz, gt_q, a_fq, gt_valid, info_f, info_k, info_o, km, om) -> dict:
+def run_metrics(run, T, a_fx, fm, gt_xyz, gt_q, a_fq, gt_valid, info_f, info_k, info_o, km, om,
+                info_r=None, rm=None) -> dict:
     n = len(T)
     t = run.frames["timestamp"].to_numpy()
     ate = {"final": ate_summary(T["ate_final_m"].to_numpy(), fm, info_f),
            "kf": ate_summary(T["ate_kf_m"].to_numpy(), km, info_k),
            "online": ate_summary(T["ate_online_m"].to_numpy(), om, info_o)}
+    extra = {}
+    if info_r is not None:
+        ate["refined"] = ate_summary(T["ate_refined_m"].to_numpy(), rm, info_r)
+        extra["tracking_error"] = {"trans_m": _basic(T["tracking_error_m"]), "rot_deg": _basic(T["tracking_error_deg"])}
     largest = ate["final"]["largest_map"]
     init = T.index[T["events"].str.contains("init_done", regex=False)]
     counts = {k: 0 for k in ("recently_lost", "tracking_lost", "new_map", "loop_closure", "map_merge", "reset",
@@ -256,7 +279,7 @@ def run_metrics(run, T, a_fx, fm, gt_xyz, gt_q, a_fq, gt_valid, info_f, info_k, 
         if sc.size else None,
         "counts": counts | {"maps_final": ate["final"]["n_maps"], "keyframes": int(T["is_keyframe"].sum())},
         "meta": {k: v for k, v in run.meta.items() if k not in ("argv",)},
-    }
+    } | extra
 
 
 def load_signals(prepared: Path | None, signals_csv: Path | None, n_frames: int) -> pd.DataFrame:

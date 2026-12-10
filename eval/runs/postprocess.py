@@ -63,7 +63,8 @@ def evaluation_info(metrics: dict, prepared: Path | None, signals: Path | None) 
         gt = f"computed from {prepared / 'gt_tum.txt'}" if prepared else None
     largest = metrics["ate"]["final"]["largest_map"] or {}
     return {
-        "trajectories": {"headline": "final", "also": ["kf", "online"]},
+        "trajectories": {"headline": "final",
+                         "also": ["kf", "online"] + (["refined"] if "refined" in metrics["ate"] else [])},
         "scale": largest.get("scale"),
         "gt_source": gt,
         "gt_at_images": "interpolated (position linear, rotation slerp) between GT samples <= gt_max_gap apart "
@@ -121,7 +122,8 @@ def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | Non
             lm = metrics["ate"][key]["largest_map"]
             return f"{lm['rmse']:.3f} m" if lm and lm.get("rmse") is not None else "n/a"
         name = f"{ids['system']} · {ids['dataset']}/{ids['sequence']} · run {ids['run']}"
-        head = f"{name} · traj final · ATE final {fmt('final')} · ATE kf {fmt('kf')} (largest map, Sim(3))"
+        refined = f" · ATE refined {fmt('refined')}" if "refined" in metrics["ate"] else ""
+        head = f"{name} · traj final · ATE final {fmt('final')} · ATE kf {fmt('kf')}{refined} (largest map, Sim(3))"
         plots.timeline(T, E, out / "timeline.png", head)
         plots.trajectory(T, out / "trajectory.png", head)
         plots.ate(T, metrics, out / "ate.png", head)
