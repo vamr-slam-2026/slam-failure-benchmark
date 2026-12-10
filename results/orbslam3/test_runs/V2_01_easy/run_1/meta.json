@@ -1,0 +1,96 @@
+{
+  "program": "mono_tum (vamr)",
+  "argv": [
+    "/home/daniel/eth-courses/vision-algorithms/miniproject/slam-failure-benchmark/systems/ORB_SLAM3/Examples/Monocular/mono_tum",
+    "--vocab",
+    "/home/daniel/eth-courses/vision-algorithms/miniproject/slam-failure-benchmark/systems/ORB_SLAM3/Vocabulary/ORBvoc.txt",
+    "--settings",
+    "/home/daniel/slam/data/prepared/euroc/V2_01_easy/orbslam3.yaml",
+    "--sequence_dir",
+    "/home/daniel/slam/data/prepared/euroc/V2_01_easy",
+    "--output_dir",
+    "/home/daniel/eth-courses/vision-algorithms/miniproject/slam-failure-benchmark/results/orbslam3/test_runs/V2_01_easy/run_1",
+    "--no_viewer",
+    "--refine"
+  ],
+  "vocabulary": "/home/daniel/eth-courses/vision-algorithms/miniproject/slam-failure-benchmark/systems/ORB_SLAM3/Vocabulary/ORBvoc.txt",
+  "settings": "/home/daniel/slam/data/prepared/euroc/V2_01_easy/orbslam3.yaml",
+  "sequence_dir": "/home/daniel/slam/data/prepared/euroc/V2_01_easy",
+  "timestamps": "/home/daniel/slam/data/prepared/euroc/V2_01_easy/rgb.txt",
+  "viewer": false,
+  "hostname": "Maestro",
+  "start_time": "2026-12-10T23:58:30+0100",
+  "end_time": "2026-12-11T00:02:16+0100",
+  "runtime_s": 226.366,
+  "n_images": 2280,
+  "n_valid_poses": 2077,
+  "n_keyframes_created": 365,
+  "n_maps_created": 2,
+  "n_maps_final": 2,
+  "n_loop_closures": 1,
+  "n_map_merges": 0,
+  "n_resets": 0,
+  "track_time_median_ms": 26.525,
+  "track_time_mean_ms": 29.867,
+  "refinement": {
+    "method": "re-extract ORB, SearchByProjection on the local map of the bracketing keyframes, PoseOptimization (2 passes)",
+    "settings": {
+      "min_inliers": 30,
+      "max_kf_gap_s": 2.0,
+      "n_covisibles": 10,
+      "search_th": [
+        3.0,
+        1.0
+      ]
+    },
+    "counts": {
+      "ok": 1994,
+      "one_sided": 82,
+      "cross_map": 0,
+      "failed": 1,
+      "skipped": 203
+    },
+    "n_refined": 2076,
+    "runtime_s": 103.773,
+    "existing_files_fnv1a64": {
+      "poses_per_image.csv": "d6f4b17b835b89cc",
+      "traj_final.txt": "cc22d9c490b8975d",
+      "traj_final_maps.csv": "e9ea398a195d49dd",
+      "traj_kf.txt": "232c7805d9eb7382",
+      "traj_kf_maps.csv": "c98fde5b411dff78",
+      "KeyFrameTrajectory.txt": "cbf29ce484222325",
+      "FrameTrajectory_euroc.txt": "41cfc1bbe5b74138",
+      "meta.json": "c9d502dcdcd54c2f"
+    }
+  },
+  "dataset": "euroc",
+  "sequence": "V2_01_easy",
+  "system_commit": "85e64c2",
+  "bench_commit": "f2c7605",
+  "slurm_job_id": "",
+  "run_id": "1",
+  "settings_sha256": "8004b44650136302cf14bac4b3613547a54d7cb2bffd6d8793a9ee93e8e81104",
+  "gpu_model": null,
+  "cpu_model": "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz",
+  "n_threads": 8,
+  "input_width": 752,
+  "input_height": 480,
+  "input_fx": 356.348471,
+  "input_fy": 418.191223,
+  "input_cx": 363.004277,
+  "input_cy": 250.271297,
+  "undistorted": true,
+  "calibrated": true,
+  "calib_sha256": "8004b44650136302cf14bac4b3613547a54d7cb2bffd6d8793a9ee93e8e81104",
+  "frames_sha256": "3857444aa7b61b76e45e88846d35c9d23a93a7e8825d77c51397fcba0a570d49",
+  "system_specific": {
+    "system": "orbslam3",
+    "ORBextractor": {
+      "nFeatures": 1500,
+      "scaleFactor": 1.2,
+      "nLevels": 8,
+      "iniThFAST": 20,
+      "minThFAST": 7
+    }
+  }
+}
