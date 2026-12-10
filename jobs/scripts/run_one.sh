@@ -16,6 +16,8 @@
 #           ORB-SLAM3's own trajectory files; evaluation in eval/ (check_outputs + postprocess)
 #           dpvo: seed = RUN_ID - 1 (0 without RUN_ID), DPVO_OPTS (default 'LOOP_CLOSURE True'), DPVO_STRIDE
 #           mast3r: MAST3R_CONFIG (default config/eval_calib.yaml), MAST3R_SUBSAMPLE (default: the config's)
+#           orbslam3: ORB_REFINE=1 adds mono_tum --refine (a-posteriori refinement of every frame after the run:
+#           traj_refined.txt, refine columns, meta.json refinement block); ORB_REFINE_ARGS e.g. '--refine_min_inliers 30'
 # droid (not instrumented): traj.txt -> common format (eval/runs/adapt_droid.py), then the same evaluation
 set -uo pipefail
 if [[ $# -lt 3 ]]; then
@@ -42,6 +44,7 @@ if [[ "$SYSTEM" == orbslam3 || "$SYSTEM" == dpvo || "$SYSTEM" == mast3r ]]; then
     LOG="$OUT/stdout.log"
     TRAJ="$OUT/traj_final.txt"
     rm -rf "$OUT"/{poses_per_image.csv,traj_final.txt,traj_final_maps.csv,traj_kf.txt,traj_kf_maps.csv,traj_online.txt} \
+           "$OUT"/{traj_refined.txt,traj_refined_maps.csv} \
            "$OUT"/{meta.json,KeyFrameTrajectory.txt,FrameTrajectory_euroc.txt,loop_closures.csv,T_CkCf.csv,raw} "$OUT/eval"
 fi
 rm -f "$TRAJ" "$OUT/results.json"
@@ -81,8 +84,12 @@ case "$SYSTEM" in
     orbslam3)
         SYS_COMMIT=$(sys_commit "$SYSTEMS_DIR/ORB_SLAM3")
         # mono_tum (vamr fork, headless): reads <seq>/rgb.txt, writes everything into $OUT.
+        REFINE=()
+        # ORB_REFINE_ARGS: list of words (split on purpose)
+        # shellcheck disable=SC2206
+        [[ "${ORB_REFINE:-0}" == 1 ]] && REFINE=(--refine ${ORB_REFINE_ARGS:-})
         "$ORB_MONO_BIN" --vocab "$ORB_VOCAB" --settings "$IN/orbslam3.yaml" --sequence_dir "$IN" \
-            --output_dir "$OUT" --no_viewer 2>&1 | tee "$LOG"
+            --output_dir "$OUT" --no_viewer "${REFINE[@]}" 2>&1 | tee "$LOG"
         RC=${PIPESTATUS[0]}
         ;;
     droid)
