@@ -2,7 +2,7 @@
 
 Local runs (WSL, CPU) of the ORB-SLAM3 fork branch `vamr-refine` with the benchmark branch
 `eval/refined-poses`. 5 runs per sequence with `--refine` (`run_1` … `run_5`) and one run without
-it (`run_norefine`). Folder layout as in `results/orbslam3/<dataset>/<sequence>/run_<n>/`, plus
+it (`run_norefine`; fr1_desk: only the 5 refined runs). Folder layout as in `results/orbslam3/<dataset>/<sequence>/run_<n>/`, plus
 `verify_refinement.json` in the refined runs.
 
 ## Commands
@@ -12,13 +12,14 @@ it (`run_norefine`). Folder layout as in `results/orbslam3/<dataset>/<sequence>/
 .venv/bin/python scripts/convert/prepare_sequence.py --config configs/sequences_local.yaml \
     --data-root /home/daniel/slam/data --dataset euroc --sequence V2_01_easy
 .venv/bin/python scripts/convert/prepare_sequence.py --config configs/sequences_local.yaml \
-    --data-root /home/daniel/slam/data --dataset tumRGBD --sequence fr1_desk2
+    --data-root /home/daniel/slam/data --dataset tumRGBD --sequence fr1_desk2   # same for fr1_desk
 # runs: mono_tum [--refine] -> verify_refinement (before meta_setup rewrites meta.json)
 #       -> meta_setup -> status.txt -> derive_online -> check_outputs -> postprocess
 P=/home/daniel/slam/data/prepared
 for r in run_1 run_2 run_3 run_4 run_5; do
     results/orbslam3/test_runs/run_tests.sh euroc V2_01_easy $P/euroc/V2_01_easy $r refine
     results/orbslam3/test_runs/run_tests.sh tum fr1_desk2 $P/tumRGBD/fr1_desk2 $r refine
+    results/orbslam3/test_runs/run_tests.sh tum fr1_desk $P/tumRGBD/fr1_desk $r refine
 done
 results/orbslam3/test_runs/run_tests.sh euroc V2_01_easy $P/euroc/V2_01_easy run_norefine norefine
 results/orbslam3/test_runs/run_tests.sh tum fr1_desk2 $P/tumRGBD/fr1_desk2 run_norefine norefine
@@ -32,14 +33,14 @@ PYTHONPATH=. .venv/bin/python results/orbslam3/test_runs/summarize.py
   file right after writing it, before refining (`meta.json` → `refinement.existing_files_fnv1a64`).
   `eval.runs.verify_refinement` recomputes them on the files mono_tum left behind,
   `poses_per_image.csv` without the 14 appended columns and `meta.json` without the `refinement`
-  block: **equal in all 10 runs** (column "checksums").
+  block: **equal in all 15 runs** (column "checksums").
 - **Flag off**: no `traj_refined*`, `poses_per_image.csv` header = the usual columns, no
   `refinement` key in `meta.json`, no refined ATE / tracking error in `eval/metrics.json` (line
   below each table). Without the flag mono_tum takes the same code path as before (the refinement
   block is skipped).
 - **Keyframes**: refined keyframe pose vs its `traj_kf` pose: median 0.01–0.03 % of the map extent
   and 0.02–0.04° (column "KF"), i.e. the refinement reproduces the optimised keyframes.
-- `check_outputs` passes on all 12 runs.
+- `check_outputs` passes on all 17 runs.
 
 ATE: RMSE [m] of the largest map after Sim(3) alignment (online: per online map; final, refined:
 per final map; kf: keyframes, own alignment). Δ: refined vs `traj_final` pose of the same frame
@@ -56,6 +57,16 @@ per final map; kf: keyframes, own alignment). Δ: refined vs `traj_final` pose o
 | run_5 | ok | 2009 | 68 | 0 | 0 | 203 | 0.0007 / 0.0031 | 0.044 / 0.234 | 504 | 1.83 | 0.0003 (1.6e-04) / 0.019 | 0.0235 | 0.0129 | 0.0115 | 0.0117 | 0.0145 / 0.32 |
 
 Flag off (`run_norefine`): poses_per_image.csv columns == FRAME_COLUMNS: True; refine files present: none; meta.json 'refinement' key: False; metrics.json 'refined' / 'tracking_error': False / False; ATE final 0.0141 m
+
+### fr1_desk
+
+| run | checksums | ok | one_sided | cross_map | failed | skipped | Δ trans med / p95 [map units] | Δ rot med / p95 [deg] | inliers med | reproj RMSE med [px] | KF: refined vs traj_kf pos med (rel. extent) / rot med [deg] | ATE online | ATE final | ATE refined | ATE kf | tracking error med [m] / [deg] |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| run_1 | ok | 569 | 10 | 0 | 0 | 34 | 0.0011 / 0.0054 | 0.107 / 0.471 | 449 | 2.34 | 0.0003 (2.9e-04) / 0.034 | 0.0265 | 0.0181 | 0.0177 | 0.0297 | 0.0068 / 0.46 |
+| run_2 | ok | 570 | 9 | 0 | 0 | 34 | 0.0015 / 0.0055 | 0.107 / 0.394 | 453 | 2.35 | 0.0005 (3.4e-04) / 0.038 | 0.0315 | 0.0144 | 0.0138 | 0.0160 | 0.0090 / 0.64 |
+| run_3 | ok | 573 | 6 | 0 | 0 | 34 | 0.0013 / 0.0058 | 0.098 / 0.418 | 458 | 2.33 | 0.0004 (3.0e-04) / 0.031 | 0.0287 | 0.0147 | 0.0141 | 0.0155 | 0.0084 / 0.47 |
+| run_4 | ok | 571 | 8 | 0 | 0 | 34 | 0.0014 / 0.0061 | 0.103 / 0.405 | 457 | 2.31 | 0.0005 (3.9e-04) / 0.040 | 0.0279 | 0.0139 | 0.0138 | 0.0148 | 0.0076 / 0.41 |
+| run_5 | ok | 570 | 9 | 0 | 0 | 34 | 0.0013 / 0.0072 | 0.109 / 0.557 | 450 | 2.33 | 0.0004 (3.2e-04) / 0.036 | 0.0518 | 0.0171 | 0.0147 | 0.0190 | 0.0185 / 1.00 |
 
 ### fr1_desk2
 
@@ -79,4 +90,7 @@ Flag off (`run_norefine`): poses_per_image.csv columns == FRAME_COLUMNS: True; r
   scale problem that refinement cannot fix. `cross_map`: 0–3 frames per run. The large median
   rotation tracking error of run_2 (10.8°) most likely comes from frames whose online map differs from their
   final map (aligned separately).
+- fr1_desk (1 map per run): refined ATE is 0.1–2.5 mm lower than final in every run (mean 15.7 →
+  14.8 mm), below the keyframe ATE (19.0 mm, own alignment); non-keyframes 14.7 → 13.6 mm.
+  ~93 % ok, 6–10 one-sided, none failed.
 - Runtime of the refinement: ~80–105 s for V2_01_easy (2280 images), ~30 s for fr1_desk2.
