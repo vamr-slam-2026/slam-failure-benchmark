@@ -123,3 +123,86 @@ def test_sequence_signals_images(tmp_path):
     assert S["black_pct"].max() < 1                                      # black border excluded
     assert S.loc[200:209, "blur_rel_local"].max() < S["blur_rel_local"].median()
     assert S["timestamp"].iloc[1] == "1000.050000"                        # exact text kept
+
+
+def _add_refinement(d):
+    """Refine columns and traj_refined as mono_tum --refine writes them: traj_final rows with an online
+    pose, shifted by 1 cm; status ok, the rest skipped."""
+    from eval.run_format import REFINE_COLUMNS
+    f = pd.read_csv(d / "poses_per_image.csv", dtype=str, keep_default_na=False)
+    fin = pd.read_csv(d / "traj_final.txt", sep=" ", header=None, dtype=str)
+    maps = pd.read_csv(d / "traj_final_maps.csv", dtype=str)
+    pose = {ts: (row, m) for ts, row, m in zip(fin[0].astype(float).round(6), fin.values, maps["map_id"])}
+    for c in REFINE_COLUMNS:
+        f[c] = ""
+    lines, side = [], ["timestamp,map_id"]
+    for i, r in f.iterrows():
+        hit = pose.get(round(float(r["timestamp"]), 6))
+        if r["pose_valid"] == "1" and hit is not None:
+            row, m = hit
+            p = [float(v) for v in row[1:]]
+            p[0] += 0.01
+            for c, v in zip(REFINE_COLUMNS[:7], p):
+                f.at[i, c] = f"{v:.9f}"
+            f.at[i, "refined_map_id"], f.at[i, "refine_status"] = m, "ok"
+            f.at[i, "refine_n_matches"], f.at[i, "refine_n_inliers"] = "120", "100"
+            f.at[i, "refine_reproj_rmse_px"], f.at[i, "refine_delta_trans"], f.at[i, "refine_delta_rot_deg"] = \
+                "0.9", "0.01", "0.0"
+            lines.append(" ".join([row[0]] + [f"{v:.9f}" for v in p]))
+            side.append(f"{row[0]},{m}")
+        else:
+            for c in REFINE_COLUMNS[:7]:
+                f.at[i, c] = "nan"
+            f.at[i, "refine_status"] = "skipped"
+            for c in REFINE_COLUMNS[-3:]:
+                f.at[i, c] = "nan"
+    f.to_csv(d / "poses_per_image.csv", index=False)
+    (d / "traj_refined.txt").write_text("\n".join(lines) + "\n")
+    (d / "traj_refined_maps.csv").write_text("\n".join(side) + "\n")
+    return f
+
+
+def test_refined_trajectory(run):
+    d, prepared = run
+    f = _add_refinement(d)
+    assert check_outputs.check(d, prepared) == []
+    m = postprocess.postprocess(d, prepared, make_plots=True)
+    T = pd.read_csv(d / "eval" / "frames_eval.csv")
+    assert "refined" in m["ate"] and m["ate"]["refined"]["largest_map"]["rmse"] is not None
+    assert "refined" in m["evaluated"]["trajectories"]["also"]
+    assert T["in_refined"].sum() == (f["refine_status"] == "ok").sum()
+    assert {"ate_refined_m", "tracking_error_m", "tracking_error_deg", "refine_status"} <= set(T.columns)
+    assert m["tracking_error"]["trans_m"]["n"] > 0
+    # a refined pose without online pose is an error
+    g = f.copy()
+    k = int(np.flatnonzero(g["refine_status"] == "ok")[0])
+    g.at[k, "pose_valid"] = "0"
+    g.to_csv(d / "poses_per_image.csv", index=False)
+    assert any("without online pose" in e for e in check_outputs.check(d))
+
+
+def test_no_refinement_no_new_columns(run):
+    d, prepared = run
+    m = postprocess.postprocess(d, prepared, make_plots=False)
+    T = pd.read_csv(d / "eval" / "frames_eval.csv")
+    assert "refined" not in m["ate"] and "tracking_error" not in m
+    assert not {"ate_refined_m", "tracking_error_m", "in_refined"} & set(T.columns)
+
+
+def test_verify_refinement_checksums(run):
+    from eval.runs import verify_refinement as vr
+    assert vr.fnv1a64(b"a") == "af63dc4c8601ec8c"            # FNV-1a 64 reference value
+    d, _ = run
+    names = ["poses_per_image.csv", "traj_final.txt", "meta.json"]
+    before = {n: vr.fnv1a64((d / n).read_bytes()) for n in names}
+    _add_refinement(d)
+    # meta.json as mono_tum extends it: block inserted before the closing brace
+    text = (d / "meta.json").read_text()
+    close = text.rfind("\n}")
+    block = ',\n  "refinement": {\n    "counts": {"ok": 1},\n    "existing_files_fnv1a64": {' + \
+        ", ".join(f'"{n}": "{h}"' for n, h in before.items()) + "}\n  }"
+    (d / "meta.json").write_text(text[:close] + block + text[close:])
+    r = vr.verify(d)
+    assert r["checksums_ok"], r["checksums"]
+    (d / "traj_final.txt").write_text((d / "traj_final.txt").read_text() + "\n")   # touched -> detected
+    assert not vr.verify(d)["checksums_ok"]
