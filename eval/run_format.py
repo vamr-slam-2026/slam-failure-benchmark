@@ -14,6 +14,11 @@ Files of one run (names, columns, number formats as mono_tum writes them):
     FrameTrajectory_euroc.txt  frames of traj_final, timestamp in ns (ORB-SLAM3's own saver)
     meta.json             META_KEYS, then a "system_specific" block
     status.txt            written by jobs/scripts/run_one.sh for every system
+Optional, ORB-SLAM3 with mono_tum --refine (a-posteriori refinement of every frame against the final
+map, after the run; without the flag the files above are unchanged):
+    traj_refined.txt, traj_refined_maps.csv   refined poses (refine_status ok/one_sided/cross_map), TUM
+    poses_per_image.csv   REFINE_COLUMNS appended after all other columns
+    meta.json             a "refinement" block (settings, counts per status, checksums of the files above)
 Poses are camera-to-world, 'tx ty tz qx qy qz qw', timestamps in seconds as in rgb.txt.
 """
 from __future__ import annotations
@@ -56,6 +61,14 @@ SYSTEM_EXTRA_COLUMNS = {
                "mean_Q", "track_iters", "final_cost", "cholesky_failed", "backend_wait_ms", "sim3_scale"],
     "droid": [],
 }
+# Columns appended to poses_per_image.csv by mono_tum --refine, in this order (after any extra column).
+REFINE_COLUMNS = ["tx_refined", "ty_refined", "tz_refined", "qx_refined", "qy_refined", "qz_refined", "qw_refined",
+                  "refined_map_id", "refine_status", "refine_n_matches", "refine_n_inliers", "refine_reproj_rmse_px",
+                  "refine_delta_trans", "refine_delta_rot_deg"]
+REFINE_STATUSES = ["ok", "one_sided", "cross_map", "failed", "skipped"]
+REFINED_OK = ["ok", "one_sided", "cross_map"]      # statuses with a refined pose (in traj_refined.txt)
+REFINE_FILES = ["traj_refined.txt", "traj_refined_maps.csv"]
+
 # Extra files a system writes besides RUN_FILES.
 SYSTEM_EXTRA_FILES = {"orbslam3": [], "dpvo": ["loop_closures.csv"],
                       "mast3r": ["loop_closures.csv", "T_CkCf.csv", "traj_kf_scale.csv"], "droid": []}

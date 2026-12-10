@@ -16,8 +16,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from eval.run_format import (COUNTED_EVENTS, FRAME_COLUMNS, INSTRUMENTED, POSE_COLUMNS, STATE_EVENTS, STATES,
-                             SYSTEM_EVENTS, read_frame_list, state_events)
+from eval.run_format import (COUNTED_EVENTS, FRAME_COLUMNS, INSTRUMENTED, POSE_COLUMNS, REFINE_COLUMNS,
+                             REFINE_STATUSES, REFINED_OK, STATE_EVENTS, STATES, SYSTEM_EVENTS, read_frame_list,
+                             state_events)
 from eval.runs.io import load_traj, read_frames_csv, split_events, system_of
 
 COLUMNS = FRAME_COLUMNS
@@ -135,7 +136,39 @@ def check(run_dir: Path, prepared: Path | None = None) -> list[str]:
         if dev_p:
             req(max(dev_p) <= KF_POS_TOL and max(dev_q) <= KF_ROT_TOL,
                 f"keyframe poses differ from traj_final (max rel pos {max(dev_p):.2e}, quat {max(dev_q):.2e})")
+    check_refined(run_dir, f, cols, t, meta, req)
     return errors
+
+
+def check_refined(run_dir: Path, f: pd.DataFrame, cols: list[str], t: np.ndarray, meta: dict, req) -> None:
+    """mono_tum --refine: refine columns at the end, traj_refined = the rows with a refined pose."""
+    refined = load_traj(run_dir / "traj_refined.txt", run_dir / "traj_refined_maps.csv", t)
+    if refined is None and not set(REFINE_COLUMNS) & set(cols):
+        return
+    req(cols[-len(REFINE_COLUMNS):] == REFINE_COLUMNS, "poses_per_image.csv: refine columns missing or not at the end")
+    req(refined is not None, "refine columns but no traj_refined.txt")
+    if refined is None or not set(REFINE_COLUMNS) <= set(cols):
+        return
+    st = f["refine_status"].astype(str)
+    req(set(st) <= set(REFINE_STATUSES), f"unknown refine_status {set(st) - set(REFINE_STATUSES)}")
+    ok = st.isin(REFINED_OK).to_numpy()
+    R = f[REFINE_COLUMNS[:7]].to_numpy(float)
+    req(bool(np.isfinite(R[ok]).all()), "refined pose with NaN/inf")
+    req(bool(np.isnan(R[~ok]).all()), "refined pose for a frame that was not refined")
+    req(not (ok & ~f["pose_valid"].to_numpy()).any(), "refined pose for a frame without online pose")
+    req(len(refined) == int(ok.sum()), f"traj_refined: {len(refined)} poses for {int(ok.sum())} refined rows")
+    req((refined.idx >= 0).all() and (refined.map_id >= 0).all(), "traj_refined: unmatched timestamps or map ids")
+    sidecar = pd.read_csv(run_dir / "traj_refined_maps.csv")
+    req(len(sidecar) == len(refined), f"traj_refined_maps.csv: {len(sidecar)} rows for {len(refined)} poses")
+    if len(refined) and len(refined) == int(ok.sum()):
+        req(bool(np.all(np.diff(refined.t) > 0)), "traj_refined: timestamps not strictly increasing")
+        req(bool(np.allclose(np.linalg.norm(refined.quat, axis=1), 1, atol=1e-4)), "traj_refined: quaternion not unit norm")
+        req(bool((refined.idx == np.flatnonzero(ok)).all() and np.allclose(refined.xyz, R[ok, :3], atol=1e-6)),
+            "traj_refined differs from the refined columns of poses_per_image.csv")
+    counts = (meta.get("refinement") or {}).get("counts")
+    if counts is not None:
+        req({k: int(counts.get(k, 0)) for k in REFINE_STATUSES} == {k: int((st == k).sum()) for k in REFINE_STATUSES},
+            "meta.json refinement counts != refine_status counts")
 
 
 def main(argv=None):

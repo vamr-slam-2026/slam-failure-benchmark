@@ -18,8 +18,8 @@ import json
 import sys
 from pathlib import Path
 
-from eval.run_format import (FRAME_COLUMNS, INSTRUMENTED, META_SETUP_KEYS, RUN_FILES, SYSTEM_EXTRA_COLUMNS,
-                             SYSTEM_EXTRA_FILES)
+from eval.run_format import (FRAME_COLUMNS, INSTRUMENTED, META_SETUP_KEYS, REFINE_COLUMNS, RUN_FILES,
+                             SYSTEM_EXTRA_COLUMNS, SYSTEM_EXTRA_FILES)
 from eval.runs.io import system_of
 
 TUM_FILES = ["traj_final.txt", "traj_online.txt", "traj_kf.txt", "KeyFrameTrajectory.txt", "FrameTrajectory_euroc.txt"]
@@ -51,6 +51,12 @@ def _tum_ok(p: Path) -> str | None:
     return None
 
 
+def _strip_refine(cols: list[str]) -> list[str]:
+    """Without the optional mono_tum --refine columns (appended at the end)."""
+    k = len(REFINE_COLUMNS)
+    return cols[:-k] if cols[-k:] == REFINE_COLUMNS else cols
+
+
 def compare(reference: Path, run: Path) -> list[str]:
     diffs = []
     ref_meta = json.loads((reference / "meta.json").read_text())
@@ -73,8 +79,8 @@ def compare(reference: Path, run: Path) -> list[str]:
     # per-image table
     p = run / "poses_per_image.csv"
     if p.exists():
-        ref_cols = _header(reference / "poses_per_image.csv")
-        cols = _header(p)
+        ref_cols = _strip_refine(_header(reference / "poses_per_image.csv"))
+        cols = _strip_refine(_header(p))
         if ref_cols != FRAME_COLUMNS:
             diffs.append("reference poses_per_image.csv does not have the ORB-SLAM3 columns (wrong reference?)")
         if cols[:len(ref_cols)] != ref_cols:
@@ -101,8 +107,8 @@ def compare(reference: Path, run: Path) -> list[str]:
 
     # meta.json
     if meta:
-        ref_keys = set(ref_meta) - {"system_specific"}
-        keys = set(meta) - {"system_specific"}
+        ref_keys = set(ref_meta) - {"system_specific", "refinement"}   # refinement: optional (--refine)
+        keys = set(meta) - {"system_specific", "refinement"}
         extra = keys - ref_keys - set(META_SETUP_KEYS)    # setup keys: reference runs may predate them
         if extra:
             diffs.append(f"meta.json keys not in the reference (belong in system_specific): {sorted(extra)}")

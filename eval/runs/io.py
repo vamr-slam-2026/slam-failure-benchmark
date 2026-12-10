@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from eval.align import load_tum
-from eval.run_format import FRAME_COLUMNS, POSE_COLUMNS, STATES  # noqa: F401  (re-exported)
+from eval.run_format import FRAME_COLUMNS, POSE_COLUMNS, REFINE_COLUMNS, STATES  # noqa: F401  (re-exported)
 
 MATCH_TOL = 1e-4  # s, trajectory timestamp -> image timestamp
 
@@ -40,16 +40,18 @@ class Run:
     kf: Traj | None
     meta: dict
     system: str = "orbslam3"
-    extra_columns: list[str] = field(default_factory=list)
+    extra_columns: list[str] = field(default_factory=list)   # system extras, then REFINE_COLUMNS if present
+    refined: Traj | None = None   # traj_refined.txt (mono_tum --refine), None if the run has none
 
 
 def read_frames_csv(path: Path) -> pd.DataFrame:
     df = pd.read_csv(path, dtype={"timestamp": str, "events": str, "f2f_method": str, "image_file": str,
-                                  "state": str}, keep_default_na=True)
+                                  "state": str, "refine_status": str}, keep_default_na=True)
     df["timestamp_text"] = df["timestamp"]
     df["timestamp"] = df["timestamp"].astype(float)
-    for c in ("events", "f2f_method", "state"):
-        df[c] = df[c].fillna("")
+    for c in ("events", "f2f_method", "state", "refine_status"):
+        if c in df:
+            df[c] = df[c].fillna("")
     for c in ("pose_valid", "is_keyframe"):
         df[c] = df[c].astype(bool)
     df["processed"] = True
@@ -73,8 +75,9 @@ def expand_frames(df: pd.DataFrame, frame_list: list[tuple[str, str]]) -> pd.Dat
     full["processed"] = ~miss
     for c in ("pose_valid", "is_keyframe"):
         full[c] = full[c].fillna(False).astype(bool)
-    for c in ("events", "f2f_method", "state"):
-        full[c] = full[c].astype(object).fillna("")
+    for c in ("events", "f2f_method", "state", "refine_status"):
+        if c in full:
+            full[c] = full[c].astype(object).fillna("")
     full["map_id"] = full["map_id"].fillna(-1).astype(int)
     return full
 
@@ -134,7 +137,8 @@ def load_run(run_dir, frame_list: list[tuple[str, str]] | None = None) -> Run:
     return Run(run_dir, frames,
                load_traj(run_dir / "traj_final.txt", run_dir / "traj_final_maps.csv", t_img),
                load_traj(run_dir / "traj_kf.txt", run_dir / "traj_kf_maps.csv", t_img),
-               meta, system_of(run_dir, meta), extra)
+               meta, system_of(run_dir, meta), extra,
+               load_traj(run_dir / "traj_refined.txt", run_dir / "traj_refined_maps.csv", t_img))
 
 
 def frame_list_from_signals(path: Path) -> list[tuple[str, str]] | None:
