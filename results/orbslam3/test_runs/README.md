@@ -27,6 +27,9 @@ results/orbslam3/test_runs/run_tests.sh tum fr1_desk2 $P/tumRGBD/fr1_desk2 run_n
 PYTHONPATH=. .venv/bin/python results/orbslam3/test_runs/summarize.py
 ```
 
+ATE of every run and the mean per sequence (online / keyframes / final / refined, all frames and
+keyframe / non-keyframe subsets): `ate_summary.md`, `ate_summary.csv` (`ate_summary.py`).
+
 ## Validation
 
 - **Existing outputs unchanged (flag on)**: mono_tum stores FNV-1a 64 checksums of every existing
