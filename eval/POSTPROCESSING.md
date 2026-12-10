@@ -21,6 +21,24 @@ One run folder written by `mono_tum` (vamr fork, see `systems/ORB_SLAM3/CHANGES.
 | `KeyFrameTrajectory.txt`, `FrameTrajectory_euroc.txt` | ORB-SLAM3's own savers; the other systems write the same formats |
 | `meta.json` | run information and totals (`run_one.sh` adds commits, settings hash, dataset, sequence); system information only under `system_specific` |
 | `stdout.log` | console output |
+| `traj_refined.txt` + `traj_refined_maps.csv` | optional, ORB-SLAM3 with `mono_tum --refine` (`ORB_REFINE=1` in `run_one.sh`): every frame refined a posteriori against the final map (see below); only frames with `refine_status` ok / one_sided / cross_map; final map id per pose |
+
+**A-posteriori refinement** (`mono_tum --refine`, default off; `systems/ORB_SLAM3/CHANGES.md`). In
+`traj_final` a frame that is not a keyframe is only re-anchored on its reference keyframe: its
+pose relative to that keyframe stays as tracking estimated it. After the run (all threads finished,
+all files above written), each frame with a `traj_final` pose is matched again against the final
+map: ORB features re-extracted from the image, local map = previous / next keyframe of the same
+final map (≤ 2 s away, no untracked frame or new map in between; else one side, else the reference
+keyframe) and their 10 best covisible keyframes, `SearchByProjection` from the `traj_final` pose,
+motion-only BA (`PoseOptimization`, same kernel and outlier rejection as tracking), two passes.
+Keyframes and map points are not changed. Fewer than 30 inliers (`--refine_min_inliers`): failed.
+Appended to `poses_per_image.csv`: `tx_refined … qw_refined, refined_map_id, refine_status`
+(`ok` both sides, `one_sided`, `cross_map` (bracketing keyframes in another final map, the
+reference keyframe's map is used), `failed`, `skipped` (no pose / LOST)), `refine_n_matches,
+refine_n_inliers, refine_reproj_rmse_px, refine_delta_trans` (map units), `refine_delta_rot_deg`
+(both vs the `traj_final` pose). `meta.json` gets a `refinement` block (settings, counts, FNV-1a
+checksums of the other files taken before refining; `python -m eval.runs.verify_refinement <run>`
+recomputes them). All other files are the same as without `--refine`.
 
 Plus the prepared sequence (`rgb.txt`, `gt_tum.txt`, images) and its `sequence_signals.csv`.
 
@@ -75,7 +93,8 @@ actually fed to the system: ORB-SLAM3 `orbslam3.yaml`, DPVO the cropped stream, 
   Maps with fewer than 10 poses with GT are not aligned (NaN). The **headline** is the largest
   final map; per-map values and pooled values are kept.
 - **Trajectories**: `final` (headline), `kf` (keyframes, own alignment), `online` (pose returned at
-  each frame, aligned per online map id). Every output states which one and the scale `s`.
+  each frame, aligned per online map id), `refined` (if the run has `traj_refined.txt`, aligned per
+  final map like `final`). Every output states which one and the scale `s`.
 - **No filtering / no failure labels** in this version: all poses are used as logged. The tools
   give values and plots to analyse sequences; labelling is manual (episode labels table).
 - Sequence-only signals (GT motion, image statistics) are computed once per sequence.
@@ -131,7 +150,9 @@ One row per input image, NaN/empty where not available.
 | `n_features, n_matches, n_inliers, f2f_method, n_matches_f2f, n_inliers_f2f, track_time_ms` | from `poses_per_image.csv` |
 | sequence signals | all columns of section 1 except the GT orientation (`gt_tx, gt_ty, gt_tz` kept) |
 | `processed` | 1 if the system processed this image (0: skipped by stride / subsample; then no state, NaN pose) |
-| system extras | the system's extra columns of `poses_per_image.csv`, at the end |
+| system extras | the system's extra columns of `poses_per_image.csv`, at the end (with `--refine`: then the refine columns) |
+| `in_refined, ate_refined_m` | only with `traj_refined`: frame has a refined pose; position error of the aligned refined pose (per final map) |
+| `tracking_error_m, tracking_error_deg` | only with `traj_refined`: aligned online pose vs aligned refined pose (position, rotation angle): how far the pose tracking returned is from the same frame matched against the final map (includes the drift later corrected by loop closing / BA) |
 
 Gaps: a consecutive-RPE pair spans a gap (`rpe_spans_gap`) only if a *processed* image without a
 final pose lies between the two; images skipped by a stride are not gaps. Episodes are detected on
@@ -139,7 +160,7 @@ the processed images only.
 
 ## 3. Run metrics — `eval/metrics.json` (per run)
 
-- `ate.{final,kf,online}`: for the largest map and per map: `rmse, mean, median, max, n, scale,
+- `ate.{final,kf,online[,refined]}`: for the largest map and per map: `rmse, mean, median, max, n, scale,
   map_id, n_frames`; plus `pooled_rmse` over all aligned maps.
 - `coverage`: share of images with a valid online pose, in `traj_final`, in the largest final map,
   and with GT; frame index and time of the first initialisation.
@@ -158,6 +179,8 @@ the processed images only.
   gpu_peak_mem_mb`.
 - `coverage.processed`: share of images the system processed.
 - `ok`: the run finished and the largest final map could be aligned (used for "x/N successful").
+- `tracking_error` (only with `traj_refined`): `mean, median, max, n` of `tracking_error_m`
+  (`trans_m`) and `tracking_error_deg` (`rot_deg`).
 
 ## 4. Episodes — `eval/episodes.csv` (per run)
 
@@ -195,11 +218,13 @@ Videos / image overlays per episode: not in this version (can be built on `episo
   (2) `rpe_trans_mpm` with running medians (log; pairs spanning a gap marked); (3) GT linear and
   angular speed; (4) `blur_rel_local`, `fast_rel_seq`, brightness change; (5) features, matches,
   inliers; (6) `scale_t`; (7) tracking state band (+ map changes). Vertical lines at `tracking_lost`, `new_map`, `loop_closure`,
-  `map_merge`, `reset`; episodes shaded. Title: sequence, run, trajectory, ATE final / kf.
+  `map_merge`, `reset`; episodes shaded. Title: sequence, run, trajectory, ATE final / kf (/ refined).
+  With `traj_refined` an extra panel before `scale_t`: tracking error (`tracking_error_m`,
+  `tracking_error_deg`).
 - `trajectory.png` — top view (x–y) GT and aligned `traj_final` (each map aligned on its own):
   left coloured by ATE, right by tracking state; start, losses, new maps and loop closures marked;
   gaps stay visible.
-- `ate.png` — ATE (final, online) over frame index, state band as background, RMSE dashed.
+- `ate.png` — ATE (final, online, refined if present) over frame index, state band as background, RMSE dashed.
 
 ## 6. Across runs and sequences
 
@@ -218,7 +243,16 @@ count = processed images, `frame_idx` = 0, stride, 2 stride, ... and image file 
 `rgb.txt` there, timestamps monotonic, quaternions unit norm, valid poses finite, `traj_final` /
 `traj_kf` timestamps are images and match their map sidecars, keyframe poses equal `traj_final` at
 the same timestamps, state-derived events consistent with the state sequence, only known events,
-`traj_online` = the valid rows, totals equal `meta.json`.
+`traj_online` = the valid rows, totals equal `meta.json`. With `--refine`: refine columns at the
+end, known `refine_status`, refined pose finite exactly for ok / one_sided / cross_map and only where
+there is an online pose, `traj_refined` = those rows (sidecar, unit quaternions), counts equal
+`meta.json` `refinement.counts`.
+
+`python -m eval.runs.verify_refinement <run>` (on the folder as `mono_tum --refine` left it, before
+`meta_setup` rewrites `meta.json`): recomputes the checksums stored before refining (existing files
+unchanged; `poses_per_image.csv` without the refine columns, `meta.json` without the block),
+compares refined keyframe poses with `traj_kf`, and summarises `refine_status`, the deltas vs
+`traj_final` and the ATE of online / final / refined / kf.
 
 `python -m eval.check_format --reference <ORB-SLAM3 run> <run> ...` compares the layout of other
 systems' runs with an ORB-SLAM3 run: files, `poses_per_image.csv` header (then exactly the
