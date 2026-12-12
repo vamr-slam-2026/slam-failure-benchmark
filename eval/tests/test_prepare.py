@@ -88,7 +88,12 @@ def test_prepare_tartanair_and_fpv(tmp_path):
 
 def test_config_entries_are_complete():
     entries = prep.load_config()
-    assert len(entries) == 12
+    # generated from jobs/download_data.sh: every sequence with public GT
+    counts = {}
+    for e in entries:
+        counts[e["dataset"]] = counts.get(e["dataset"], 0) + 1
+    assert counts == {"euroc": 11, "tum": 47, "eth3d": 61, "uzhfpv": 16, "bonn": 26, "lamaria": 21}
+    assert len({(e["dataset"], e["sequence"]) for e in entries}) == len(entries)   # unique names
     for e in entries:
         for k in ("dataset", "sequence", "path", "format", "images", "gt", "calibration"):
             assert k in e, (e.get("sequence"), k)
@@ -97,3 +102,14 @@ def test_config_entries_are_complete():
     for line in runs:
         system, dataset, sequence = line.split(",")[:3]
         assert (dataset, sequence) in seqs, line
+
+
+def test_config_matches_download_lists():
+    """configs/sequences.yaml is generated from jobs/download_data.sh and must be up to date."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "make_sequences_config", Path(prep.REPO) / "scripts" / "convert" / "make_sequences_config.py")
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    assert (Path(prep.REPO) / "configs" / "sequences.yaml").read_text() == gen.render(gen.download_lists()), \
+        "re-run scripts/convert/make_sequences_config.py"
