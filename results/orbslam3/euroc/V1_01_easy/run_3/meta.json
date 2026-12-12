@@ -1,0 +1,96 @@
+{
+  "program": "mono_tum (vamr)",
+  "argv": [
+    "/data/storage/vamr_2026_1/slam-failure-benchmark/systems/ORB_SLAM3/Examples/Monocular/mono_tum",
+    "--vocab",
+    "/data/storage/vamr_2026_1/slam-failure-benchmark/systems/ORB_SLAM3/Vocabulary/ORBvoc.txt",
+    "--settings",
+    "/data/storage/vamr_2026_1/vamr_data/prepared/euroc/V1_01_easy/orbslam3.yaml",
+    "--sequence_dir",
+    "/data/storage/vamr_2026_1/vamr_data/prepared/euroc/V1_01_easy",
+    "--output_dir",
+    "/data/storage/vamr_2026_1/slam-failure-benchmark/results/orbslam3/euroc/V1_01_easy/run_3",
+    "--no_viewer",
+    "--refine"
+  ],
+  "vocabulary": "/data/storage/vamr_2026_1/slam-failure-benchmark/systems/ORB_SLAM3/Vocabulary/ORBvoc.txt",
+  "settings": "/data/storage/vamr_2026_1/vamr_data/prepared/euroc/V1_01_easy/orbslam3.yaml",
+  "sequence_dir": "/data/storage/vamr_2026_1/vamr_data/prepared/euroc/V1_01_easy",
+  "timestamps": "/data/storage/vamr_2026_1/vamr_data/prepared/euroc/V1_01_easy/rgb.txt",
+  "viewer": false,
+  "hostname": "snaga",
+  "start_time": "2026-12-12T15:08:34+0100",
+  "end_time": "2026-12-12T15:11:35+0100",
+  "runtime_s": 181.354,
+  "n_images": 2912,
+  "n_valid_poses": 2802,
+  "n_keyframes_created": 218,
+  "n_maps_created": 1,
+  "n_maps_final": 1,
+  "n_loop_closures": 0,
+  "n_map_merges": 0,
+  "n_resets": 0,
+  "track_time_median_ms": 42.174,
+  "track_time_mean_ms": 45.468,
+  "refinement": {
+    "method": "re-extract ORB, SearchByProjection on the local map of the bracketing keyframes, PoseOptimization (2 passes)",
+    "settings": {
+      "min_inliers": 30,
+      "max_kf_gap_s": 2.0,
+      "n_covisibles": 10,
+      "search_th": [
+        3.0,
+        1.0
+      ]
+    },
+    "counts": {
+      "ok": 2659,
+      "one_sided": 143,
+      "cross_map": 0,
+      "failed": 0,
+      "skipped": 110
+    },
+    "n_refined": 2802,
+    "runtime_s": 101.265,
+    "existing_files_fnv1a64": {
+      "poses_per_image.csv": "9e02cc348eeb8dc6",
+      "traj_final.txt": "8eb218830f5202f2",
+      "traj_final_maps.csv": "3fead3802056025f",
+      "traj_kf.txt": "87dc7b59f0bb8f96",
+      "traj_kf_maps.csv": "db3b116623d5afd5",
+      "KeyFrameTrajectory.txt": "10394eb259969135",
+      "FrameTrajectory_euroc.txt": "bc5e377dce505dc8",
+      "meta.json": "1ef302b5e2c51551"
+    }
+  },
+  "dataset": "euroc",
+  "sequence": "V1_01_easy",
+  "system_commit": "85e64c2",
+  "bench_commit": "ac904ea",
+  "slurm_job_id": "",
+  "run_id": "3",
+  "settings_sha256": "8004b44650136302cf14bac4b3613547a54d7cb2bffd6d8793a9ee93e8e81104",
+  "gpu_model": "Quadro RTX 8000, Quadro RTX 8000, Quadro RTX 8000, Quadro RTX 8000, Quadro RTX 8000",
+  "cpu_model": "Intel(R) Xeon(R) Gold 6252 CPU @ 2.10GHz",
+  "n_threads": 96,
+  "input_width": 752,
+  "input_height": 480,
+  "input_fx": 356.348471,
+  "input_fy": 418.191223,
+  "input_cx": 363.004277,
+  "input_cy": 250.271297,
+  "undistorted": true,
+  "calibrated": true,
+  "calib_sha256": "8004b44650136302cf14bac4b3613547a54d7cb2bffd6d8793a9ee93e8e81104",
+  "frames_sha256": "9b8da3d6093d9c4865ba3313302a05cd9110c2dcede0e65d26e626641bb14764",
+  "system_specific": {
+    "system": "orbslam3",
+    "ORBextractor": {
+      "nFeatures": 1500,
+      "scaleFactor": 1.2,
+      "nLevels": 8,
+      "iniThFAST": 20,
+      "minThFAST": 7
+    }
+  }
+}
