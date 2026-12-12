@@ -141,7 +141,7 @@ tail -n 20 "$LOG" 2>/dev/null | sed 's/^/  | /'
 
 # --------------------------------------------------------------------------- evaluate
 # DROID-SLAM is not instrumented: its traj.txt is turned into the common format, then evaluated the same way
-if [[ "$SYSTEM" == droid && -s "$OUT/traj.txt" ]] && conda_activate "$CONDA_ENV_EVAL"; then
+if [[ "$SYSTEM" == droid && -s "$OUT/traj.txt" ]] && eval_activate; then
     if (cd "$REPO_ROOT" && python -m eval.runs.adapt_droid "$OUT" --prepared "$IN"); then
         INSTRUMENTED=1
         python3 "$SCRIPTS/meta_setup.py" "$OUT/meta.json" "$SYSTEM" "$DATASET" "$SEQ" "$SYS_COMMIT" \
@@ -150,7 +150,7 @@ if [[ "$SYSTEM" == droid && -s "$OUT/traj.txt" ]] && conda_activate "$CONDA_ENV_
         echo "[run_one] DROID-SLAM adapter failed" >&2
     fi
 fi
-if [[ $INSTRUMENTED == 1 && -f "$OUT/poses_per_image.csv" ]] && conda_activate "$CONDA_ENV_EVAL"; then
+if [[ $INSTRUMENTED == 1 && -f "$OUT/poses_per_image.csv" ]] && eval_activate; then
     # sequence signals once per sequence, next to the data, copied into the repo (signals/)
     if [[ ! -f "$IN/sequence_signals.csv" ]]; then
         (cd "$REPO_ROOT" && python -m eval.sequence_signals --prepared "$IN" \
@@ -163,7 +163,7 @@ if [[ $INSTRUMENTED == 1 && -f "$OUT/poses_per_image.csv" ]] && conda_activate "
         || echo "[run_one] output check failed" >&2
     (cd "$REPO_ROOT" && python -m eval.runs.postprocess --run-dir "$OUT" --prepared "$IN") \
         || echo "[run_one] post-processing failed" >&2
-elif [[ -f "$IN/gt_tum.txt" ]] && conda_activate "$CONDA_ENV_EVAL"; then
+elif [[ -f "$IN/gt_tum.txt" ]] && eval_activate; then
     EXTRA=()
     [[ -f "$OUT/lost.txt" ]] && EXTRA+=(--lost "$OUT/lost.txt")
     [[ "$DATASET" == lamaria ]] && EXTRA+=(--interpolate)   # sparse pseudo-GT
