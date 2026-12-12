@@ -32,7 +32,7 @@ export REPO_ROOT
 source "$REPO_ROOT/jobs/common.sh"
 
 RUNS="${RUNS:-5}"
-NPROC=$(nproc)
+NPROC=$(getconf _NPROCESSORS_ONLN)   # not nproc: it honours OMP_NUM_THREADS (set in common.sh)
 if is_gpu_system "$SYSTEM"; then DEFAULT_JOBS=1; else DEFAULT_JOBS=$(( NPROC / 4 > 0 ? NPROC / 4 : 1 )); fi
 JOBS="${JOBS:-$DEFAULT_JOBS}"
 FORCE="${FORCE:-0}"
