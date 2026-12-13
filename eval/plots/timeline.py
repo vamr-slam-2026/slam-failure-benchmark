@@ -7,38 +7,13 @@ from pathlib import Path
 import numpy as np
 
 from eval.plots.common import (EVENTS, INK, MUTED, OTHER_STATE, STATE_COLOURS, TRACK_MIN_INLIERS, PlotData, edges,
-                               fmt_m, frame_axis, mpl, runs_of, stack_level, style, title)
+                               fmt_m, frame_axis, label_maps, mpl, runs_of, stack_level, style, title)
 
 PRESENCE = {"online": ("online pose", "#4c78a8"), "refined": ("refined only", "#f2a541"),
             "none": ("no pose (NaN)", "#e8e8e8")}
 COUNT_STYLE = {"n_features": ("features", "#9d9d9d", 0.8), "n_matches": ("matches", "#4c78a8", 0.8),
                "n_inliers": ("inliers", "#2e7d32", 1.0)}
 DPI = 110
-
-
-def _label_maps(ax, P: PlotData, e: np.ndarray, width_px: float):
-    """Map id inside OK segments wide enough for the text; never two labels overlapping."""
-    span = e[-1] - e[0]
-    key = [(s, int(m) if s == "OK" else None) for s, m in zip(P.state, P.online_map)]
-    last_right = -np.inf
-    for a, b, (s, m) in runs_of(key):
-        if s != "OK" or m is None or m < 0:
-            continue
-        x0, x1 = e[a], e[b + 1]
-        w = (x1 - x0) / span * width_px
-        txt = f"map {m}"
-        need = len(txt) * 6.0 + 8
-        if w < need:
-            txt, need = f"{m}", 12
-            if w < need:
-                continue
-        cx = (x0 + x1) / 2
-        left = (cx - e[0]) / span * width_px - need / 2
-        if left < last_right + 4:
-            continue
-        ax.text(cx, 0.5, txt, ha="center", va="center", fontsize=7, color="white", fontweight="bold",
-                transform=ax.get_xaxis_transform(), clip_on=True)
-        last_right = left + need
 
 
 def _events(P: PlotData, axes, strip):
@@ -75,7 +50,7 @@ def timeline(P: PlotData, path: Path) -> None:
         st.axvspan(e[a], e[b + 1], color=STATE_COLOURS.get(s, OTHER_STATE), lw=0)
         present_states.append(s)
     width_px = st.get_position().width * W * DPI
-    _label_maps(st, P, e, width_px)
+    label_maps(st, P.state, P.online_map, e, width_px)
     st.set_yticks([])
     st.set_ylabel("ORB state", rotation=0, ha="right", va="center")
     for s in ("left", "right", "top", "bottom"):

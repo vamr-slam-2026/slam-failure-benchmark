@@ -248,6 +248,11 @@ Two figures per run in `eval/plots/` (code: `eval/plots/`, called from `eval.run
    - The dashed line marks the ORB tracking threshold of 30 inliers.
    - The second axis shows the inlier ratio (inliers / matches).
 
+Per sequence: `<dataset>/<sequence>/statusRuns.png` (code: `eval/plots/status_runs.py`, written by `eval.runs.aggregate` unless `--no-status-plots`, or `python -m eval.plots.status_runs --results-root results/orbslam3 [--dataset] [--sequence]`).
+- The ORB status strip of every run, stacked, one row per run: tracking state colours as in the timeline, the online map id inside wide-enough OK segments, and a thin black line at each online map change.
+- Right of each row: ATE_kf, largest-map coverage and number of maps from `eval/metrics.json`, or the run status (e.g. `failed (exit 134)`, `no_trajectory`).
+- Time in seconds at the bottom, frame index at the top.
+
 The previous figures are still drawn, unchanged, in `eval/old/` (code: `eval/runs/plots.py`):
 
 - `timeline.png` — x = frame index (top axis seconds), stacked panels: (1) `rpe_rot_dps` and

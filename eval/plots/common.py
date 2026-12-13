@@ -195,6 +195,31 @@ def edges(t: np.ndarray) -> np.ndarray:
     return np.r_[t[0] - (mid[0] - t[0]), mid, t[-1] + (t[-1] - mid[-1])]
 
 
+def label_maps(ax, state, online_map, e: np.ndarray, width_px: float):
+    """Map id inside OK segments wide enough for the text; never two labels overlapping."""
+    span = e[-1] - e[0]
+    key = [(s, int(m) if s == "OK" else None) for s, m in zip(state, online_map)]
+    last_right = -np.inf
+    for a, b, (s, m) in runs_of(key):
+        if s != "OK" or m is None or m < 0:
+            continue
+        x0, x1 = e[a], e[b + 1]
+        w = (x1 - x0) / span * width_px
+        txt = f"map {m}"
+        need = len(txt) * 6.0 + 8
+        if w < need:
+            txt, need = f"{m}", 12
+            if w < need:
+                continue
+        cx = (x0 + x1) / 2
+        left = (cx - e[0]) / span * width_px - need / 2
+        if left < last_right + 4:
+            continue
+        ax.text(cx, 0.5, txt, ha="center", va="center", fontsize=7, color="white", fontweight="bold",
+                transform=ax.get_xaxis_transform(), clip_on=True)
+        last_right = left + need
+
+
 def stack_level(placed: list, x: float, tol: float) -> int:
     """Stacking level of an event marker at x: one above every marker already placed closer than tol
     (events on neighbouring frames, e.g. tracking_lost then reset, would hide each other)."""

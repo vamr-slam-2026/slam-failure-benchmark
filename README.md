@@ -181,6 +181,7 @@ In this older path MASt3R-SLAM only saves keyframes, so its coverage counts keyf
 results/
   orbslam3/
     summary.csv  summary.md  summary_runs.csv  episode_labels.csv
+    <dataset>/<sequence>/statusRuns.png   tracking state and map id of all runs, stacked
     <dataset>/<sequence>/run_<n>/
       out/   raw output of the run: status.txt  meta.json  stdout.log  poses_per_image.csv  traj_final.txt ...
       eval/  frames_eval.csv  metrics.json  episodes.csv

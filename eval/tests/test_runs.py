@@ -123,6 +123,8 @@ def test_aggregate_and_labels_are_kept(tmp_path):
     aggregate.main(["--results-root", str(root)])
     S = pd.read_csv(root / "summary.csv")
     assert S.loc[0, "successful"] == "2/2" and S.loc[0, "n_runs"] == 2
+    status = list(root.glob("*/*/statusRuns.png"))                       # one per sequence, both runs stacked
+    assert len(status) == 1 and status[0].stat().st_size > 10_000
     master = tmp_path / "results" / "comparison" / "episode_labels.csv"     # the labels file
     L = pd.read_csv(master, dtype=str, keep_default_na=False)
     assert set(L["run"]) == {"1", "2"} and L["overlap_group"].str.startswith("synth/seq#").all()
