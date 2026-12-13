@@ -217,7 +217,36 @@ dynamic_object, repetitive_texture, other}`.
 
 Videos / image overlays per episode: not in this version (can be built on `episodes.csv`).
 
-## 5. Figures (per run, `eval/`)
+## 5. Figures (per run)
+
+Two figures per run in `eval/plots/` (code: `eval/plots/`, called from `eval.runs.postprocess`). Both share the time axis: seconds at the bottom, frame index at the top.
+
+- **Alignment:** one Sim(3) per map, fitted on its keyframes ↔ GT (`analysis.align_groups` on `traj_kf`; the alignment of the `sa_*` columns). It is applied to the keyframes and to the plotted per-frame poses: `traj_refined`, or `traj_final` for runs without `--refine`.
+- **Maps that are not drawn:** maps with fewer than 10 keyframes with GT are not aligned and not drawn, and the legend says so.
+- **Gaps and map changes:** lines never cross a map change or a frame without a pose.
+- **Redrawing:** `--plots-only` redraws both sets of figures (`eval/plots/`, `eval/old/`) without rewriting `frames_eval.csv`, `episodes.csv` or `metrics.json`.
+
+`trajectory_<sequence>_run<n>.png`. The title gives system · sequence · run and ATE_kf (largest map).
+
+1. **Top view.**
+   - GT is the black line; the per-frame poses are coloured by APE in fixed classes, the same for every run: < 2 cm, 2–5 cm, 5–10 cm, > 10 cm. Frames without GT are grey.
+   - Keyframes are dots; ○ marks the start, ■ the end. Each map has its own line style.
+   - Plane: x–y for EuRoC (z up). For other datasets it is the plane of the two largest-variance directions of the GT positions (PCA). The axis labels give each direction as weights of x/y/z, and the panel title gives the share of variance. The aspect ratio is equal.
+2. **x, y and z over time** (3 panels): GT in black, the per-frame poses coloured by map, keyframes as dots, gaps where there is no pose.
+
+`timeline_<sequence>_run<n>.png`. The title gives system · sequence · run, ATE_kf, ATE of the per-frame poses (largest map, same alignment), largest-map coverage and the number of maps.
+
+1. **ORB status strip.**
+   - Colour by tracking state: OK green, RECENTLY_LOST orange, LOST red, NOT_INITIALIZED grey, other states (e.g. NO_IMAGES_YET) neutral.
+   - The online map id is written inside OK segments wide enough to read it.
+   - Events are vertical lines on every panel, with a marker above the strip: new map, loop closure, map merge, reset, relocalization.
+   - A thin row below the strip shows the pose per frame: online pose / refined only / no pose.
+2. **Features, matches and inliers per frame.**
+   - The y-axis runs from 0 to the run's `ORBextractor.nFeatures` (dotted line), plus 8% headroom. The value is read from the settings file in `meta.json`, else `<prepared>/orbslam3.yaml`, else "Features per image" in `stdout.log`; the fallback is 2000.
+   - The dashed line marks the ORB tracking threshold of 30 inliers.
+   - The second axis shows the inlier ratio (inliers / matches).
+
+The previous figures are still drawn, unchanged, in `eval/old/` (code: `eval/runs/plots.py`):
 
 - `timeline.png` — x = frame index (top axis seconds), stacked panels: (1) `rpe_rot_dps` and
   (2) `rpe_trans_mpm` with running medians (log; pairs spanning a gap marked); (3) GT linear and

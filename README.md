@@ -148,7 +148,7 @@ done
 | step | writes |
 |---|---|
 | `check_outputs` | nothing; exit code 1 if a check fails (row counts, timestamps, quaternions, map sidecars, totals vs `meta.json`) |
-| `postprocess` | `run_<n>/eval/`: `frames_eval.csv` (one row per image: state, map, ATE final/kf/online (/refined, tracking error online vs refined), RPE, windowed scale, counts, sequence signals), `metrics.json` (ATE per trajectory and map, coverage, RPE 1 s / 1 m, scale drift, event counts, `ok`), `episodes.csv` (detected failure episodes with suggested causes), `timeline.png`, `trajectory.png`, `ate.png` |
+| `postprocess` | `run_<n>/eval/`: `frames_eval.csv` (one row per image: state, map, ATE final/kf/online (/refined, tracking error online vs refined), RPE, windowed scale, counts, sequence signals), `metrics.json` (ATE per trajectory and map, coverage, RPE 1 s / 1 m, scale drift, event counts, `ok`), `episodes.csv` (detected failure episodes with suggested causes); figures in `eval/plots/` (`trajectory_<sequence>_run<n>.png`, `timeline_<sequence>_run<n>.png`) and the previous `timeline.png`, `trajectory.png`, `ate.png` in `eval/old/`; `--plots-only` redraws the figures without rewriting the tables |
 | `aggregate` | `results/orbslam3/`: `summary_runs.csv` (one row per run), `summary.csv` / `summary.md` (one row per sequence, median over runs, `x/N successful`), `episode_labels.csv` (view, regenerated) ; `results/comparison/episode_labels.csv`: the labels file of all systems (one row per episode, `overlap_group` across systems and runs; labels are kept, edit only this file) |
 
 ATE is computed on `traj_final` after a Sim(3) alignment per final map; the headline is the
@@ -183,7 +183,9 @@ results/
     summary.csv  summary.md  summary_runs.csv  episode_labels.csv
     <dataset>/<sequence>/run_<n>/
       out/   raw output of the run: status.txt  meta.json  stdout.log  poses_per_image.csv  traj_final.txt ...
-      eval/  frames_eval.csv  metrics.json  episodes.csv  timeline.png  trajectory.png  ate.png
+      eval/  frames_eval.csv  metrics.json  episodes.csv
+        plots/  trajectory_<sequence>_run<n>.png  timeline_<sequence>_run<n>.png
+        old/    timeline.png  trajectory.png  ate.png   (previous figures)
   <droid|mast3r|dpvo>/<dataset>/<sequence>/run_<n>/
       out/   status.txt  log.txt  traj.txt ...
       results.json  timeline.csv ...   (eval.evaluate, not instrumented systems)
