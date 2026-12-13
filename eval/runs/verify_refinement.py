@@ -26,7 +26,7 @@ import pandas as pd
 
 from eval.run_format import REFINE_COLUMNS, REFINE_STATUSES
 from eval.runs.analysis import quat_angle_deg
-from eval.runs.io import load_traj, read_frames_csv
+from eval.runs.io import load_traj, raw_dir, read_frames_csv, run_root
 
 FNV_OFFSET, FNV_PRIME, MASK = 0xcbf29ce484222325, 0x100000001b3, (1 << 64) - 1
 
@@ -58,7 +58,7 @@ def checksums(run_dir: Path, meta_text: str, meta: dict) -> dict:
     stored = (meta.get("refinement") or {}).get("existing_files_fnv1a64") or {}
     out = {}
     for name, h in stored.items():
-        p = run_dir / name
+        p = raw_dir(run_dir) / name
         if not p.exists():
             out[name] = {"ok": False, "note": "missing"}
             continue
@@ -78,8 +78,9 @@ def checksums(run_dir: Path, meta_text: str, meta: dict) -> dict:
 
 
 def keyframe_check(run_dir: Path, t_img: np.ndarray) -> dict | None:
-    kf = load_traj(run_dir / "traj_kf.txt", run_dir / "traj_kf_maps.csv", t_img)
-    ref = load_traj(run_dir / "traj_refined.txt", run_dir / "traj_refined_maps.csv", t_img)
+    raw = raw_dir(run_dir)
+    kf = load_traj(raw / "traj_kf.txt", raw / "traj_kf_maps.csv", t_img)
+    ref = load_traj(raw / "traj_refined.txt", raw / "traj_refined_maps.csv", t_img)
     if kf is None or ref is None or not len(kf) or not len(ref):
         return None
     pos = {int(i): k for k, i in enumerate(ref.idx) if i >= 0}
@@ -97,10 +98,10 @@ def keyframe_check(run_dir: Path, t_img: np.ndarray) -> dict | None:
 
 
 def verify(run_dir: Path) -> dict:
-    run_dir = Path(run_dir)
-    meta_text = (run_dir / "meta.json").read_text()
+    run_dir = run_root(run_dir)
+    meta_text = (raw_dir(run_dir) / "meta.json").read_text()
     meta = json.loads(meta_text)
-    f = read_frames_csv(run_dir / "poses_per_image.csv")
+    f = read_frames_csv(raw_dir(run_dir) / "poses_per_image.csv")
     res = {"run_dir": str(run_dir), "refinement": {k: v for k, v in (meta.get("refinement") or {}).items()
                                                    if k != "existing_files_fnv1a64"}}
     res["checksums"] = checksums(run_dir, meta_text, meta)

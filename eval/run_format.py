@@ -20,6 +20,12 @@ map, after the run; without the flag the files above are unchanged):
     poses_per_image.csv   REFINE_COLUMNS appended after all other columns
     meta.json             a "refinement" block (settings, counts per status, checksums of the files above)
 Poses are camera-to-world, 'tx ty tz qx qy qz qw', timestamps in seconds as in rgb.txt.
+
+Run folder: results/<system>/<dataset>/<sequence>/run_<n>/ (or <sequence>/ without RUN_ID):
+    out/      raw output of the run: everything the system and jobs/scripts/run_one.sh write (the files
+              above, status.txt, stdout.log / log.txt, traj.txt, ...); see raw_dir()
+    eval/ ... derived outputs (post-processing, comparisons), regenerated from out/
+Tools take the run folder (run_<n>/) and read the raw files from run_<n>/out/.
 """
 from __future__ import annotations
 
@@ -28,6 +34,29 @@ import math
 from pathlib import Path
 
 import numpy as np
+
+OUT_DIR = "out"                      # raw output of a run: <run folder>/out/
+# derived files that stay in the run folder (everything else of an old-layout run is raw output)
+DERIVED_IN_RUN_DIR = {"eval", "comp", OUT_DIR, "results.json", "errors_per_image.csv", "timeline.csv"}
+
+
+def raw_dir(run_dir) -> Path:
+    """<run_dir>/out/: where the raw output of a run lives. Given the out/ folder itself, returns it.
+    Raises for a run folder in the old layout (raw files directly in it)."""
+    run_dir = Path(run_dir)
+    if run_dir.name == OUT_DIR:
+        return run_dir
+    raw = run_dir / OUT_DIR
+    if not raw.exists() and any((run_dir / f).exists() for f in ("poses_per_image.csv", "status.txt", "traj.txt")):
+        raise FileNotFoundError(f"{run_dir}: raw files directly in the run folder (old layout); move them into "
+                                f"{OUT_DIR}/ with: python scripts/migrate_run_layout.py {run_dir}")
+    return raw
+
+
+def run_root(path) -> Path:
+    """The run folder for a run folder or its out/ folder."""
+    path = Path(path)
+    return path.parent if path.name == OUT_DIR else path
 
 FRAME_COLUMNS = ["frame_idx", "image_file", "timestamp", "state", "map_id", "pose_valid", "tx", "ty", "tz",
                  "qx", "qy", "qz", "qw", "is_keyframe", "n_features", "n_matches", "n_inliers", "f2f_method",

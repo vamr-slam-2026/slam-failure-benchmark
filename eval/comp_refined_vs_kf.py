@@ -30,6 +30,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from eval.run_format import raw_dir
 from eval.runs import postprocess
 from eval.runs.aggregate import RUN_FIELDS, _get
 from eval.runs.analysis import align_groups, per_frame_traj
@@ -112,16 +113,17 @@ def compute_run(run_dir: Path, summary_runs: Path | None = None, prepared_root: 
     """Write <run_dir>/comp/frames_comp.csv and metrics.json. Returns a status dict."""
     seq_dir, ds_dir = run_dir.parent, run_dir.parent.parent
     ids = {"dataset": ds_dir.name, "sequence": seq_dir.name, "run": int(run_dir.name.split("_")[1])}
+    raw = raw_dir(run_dir)                                  # raw output of the run: run_<n>/out/
     st = {}
-    if (run_dir / "status.txt").exists():
-        st = dict(l.split("=", 1) for l in (run_dir / "status.txt").read_text().splitlines() if "=" in l)
+    if (raw / "status.txt").exists():
+        st = dict(l.split("=", 1) for l in (raw / "status.txt").read_text().splitlines() if "=" in l)
     if st.get("status") == "failed":
         return ids | {"status": "skipped",
                       "reason": f"run aborted (status.txt: status=failed, exit_code={st.get('exit_code')})"}
-    if not (run_dir / "traj_final.txt").exists() or (run_dir / "traj_final.txt").stat().st_size == 0:
+    if not (raw / "traj_final.txt").exists() or (raw / "traj_final.txt").stat().st_size == 0:
         return ids | {"status": "skipped",
                       "reason": f"never initialised (empty traj_final.txt, status.txt: status={st.get('status')})"}
-    if not (run_dir / "traj_refined.txt").exists():
+    if not (raw / "traj_refined.txt").exists():
         return ids | {"status": "skipped", "reason": "no traj_refined.txt"}
     try:
         prepared = prepared_root / ids["dataset"] / ids["sequence"] if prepared_root else None

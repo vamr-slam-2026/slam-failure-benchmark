@@ -7,7 +7,8 @@ is interrupted where the system has no pose.
 CLI:
     python -m eval.plot_run --run-dir results/orbslam3/euroc/MH_01_easy \
         --prepared $DATA_ROOT/prepared/euroc/MH_01_easy
-Writes to <run-dir>: trajectory.png, ate_per_image.png, rpe_per_image.png, errors_per_image.csv.
+Reads <run-dir>/out/traj.txt; writes to <run-dir>: trajectory.png, ate_per_image.png, rpe_per_image.png,
+errors_per_image.csv.
 """
 from __future__ import annotations
 
@@ -163,7 +164,9 @@ def main(argv=None):
     ap.add_argument("--prepared", required=True, type=Path)
     ap.add_argument("--name", default=None, help="title (default: last parts of --run-dir)")
     a = ap.parse_args(argv)
-    d = compute(a.run_dir / "traj.txt", a.prepared / "gt_tum.txt", a.prepared / "rgb.txt")
+    from eval.run_format import raw_dir, run_root
+    a.run_dir = run_root(a.run_dir)
+    d = compute(raw_dir(a.run_dir) / "traj.txt", a.prepared / "gt_tum.txt", a.prepared / "rgb.txt")
     plot_all(d, a.run_dir, a.name or " / ".join(a.run_dir.resolve().parts[-3:]))
     write_csv(d, a.run_dir / "errors_per_image.csv")
     print(f"ATE RMSE {rmse(d['ate']):.5f} m | RPE trans RMSE {rmse(d['rpe_t']):.5f} m, rot RMSE {rmse(d['rpe_r']):.4f} deg | "

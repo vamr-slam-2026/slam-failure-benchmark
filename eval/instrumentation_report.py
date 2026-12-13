@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 
 from eval.runs.check_outputs import check
-from eval.runs.io import read_frames_csv, split_events, system_of
+from eval.runs.io import raw_dir, read_frames_csv, run_root, split_events, system_of
 
 
 def ate(est: Path, gt: Path) -> dict | None:
@@ -61,6 +61,7 @@ def pose_valid_rule(f: pd.DataFrame, system: str) -> str | None:
 
 
 def report(run: Path, prepared: Path, reference: Path | None) -> dict:
+    run = raw_dir(run)                      # raw output of the run folder
     meta = json.loads((run / "meta.json").read_text())
     system = system_of(run, meta)
     f = read_frames_csv(run / "poses_per_image.csv")
@@ -71,7 +72,7 @@ def report(run: Path, prepared: Path, reference: Path | None) -> dict:
         errors.append(rule)
     gt = prepared / "gt_tum.txt"
     own = run / ("traj_kf.txt" if system == "mast3r" else "traj_final.txt")
-    r = {"run": str(run), "system": system,
+    r = {"run": str(run_root(run)), "system": system,
          "stride": (meta.get("system_specific") or {}).get("stride") or (meta.get("system_specific") or {}).get("subsample"),
          "rows": len(f), "states": dict(Counter(f["state"])), "events": dict(events),
          "valid_share": float(f["pose_valid"].mean()), "ate_own": ate(own, gt), "ate_own_file": own.name,
@@ -89,6 +90,7 @@ TIMING_COLUMNS = ["track_time_ms", "backend_wait_ms"]
 def determinism(a: Path, b: Path) -> dict:
     """Same seed twice: identical outputs? Timing columns are ignored."""
     out = {"runs": [str(a), str(b)], "files": {}}
+    a, b = raw_dir(a), raw_dir(b)
     fa = pd.read_csv(a / "poses_per_image.csv", dtype=str, keep_default_na=False)
     fb = pd.read_csv(b / "poses_per_image.csv", dtype=str, keep_default_na=False)
     cols = [c for c in fa.columns if c not in TIMING_COLUMNS]

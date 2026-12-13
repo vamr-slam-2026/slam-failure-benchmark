@@ -85,7 +85,8 @@ def write_run(root: Path, run: int = 1, seed: int = 0) -> Path:
         events.append(";".join(e))
 
     d = root / "results" / "orbslam3" / "synth" / "seq" / f"run_{run}"
-    d.mkdir(parents=True, exist_ok=True)
+    raw = d / "out"                                   # raw output of the run (eval.run_format.OUT_DIR)
+    raw.mkdir(parents=True, exist_ok=True)
     rows = [",".join(COLUMNS)]
     rng = np.random.default_rng(seed)
     for i in range(N):
@@ -97,17 +98,17 @@ def write_run(root: Path, run: int = 1, seed: int = 0) -> Path:
         rows.append(",".join(map(str, [i, f"rgb/{i:06d}.png", f"{t[i]:.6f}", state[i], map_id[i], int(valid[i]),
                                        *pose, int(kf[i]), nf, nm, ni, "motion_model" if good else "",
                                        nm, ni, 12.5, events[i]])))
-    (d / "poses_per_image.csv").write_text("\n".join(rows) + "\n")
+    (raw / "poses_per_image.csv").write_text("\n".join(rows) + "\n")
 
     in_final = valid & (state == "OK")
     fxyz = xyz + np.array([1e-3, 0.0, 0.0])   # end-of-run poses differ from the online ones (loop closure)
-    (d / "traj_final.txt").write_text(_tum_lines(t[in_final], fxyz[in_final], q[in_final]))
-    (d / "traj_final_maps.csv").write_text("timestamp,map_id\n" + "".join(
+    (raw / "traj_final.txt").write_text(_tum_lines(t[in_final], fxyz[in_final], q[in_final]))
+    (raw / "traj_final_maps.csv").write_text("timestamp,map_id\n" + "".join(
         f"{a:.9f},{m}\n" for a, m in zip(t[in_final], map_id[in_final])))
     k = kf & valid
-    (d / "traj_kf.txt").write_text(_tum_lines(t[k], fxyz[k], q[k]))
-    (d / "traj_kf_maps.csv").write_text("timestamp,map_id\n" + "".join(f"{a:.9f},{m}\n" for a, m in zip(t[k], map_id[k])))
-    (d / "meta.json").write_text(json.dumps({
+    (raw / "traj_kf.txt").write_text(_tum_lines(t[k], fxyz[k], q[k]))
+    (raw / "traj_kf_maps.csv").write_text("timestamp,map_id\n" + "".join(f"{a:.9f},{m}\n" for a, m in zip(t[k], map_id[k])))
+    (raw / "meta.json").write_text(json.dumps({
         "n_images": N, "n_valid_poses": int(valid.sum()), "n_keyframes_created": int(kf.sum()),
         "n_maps_final": 2, "runtime_s": 30.0, "dataset": "synth", "sequence": "seq"}))
     return d

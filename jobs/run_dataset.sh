@@ -123,10 +123,10 @@ done
 run_task() {   # run_task SEQ RUN_ID
     local seq="$1" r="$2" out="$RESULTS_ROOT/$SYSTEM/$DATASET/$1/run_$2"
     local log="$RUN_LOGS/${seq}_run$r.log" done="$RUN_LOGS/${seq}_run$r.done"
-    if [[ "$FORCE" != 1 && -f "$done" && -f "$out/status.txt" ]]; then return 0; fi
+    if [[ "$FORCE" != 1 && -f "$done" && -f "$out/out/status.txt" ]]; then return 0; fi   # raw output in run_<n>/out/
     rm -f "$done"
     RUN_ID="$r" bash "$REPO_ROOT/jobs/scripts/run_one.sh" "$SYSTEM" "$DATASET" "$seq" >"$log" 2>&1
-    local state; state=$(sed -n 's/^status=//p' "$out/status.txt" 2>/dev/null)
+    local state; state=$(sed -n 's/^status=//p' "$out/out/status.txt" 2>/dev/null)
     [[ -n "$state" ]] && touch "$done"
     echo "  $(date +%H:%M:%S) $seq run_$r: ${state:-NO STATUS (see $log)}"
 }
@@ -145,8 +145,8 @@ say "runs finished after $(( ($(date +%s) - START) / 60 )) min"
     || say "aggregation FAILED (see $RUN_LOGS/aggregate.log)"
 echo
 say "status of the runs of $SYSTEM/$DATASET:"
-cat "$RESULTS_ROOT/$SYSTEM/$DATASET"/*/run_*/status.txt 2>/dev/null | sed -n 's/^status=//p' | sort | uniq -c
-n_done=$(ls "$RESULTS_ROOT/$SYSTEM/$DATASET"/*/run_*/status.txt 2>/dev/null | wc -l)
+cat "$RESULTS_ROOT/$SYSTEM/$DATASET"/*/run_*/out/status.txt 2>/dev/null | sed -n 's/^status=//p' | sort | uniq -c
+n_done=$(ls "$RESULTS_ROOT/$SYSTEM/$DATASET"/*/run_*/out/status.txt 2>/dev/null | wc -l)
 say "$n_done / $(( ${#SEQ_LIST[@]} * RUNS )) runs finished; size $(du -sh "$RESULTS_ROOT/$SYSTEM/$DATASET" | cut -f1)"
 [[ ${#MISSING[@]} -eq 0 ]] || say "still to download and run later: ${MISSING[*]}"
 cat <<EOF
