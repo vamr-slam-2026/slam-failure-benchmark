@@ -102,13 +102,11 @@ def trajectory(P: PlotData, path: Path) -> None:
     # ---- x, y, z over the image index (format of eval/plot_run.py)
     axs = [fig.add_subplot(inner[k]) for k in range(3)]
     x = P.frame
-    kfs = np.isfinite(P.kf).all(1)
     for k, a in enumerate(axs):
         for seg in segments(P.gt, np.zeros(len(P.gt), int)):
             a.plot(x[seg], P.gt[seg, k], color=GT_LINE, lw=4)
         for seg in segments(P.est, P.est_map):
             a.plot(x[seg], P.est[seg, k], color=EST_LINE, lw=1.2)
-        a.plot(x[kfs], P.kf[kfs, k], ".", color=INK, ms=3, zorder=4)
         placed: list = []
         tol = 0.01 * (x[-1] - x[0])
         for i, name in P.event_frames:                 # vertical line + marker on the top edge, as in the top view
@@ -124,9 +122,8 @@ def trajectory(P: PlotData, path: Path) -> None:
     axs[0].legend(handles=[Line2D([], [], color=GT_LINE, lw=4, label="Ground truth"),
                            Line2D([], [], color=EST_LINE, lw=1.2,
                                   label=f"Estimate ({P.est_name}; Sim(3) per map fitted on its keyframes ↔ GT)"),
-                           Line2D([], [], color=INK, marker=".", ms=6, ls="", label="keyframes (same Sim(3))"),
                            Line2D([], [], color=MUTED, lw=0.9, label="event (markers as in the top view)")],
-                  loc="lower right", fontsize=8, frameon=False, bbox_to_anchor=(1, 1.12), ncol=4)
+                  loc="lower right", fontsize=8, frameon=False, bbox_to_anchor=(1, 1.12), ncol=3)
 
     fig.suptitle(f"{P.ids['system']} / {P.ids['dataset']} / {P.ids['sequence']} · run {P.ids['run']}: trajectory "
                  f"vs. ground truth   (ATE_kf {fmt_m(P.ate_kf)}, largest map, Sim(3))", color=INK, fontsize=13,
