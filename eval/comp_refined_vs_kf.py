@@ -344,9 +344,269 @@ def _merge_status(path: Path, new: pd.DataFrame):
     new.sort_values(key).to_csv(path, index=False)
 
 
-# placeholders, filled in below
-def plot_runs(root, run_dirs, jobs):
-    pass
+# --------------------------------------------------------------------------- per run: figures
+STATE_COL = {"OK": "#4caf50", "RECENTLY_LOST": "#ff9800", "LOST": "#e53935", "NOT_INITIALIZED": "#9e9e9e",
+             "NO_IMAGES_YET": "#9e9e9e"}
+REFINE_COL = {"ok": "#2e7d32", "one_sided": "#9ccc65", "cross_map": "#1e88e5", "failed": "#e53935",
+              "skipped": "#bdbdbd"}
+SKIPPED_GREY = "#9e9e9e"
+
+
+def _map_colours(maps):
+    import matplotlib
+    cyc = matplotlib.colormaps["tab10"].colors
+    return {e["map_id"]: (SKIPPED_GREY if e["skipped"] else cyc[i % len(cyc)]) for i, e in enumerate(maps)}
+
+
+def sequence_limits(run_dirs: list[Path]) -> dict:
+    """y limits shared by all runs of one sequence: 99th percentile of the pooled per-frame errors."""
+    tr, rot, ex = [], [], []
+    for d in run_dirs:
+        p = d / "comp" / "frames_comp.csv"
+        if not p.exists():
+            continue
+        T = pd.read_csv(p, usecols=["err_refined_t_m", "err_kf_t_m", "err_online_abs_t_m", "err_refined_r_deg",
+                                    "err_kf_r_deg", "err_online_abs_r_deg", "excess_t_m"])
+        tr.append(T[["err_refined_t_m", "err_kf_t_m", "err_online_abs_t_m"]].to_numpy().ravel())
+        rot.append(T[["err_refined_r_deg", "err_kf_r_deg", "err_online_abs_r_deg"]].to_numpy().ravel())
+        ex.append(np.abs(T["excess_t_m"].to_numpy()))
+    def p99(parts, floor):
+        x = np.concatenate(parts) if parts else np.zeros(0)
+        x = x[np.isfinite(x)]
+        return max(float(np.percentile(x, 99)) * 1.05, floor) if x.size else floor
+    return {"trans": p99(tr, 0.01), "rot": p99(rot, 0.5), "excess": p99(ex, 1.5 * EXCESS_REF_M)}
+
+
+def _per_map(ax, x, y, mid, colours, **kw):
+    """One line per map: never connected across maps."""
+    for m_, c in colours.items():
+        if c == SKIPPED_GREY:
+            continue
+        yy = np.where(mid == m_, y, np.nan)
+        if np.isfinite(yy).any():
+            ax.plot(x, yy, color=c, **kw)
+
+
+def _clip_marks(ax, x, y, top, bottom=None):
+    over = np.isfinite(y) & (y > top)
+    if over.any():
+        ax.plot(x[over], np.full(over.sum(), top), "^", ms=3, color="#d81b60", clip_on=False, zorder=5)
+    if bottom is not None:
+        under = np.isfinite(y) & (y < bottom)
+        if under.any():
+            ax.plot(x[under], np.full(under.sum(), bottom), "v", ms=3, color="#d81b60", clip_on=False, zorder=5)
+
+
+def _strip(ax, x, rows: list[tuple[str, list]]):
+    """Colour bands, one row per (label, colours per frame)."""
+    from matplotlib.colors import to_rgba
+    img = np.ones((len(rows), len(x), 4))
+    for i, (_, cols) in enumerate(rows):
+        img[i] = [to_rgba(c) if c else (1, 1, 1, 0) for c in cols]
+    ax.imshow(img, aspect="auto", interpolation="nearest", extent=(x[0] - 0.5, x[-1] + 0.5, len(rows), 0))
+    ax.set_yticks(np.arange(len(rows)) + 0.5, [r[0] for r in rows], fontsize=7)
+
+
+def plot_run(run_dir: Path, lim: dict) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch
+
+    out = run_dir / "comp"
+    T = pd.read_csv(out / "frames_comp.csv", keep_default_na=False, na_values=[""])
+    m = json.loads((out / "metrics.json").read_text())
+    x = T["frame_idx"].to_numpy()
+    mid = T["map_id"].to_numpy(float)
+    colours = _map_colours(m["maps"])
+    is_kf = T["is_kf"].to_numpy() == 1
+
+    fig = plt.figure(figsize=(18, 12))
+    gs = fig.add_gridspec(5, 2, width_ratios=[3.6, 1], height_ratios=[3, 1.3, 1.6, 0.8, 1.1],
+                          hspace=0.32, wspace=0.14, top=0.94, bottom=0.05, left=0.05, right=0.98)
+    axA = fig.add_subplot(gs[0, 0])
+    axR = fig.add_subplot(gs[1, 0], sharex=axA)
+    axB = fig.add_subplot(gs[2, 0], sharex=axA)
+    axC = fig.add_subplot(gs[3, 0], sharex=axA)
+    axC2 = fig.add_subplot(gs[4, 0], sharex=axA)
+    axD = fig.add_subplot(gs[0:2, 1])
+    axT = fig.add_subplot(gs[2:5, 1])
+    axT.axis("off")
+
+    # skipped maps: grey spans
+    for e in m["maps"]:
+        if e["skipped"]:
+            sel = x[mid == e["map_id"]]
+            if sel.size:
+                for ax in (axA, axR, axB):
+                    ax.axvspan(sel.min(), sel.max(), color=SKIPPED_GREY, alpha=0.2, lw=0)
+                axA.text((sel.min() + sel.max()) / 2, lim["trans"] * 0.97, f"map {e['map_id']}\nskipped",
+                         ha="center", va="top", fontsize=6, color="#616161")
+
+    # A: translation error
+    lo, hi = T["kf_band_lo_m"].to_numpy(float), T["kf_band_hi_m"].to_numpy(float)
+    for m_, c in colours.items():
+        sel = mid == m_
+        if c != SKIPPED_GREY and sel.any():
+            axA.fill_between(x, np.where(sel, lo, np.nan), np.where(sel, hi, np.nan), color=c, alpha=0.18, lw=0)
+    _per_map(axA, x, T["err_online_abs_t_m"].to_numpy(float), mid, colours, lw=0.5, alpha=0.35, ls=":")
+    _per_map(axA, x, T["err_refined_t_m"].to_numpy(float), mid, colours, lw=0.8)
+    for m_, c in colours.items():
+        sel = is_kf & (mid == m_)
+        axA.scatter(x[sel], T["err_kf_t_m"].to_numpy(float)[sel], s=12, color=c, edgecolor="k", lw=0.4, zorder=4)
+    for col in ("err_refined_t_m", "err_kf_t_m", "err_online_abs_t_m"):
+        _clip_marks(axA, x, T[col].to_numpy(float), lim["trans"])
+    axA.set_ylim(0, lim["trans"])
+    axA.set_ylabel("translation error [m]")
+    axA.legend(handles=[plt.Line2D([], [], color="k", lw=0.8, label="refined (all frames)"),
+                        plt.Line2D([], [], color="k", marker="o", ls="", ms=4, label="keyframe"),
+                        Patch(color="k", alpha=0.18, label="band between bracketing KF errors"),
+                        plt.Line2D([], [], color="k", lw=0.5, ls=":", alpha=0.5,
+                                   label="online (abs., incl. drift later removed)"),
+                        plt.Line2D([], [], color="#d81b60", marker="^", ls="", ms=4, label="clipped")],
+               loc="upper left", fontsize=7, ncol=5, framealpha=0.8)
+    axA.set_title("A  error vs GT (one Sim(3) per map, fitted on its keyframes)", loc="left", fontsize=9)
+
+    # A': rotation error
+    _per_map(axR, x, T["err_online_abs_r_deg"].to_numpy(float), mid, colours, lw=0.5, alpha=0.35, ls=":")
+    _per_map(axR, x, T["err_refined_r_deg"].to_numpy(float), mid, colours, lw=0.7)
+    for m_, c in colours.items():
+        sel = is_kf & (mid == m_)
+        axR.scatter(x[sel], T["err_kf_r_deg"].to_numpy(float)[sel], s=8, color=c, edgecolor="k", lw=0.3, zorder=4)
+    for col in ("err_refined_r_deg", "err_kf_r_deg", "err_online_abs_r_deg"):
+        _clip_marks(axR, x, T[col].to_numpy(float), lim["rot"])
+    axR.set_ylim(0, lim["rot"])
+    axR.set_ylabel("rotation [deg]")
+
+    # B: excess error
+    exc = T["excess_t_m"].to_numpy(float)
+    for m_, c in colours.items():
+        sel = (mid == m_) & np.isfinite(exc)
+        if c != SKIPPED_GREY and sel.any():
+            axB.scatter(x[sel], exc[sel], s=2, color=c, lw=0)
+    axB.axhline(0, color="k", lw=0.6)
+    for v in (EXCESS_REF_M, -EXCESS_REF_M):
+        axB.axhline(v, color="k", lw=0.5, ls="--", alpha=0.6)
+    _clip_marks(axB, x, exc, lim["excess"], -lim["excess"])
+    axB.set_ylim(-lim["excess"], lim["excess"])
+    axB.set_ylabel("excess [m]")
+    axB.set_title("B  refined error minus error interpolated between the bracketing keyframes (dashed: +-1 cm)",
+                  loc="left", fontsize=9)
+
+    # C: context
+    map_c = [colours.get(int(v)) if np.isfinite(v) and int(v) in colours else None for v in mid]
+    st_c = [STATE_COL.get(s_, "#8e24aa") if s_ else None for s_ in T["state"].fillna("")]
+    rf_c = [REFINE_COL.get(s_) for s_ in T["refine_status"].fillna("")]
+    _strip(axC, x, [("map", map_c), ("state", st_c), ("refine", rf_c)])
+    axC.set_title("C  context", loc="left", fontsize=9)
+    axC2.plot(x, T["refine_n_inliers"].to_numpy(float), color="#455a64", lw=0.6)
+    axC2.set_ylabel("refine inliers", fontsize=8)
+    ax2 = axC2.twinx()
+    ax2.plot(x, T["dt_prev_kf_s"].to_numpy(float), color="#ef6c00", lw=0.6)
+    ax2.set_ylabel("t since KF [s]", fontsize=8, color="#ef6c00")
+    axC2.set_xlabel("frame index")
+    for ax in (axA, axR, axB, axC):
+        plt.setp(ax.get_xticklabels(), visible=False)
+    axC2.set_xlim(x[0], x[-1])
+
+    # D: CDFs (all aligned maps)
+    nonkf = ~is_kf
+    for lab, v, c in [("keyframes", T.loc[is_kf, "err_kf_t_m"], "k"),
+                      ("refined non-KF", T.loc[nonkf, "err_refined_t_m"], "#1e88e5"),
+                      ("online (abs.)", T["err_online_abs_t_m"], "#9e9e9e"),
+                      ("interpolated non-KF", T.loc[nonkf, "err_interp_t_m"], "#ef6c00")]:
+        v = np.sort(v.to_numpy(float)[np.isfinite(v.to_numpy(float))])
+        if v.size:
+            axD.plot(v, np.arange(1, v.size + 1) / v.size, color=c, lw=1.2, label=f"{lab} (n={v.size})")
+    axD.set_xlim(0, lim["trans"])
+    axD.set_ylim(0, 1)
+    axD.set_xlabel("translation error [m]")
+    axD.set_title("D  CDF of the error", loc="left", fontsize=9)
+    axD.legend(fontsize=7, loc="lower right")
+    axD.grid(alpha=0.3)
+
+    f = lambda v, d=4: "n/a" if v is None else f"{v:.{d}f}"
+    cov, ex = m["coverage"], m["excess"]
+    lines = [f"largest map {m['maps'][[e['largest'] for e in m['maps']].index(True)]['map_id']}"
+             f"  ({m['n_maps_aligned']}/{m['n_maps']} maps aligned)",
+             f"ATE kf           {f(m['sa_ate_kf_rmse'])} m",
+             f"ATE refined nonKF {f(m['sa_ate_refined_nonkf_rmse'])} m",
+             f"ratio            {f(m['ratio_refined_nonkf_vs_kf'], 3)}",
+             f"anchored refined {f(m['anch_refined_trans_rmse'])} m / {f(m['anch_refined_rot_rmse'], 2)} deg",
+             f"excess median / p95  {f(ex['median_m'])} / {f(ex['p95_m'])} m",
+             f"<= upper KF error  {ex['band']['at_or_below_upper']:.0%}",
+             f"  below {ex['band']['below']:.0%} / inside {ex['band']['inside']:.0%} / above {ex['band']['above']:.0%}",
+             f"coverage: largest map {cov['largest_map']:.0%}",
+             f"  refined {cov['refined']:.0%}, online {cov['online']:.0%}",
+             f"max refined error, this run: {f(m['max_err_refined_t_m'], 3)} m"
+             + ("  CLIPPED" if (m['max_err_refined_t_m'] or 0) > lim["trans"] else ""),
+             f"success {m['success']}, dynamic {m['dynamic']}",
+             f"kf_map_differs {m['kf_map_differs']}",
+             "skipped maps: " + (", ".join(f"{e['map_id']} ({e['reason']})" for e in m["maps"] if e["skipped"]) or "none"),
+             f"y-limits (p99 of the sequence):",
+             f"  {lim['trans']:.3f} m, {lim['rot']:.2f} deg, excess {lim['excess']:.3f} m"]
+    axT.text(0, 0.88, "\n".join(lines), va="top", ha="left", family="monospace", fontsize=7,
+             bbox=dict(boxstyle="round", fc="#fafafa", ec="#bdbdbd"))
+    fig.suptitle(f"orbslam3 · {m['dataset']}/{m['sequence']} · run {m['run']} · keyframes vs refined poses",
+                 fontsize=12, x=0.05, y=0.985, ha="left")
+    fig.savefig(out / f"comp_{m['sequence']}_run{m['run']}.png", dpi=100)
+    plt.close(fig)
+    plot_traj(T, m, out / f"traj_{m['sequence']}_run{m['run']}.png")
+
+
+def plot_traj(T: pd.DataFrame, m: dict, path: Path) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    colours = _map_colours(m["maps"])
+    mid = T["map_id"].to_numpy(float)
+    fig, ax = plt.subplots(figsize=(7, 7))
+    ax.plot(T["gt_x"], T["gt_y"], color="#bdbdbd", lw=2.5, label="GT (frames of aligned maps)", zorder=1)
+    for m_, c in colours.items():
+        if c == SKIPPED_GREY:
+            continue
+        sel = mid == m_
+        ax.plot(np.where(sel, T["refined_x"], np.nan), np.where(sel, T["refined_y"], np.nan), color=c, lw=0.8,
+                label=f"refined, map {m_}", zorder=2)
+        k = sel & (T["is_kf"].to_numpy() == 1)
+        ax.scatter(T.loc[k, "kf_x"], T.loc[k, "kf_y"], s=10, color=c, edgecolor="k", lw=0.3, zorder=3)
+    sk = [e["map_id"] for e in m["maps"] if e["skipped"]]
+    ax.set_aspect("equal", adjustable="datalim")
+    ax.set_xlabel("x [m] (GT frame)")
+    ax.set_ylabel("y [m]")
+    ax.set_title(f"{m['dataset']}/{m['sequence']} run {m['run']}: top view, keyframes as dots"
+                 + (f"\nnot shown (not alignable): maps {sk}" if sk else ""), fontsize=9)
+    ax.legend(fontsize=7, loc="best")
+    ax.grid(alpha=0.3)
+    fig.savefig(path, dpi=110, bbox_inches="tight")
+    plt.close(fig)
+
+
+def _plot_safe(args):
+    run_dir, lim = args
+    try:
+        plot_run(run_dir, lim)
+        return None
+    except Exception as e:
+        return f"{run_dir}: plot failed: {type(e).__name__}: {e}"
+
+
+def plot_runs(root: Path, run_dirs: list[Path], jobs: int) -> None:
+    """Re-plot every run of the sequences touched (so all runs of a sequence share the y limits)."""
+    seqs = sorted({(d.parent.parent.name, d.parent.name) for d in run_dirs})
+    tasks = []
+    for ds, seq in seqs:
+        sib = [d for d in sorted((root / ds / seq).glob("run_*")) if (d / "comp" / "frames_comp.csv").exists()]
+        lim = sequence_limits(sib)
+        tasks += [(d, lim) for d in sib]
+    if not tasks:
+        return
+    with ProcessPoolExecutor(max_workers=max(jobs, 1)) as ex:
+        for err in ex.map(_plot_safe, tasks):
+            if err:
+                print(f"[comp] {err}", flush=True)
+    print(f"[comp] plotted {len(tasks)} runs of {len(seqs)} sequences", flush=True)
 
 
 def aggregate(root, agg, only_successful, plots=True):
