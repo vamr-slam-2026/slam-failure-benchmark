@@ -6,14 +6,16 @@
 #   RUN_ID=<n> (optional): write to .../<sequence>/run_<n>/ (repeated runs)
 #
 # Input : $PREPARED_ROOT/<dataset>/<sequence>/ (scripts/convert/prepare_sequence.py)
-# Output: $RESULTS_ROOT/<system>/<dataset>/<sequence>/
+# Output: run folder RUN_DIR = $RESULTS_ROOT/<system>/<dataset>/<sequence>[/run_<n>]/
+#         raw output of the run in RUN_DIR/out/ (OUT), derived outputs next to it (RUN_DIR/eval/, results.json):
+#         out/
 #           traj.txt      TUM trajectory (timestamps in the dataset time base)
 #           status.txt    key=value: status (ok|failed|no_trajectory|timeout), exit_code, runtime_s, ...
 #           log.txt       stdout/stderr of the system
-#           results.json  eval/evaluate.py output (if GT is available)
+#         results.json  eval/evaluate.py output in RUN_DIR (if GT is available)
 # orbslam3, dpvo, mast3r (vamr forks, format eval/run_format.py, see eval/POSTPROCESSING.md):
 #           poses_per_image.csv, traj_final/kf(/online).txt, *_maps.csv, meta.json, stdout.log,
-#           ORB-SLAM3's own trajectory files; evaluation in eval/ (check_outputs + postprocess)
+#           ORB-SLAM3's own trajectory files (all in out/); evaluation in RUN_DIR/eval/ (check_outputs + postprocess)
 #           dpvo: seed = RUN_ID - 1 (0 without RUN_ID), DPVO_OPTS (default 'LOOP_CLOSURE True'), DPVO_STRIDE
 #           mast3r: MAST3R_CONFIG (default config/eval_calib.yaml), MAST3R_SUBSAMPLE (default: the config's)
 #           orbslam3: ORB_REFINE=1 adds mono_tum --refine (a-posteriori refinement of every frame after the run:
@@ -32,8 +34,13 @@ export REPO_ROOT
 source "$REPO_ROOT/jobs/common.sh"
 
 IN="$PREPARED_ROOT/$DATASET/$SEQ"
-OUT="$RESULTS_ROOT/$SYSTEM/$DATASET/$SEQ${RUN_ID:+/run_$RUN_ID}"
+RUN_DIR="$RESULTS_ROOT/$SYSTEM/$DATASET/$SEQ${RUN_ID:+/run_$RUN_ID}"
+OUT="$RUN_DIR/out"                 # raw output of the run (eval/run_format.py: OUT_DIR)
 SCRIPTS="$REPO_ROOT/jobs/scripts"
+if [[ ! -d "$OUT" ]] && compgen -G "$RUN_DIR/*.txt" >/dev/null; then
+    echo "[run_one] $RUN_DIR has raw files in the old layout; move them first: python scripts/migrate_run_layout.py $RUN_DIR" >&2
+    exit 2
+fi
 mkdir -p "$OUT"
 LOG="$OUT/log.txt"
 STATUS="$OUT/status.txt"
@@ -45,9 +52,9 @@ if [[ "$SYSTEM" == orbslam3 || "$SYSTEM" == dpvo || "$SYSTEM" == mast3r ]]; then
     TRAJ="$OUT/traj_final.txt"
     rm -rf "$OUT"/{poses_per_image.csv,traj_final.txt,traj_final_maps.csv,traj_kf.txt,traj_kf_maps.csv,traj_online.txt} \
            "$OUT"/{traj_refined.txt,traj_refined_maps.csv} \
-           "$OUT"/{meta.json,KeyFrameTrajectory.txt,FrameTrajectory_euroc.txt,loop_closures.csv,T_CkCf.csv,raw} "$OUT/eval"
+           "$OUT"/{meta.json,KeyFrameTrajectory.txt,FrameTrajectory_euroc.txt,loop_closures.csv,T_CkCf.csv,raw} "$RUN_DIR/eval"
 fi
-rm -f "$TRAJ" "$OUT/results.json"
+rm -f "$TRAJ" "$RUN_DIR/results.json"
 
 if [[ ! -f "$IN/rgb.txt" ]]; then
     echo "[run_one] prepared input missing: $IN (run scripts/convert/prepare_sequence.py)" >&2
@@ -142,7 +149,7 @@ tail -n 20 "$LOG" 2>/dev/null | sed 's/^/  | /'
 # --------------------------------------------------------------------------- evaluate
 # DROID-SLAM is not instrumented: its traj.txt is turned into the common format, then evaluated the same way
 if [[ "$SYSTEM" == droid && -s "$OUT/traj.txt" ]] && eval_activate; then
-    if (cd "$REPO_ROOT" && python -m eval.runs.adapt_droid "$OUT" --prepared "$IN"); then
+    if (cd "$REPO_ROOT" && python -m eval.runs.adapt_droid "$RUN_DIR" --prepared "$IN"); then
         INSTRUMENTED=1
         python3 "$SCRIPTS/meta_setup.py" "$OUT/meta.json" "$SYSTEM" "$DATASET" "$SEQ" "$SYS_COMMIT" \
             "$(sys_commit "$REPO_ROOT")" "${SLURM_JOB_ID:-}" "${RUN_ID:-}" "$IN" || echo "[run_one] meta.json update failed" >&2
@@ -157,18 +164,18 @@ if [[ $INSTRUMENTED == 1 && -f "$OUT/poses_per_image.csv" ]] && eval_activate; t
             --copy-to "$REPO_ROOT/signals/$DATASET/$SEQ.csv") || echo "[run_one] sequence signals failed" >&2
     fi
     if [[ "$SYSTEM" == orbslam3 ]]; then   # mono_tum has the online poses only in poses_per_image.csv
-        (cd "$REPO_ROOT" && python -m eval.runs.derive_online "$OUT") || echo "[run_one] traj_online failed" >&2
+        (cd "$REPO_ROOT" && python -m eval.runs.derive_online "$RUN_DIR") || echo "[run_one] traj_online failed" >&2
     fi
-    (cd "$REPO_ROOT" && python -m eval.runs.check_outputs "$OUT" --prepared "$IN") \
+    (cd "$REPO_ROOT" && python -m eval.runs.check_outputs "$RUN_DIR" --prepared "$IN") \
         || echo "[run_one] output check failed" >&2
-    (cd "$REPO_ROOT" && python -m eval.runs.postprocess --run-dir "$OUT" --prepared "$IN") \
+    (cd "$REPO_ROOT" && python -m eval.runs.postprocess --run-dir "$RUN_DIR" --prepared "$IN") \
         || echo "[run_one] post-processing failed" >&2
 elif [[ -f "$IN/gt_tum.txt" ]] && eval_activate; then
     EXTRA=()
     [[ -f "$OUT/lost.txt" ]] && EXTRA+=(--lost "$OUT/lost.txt")
     [[ "$DATASET" == lamaria ]] && EXTRA+=(--interpolate)   # sparse pseudo-GT
     (cd "$REPO_ROOT" && python -m eval.evaluate --est "$TRAJ" --gt "$IN/gt_tum.txt" \
-        --frames "$IN/rgb.txt" --out "$OUT/results.json" \
+        --frames "$IN/rgb.txt" --out "$RUN_DIR/results.json" \
         --system "$SYSTEM" --dataset "$DATASET" --sequence "$SEQ" --plot "${EXTRA[@]}") \
         || echo "[run_one] evaluation failed" >&2
 fi
