@@ -195,6 +195,14 @@ def edges(t: np.ndarray) -> np.ndarray:
     return np.r_[t[0] - (mid[0] - t[0]), mid, t[-1] + (t[-1] - mid[-1])]
 
 
+def stack_level(placed: list, x: float, tol: float) -> int:
+    """Stacking level of an event marker at x: one above every marker already placed closer than tol
+    (events on neighbouring frames, e.g. tracking_lost then reset, would hide each other)."""
+    n = sum(1 for xp in placed if abs(xp - x) < tol)
+    placed.append(x)
+    return n
+
+
 def fmt_m(v) -> str:
     return f"{v:.3f} m" if v is not None and np.isfinite(v) else "n/a"
 

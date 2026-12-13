@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from eval.plots.common import PlotData, fmt_m, segments
+from eval.plots.common import PlotData, fmt_m, segments, stack_level
 
 # eval.runs.plots (old top view) and eval/plot_run.py (x / y / z panels)
 INK, MUTED, GRID = "#191919", "#666666", "#e7e7e7"
@@ -62,9 +62,9 @@ def trajectory(P: PlotData, path: Path) -> None:
     from matplotlib.lines import Line2D
 
     fig = plt.figure(figsize=(12, 13.5))
-    outer = fig.add_gridspec(2, 1, height_ratios=[4.6, 3.4], hspace=0.22, top=0.93, bottom=0.05)
+    outer = fig.add_gridspec(2, 1, height_ratios=[4.6, 3.4], hspace=0.27, top=0.93, bottom=0.05)
     ax = fig.add_subplot(outer[0])
-    inner = outer[1].subgridspec(3, 1, hspace=0.38)
+    inner = outer[1].subgridspec(3, 1, hspace=0.5)
     proj, xl, yl, note = top_plane(P)
 
     # ---- top view (format of eval/old/trajectory.png, left panel)
@@ -102,16 +102,31 @@ def trajectory(P: PlotData, path: Path) -> None:
     # ---- x, y, z over the image index (format of eval/plot_run.py)
     axs = [fig.add_subplot(inner[k]) for k in range(3)]
     x = P.frame
+    kfs = np.isfinite(P.kf).all(1)
     for k, a in enumerate(axs):
         for seg in segments(P.gt, np.zeros(len(P.gt), int)):
             a.plot(x[seg], P.gt[seg, k], color=GT_LINE, lw=4)
         for seg in segments(P.est, P.est_map):
             a.plot(x[seg], P.est[seg, k], color=EST_LINE, lw=1.2)
+        a.plot(x[kfs], P.kf[kfs, k], ".", color=INK, ms=3, zorder=4)
+        placed: list = []
+        tol = 0.01 * (x[-1] - x[0])
+        for i, name in P.event_frames:                 # vertical line + marker on the top edge, as in the top view
+            if name not in EVENT_MARKERS:
+                continue
+            mk, c = EVENT_MARKERS[name]
+            a.axvline(x[i], color=c, lw=0.9, alpha=0.75, zorder=1)
+            n = stack_level(placed, x[i], tol)
+            a.plot([x[i]], [1.0 + 0.17 * n], marker=mk, color=c, ms=6, mec=INK, mew=0.4, ls="",
+                   transform=a.get_xaxis_transform(), clip_on=False, zorder=5)
         a.set_xlim(x[0], x[-1])
         _style(a, "image index" if k == 2 else "", f"{'xyz'[k]} [m]", size=9)
     axs[0].legend(handles=[Line2D([], [], color=GT_LINE, lw=4, label="Ground truth"),
-                           Line2D([], [], color=EST_LINE, lw=1.2, label=f"Estimate ({P.est_name}, Sim(3) aligned)")],
-                  loc="lower right", fontsize=8, frameon=False, bbox_to_anchor=(1, 1.0), ncol=2)
+                           Line2D([], [], color=EST_LINE, lw=1.2,
+                                  label=f"Estimate ({P.est_name}; Sim(3) per map fitted on its keyframes ↔ GT)"),
+                           Line2D([], [], color=INK, marker=".", ms=6, ls="", label="keyframes (same Sim(3))"),
+                           Line2D([], [], color=MUTED, lw=0.9, label="event (markers as in the top view)")],
+                  loc="lower right", fontsize=8, frameon=False, bbox_to_anchor=(1, 1.12), ncol=4)
 
     fig.suptitle(f"{P.ids['system']} / {P.ids['dataset']} / {P.ids['sequence']} · run {P.ids['run']}: trajectory "
                  f"vs. ground truth   (ATE_kf {fmt_m(P.ate_kf)}, largest map, Sim(3))", color=INK, fontsize=13,

@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from eval.plots.common import (EVENTS, INK, MUTED, OTHER_STATE, STATE_COLOURS, TRACK_MIN_INLIERS, PlotData, edges,
-                               fmt_m, frame_axis, mpl, runs_of, style, title)
+                               fmt_m, frame_axis, mpl, runs_of, stack_level, style, title)
 
 PRESENCE = {"online": ("online pose", "#4c78a8"), "refined": ("refined only", "#f2a541"),
             "none": ("no pose (NaN)", "#e8e8e8")}
@@ -43,14 +43,14 @@ def _label_maps(ax, P: PlotData, e: np.ndarray, width_px: float):
 
 def _events(P: PlotData, axes, strip):
     """Vertical lines on every panel, a marker per event above the strip (stacked when several share a frame)."""
-    seen, stack = set(), {}
+    seen, placed = set(), []
+    tol = 0.006 * (P.t[-1] - P.t[0])
     for i, name in P.events:
         lab, mk, c = EVENTS[name]
         x = P.t[i]
         for a in axes:
             a.axvline(x, color=c, lw=0.8, alpha=0.8, zorder=4)
-        k = stack.get(i, 0)
-        stack[i] = k + 1
+        k = stack_level(placed, x, tol)
         strip.plot([x], [1.16 + 0.3 * k], marker=mk, color=c, ms=5.5, mec="white", mew=0.4,
                    transform=strip.get_xaxis_transform(), clip_on=False, zorder=6)
         seen.add(name)

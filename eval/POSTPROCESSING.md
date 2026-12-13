@@ -233,6 +233,8 @@ Two figures per run in `eval/plots/` (code: `eval/plots/`, called from `eval.run
    - ○ marks the start; events are drawn as markers: tracking_lost, new_map, loop_closure, map_merge, reset.
    - Plane: x–y for EuRoC (z up). For other datasets it is the plane of the two largest-variance directions of the GT positions (PCA). The axis labels give each direction as weights of x/y/z, and the panel title gives the share of variance. The aspect ratio is equal.
 2. **x, y and z over the image index** (3 panels), in the format of `eval/plot_run.py`: GT wide blue, estimate thin orange, gaps where there is no pose. The image index is the frame index on the timeline's top axis.
+   - Keyframes are black dots, under the same Sim(3) as the estimate. The estimate is not fitted on its own: each map's Sim(3) is fitted on that map's keyframes ↔ GT only, and the refined poses of the map reuse it.
+   - Events are vertical lines with the top view's markers on the top edge; markers of events on neighbouring frames (e.g. tracking_lost, then reset) are stacked.
 
 `timeline_<sequence>_run<n>.png`. The title gives system · sequence · run, ATE_kf, ATE of the per-frame poses (largest map, same alignment), largest-map coverage and the number of maps.
 
