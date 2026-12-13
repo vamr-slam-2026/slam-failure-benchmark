@@ -30,6 +30,12 @@ RUN_FIELDS = {
     "ate_final_pooled_rmse": "ate.final.pooled_rmse",
     "ate_kf_rmse": "ate.kf.largest_map.rmse",
     "ate_online_rmse": "ate.online.largest_map.rmse",
+    # refined poses (mono_tum --refine): empty for runs without refinement
+    "ate_refined_rmse": "ate.refined.largest_map.rmse",
+    "ate_refined_scale": "ate.refined.largest_map.scale",
+    "ate_refined_pooled_rmse": "ate.refined.pooled_rmse",
+    "tracking_error_trans_m_median": "tracking_error.trans_m.median",
+    "tracking_error_rot_deg_median": "tracking_error.rot_deg.median",
     "coverage_online": "coverage.online_valid",
     "coverage_final": "coverage.final",
     "coverage_largest_map": "coverage.largest_final_map",
@@ -88,7 +94,7 @@ def per_sequence(R: pd.DataFrame) -> pd.DataFrame:
         row = {"dataset": ds, "sequence": seq, "n_runs": len(g), "successful": f"{int(g['ok'].sum())}/{len(g)}"}
         ok = g[g["ok"]]
         for k in RUN_FIELDS:
-            src = ok if k.startswith(("ate_", "rpe_", "scale")) else g  # accuracy: successful runs only
+            src = ok if k.startswith(("ate_", "rpe_", "scale", "tracking_error_")) else g  # accuracy: successful runs only
             v = pd.to_numeric(src[k], errors="coerce").dropna()
             row[k] = float(np.median(v)) if len(v) else np.nan
         rows.append(row)
@@ -155,15 +161,17 @@ NAMES = {"orbslam3": "ORB-SLAM3", "dpvo": "DPV-SLAM", "mast3r": "MASt3R-SLAM", "
 
 
 def to_markdown(S: pd.DataFrame, system: str = "orbslam3") -> str:
-    cols = ["dataset", "sequence", "successful", "ate_final_rmse", "ate_kf_rmse", "coverage_final",
-            "coverage_largest_map", "maps_final", "tracking_lost", "loop_closures", "episodes"]
+    refined = "ate_refined_rmse" in S and S["ate_refined_rmse"].notna().any()
+    cols = ["dataset", "sequence", "successful", "ate_final_rmse", "ate_kf_rmse"] \
+        + (["ate_refined_rmse"] if refined else []) \
+        + ["coverage_final", "coverage_largest_map", "maps_final", "tracking_lost", "loop_closures", "episodes"]
     head = "| " + " | ".join(cols) + " |\n|" + "---|" * len(cols) + "\n"
     body = ""
     for _, r in S.iterrows():
         body += "| " + " | ".join(f"{r[c]:.3f}" if isinstance(r[c], float) else str(r[c]) for c in cols) + " |\n"
     note = "" if system in INSTRUMENTED else " Not instrumented: final trajectory only (no states, online poses, keyframes)."
     return (f"{NAMES.get(system, system)}, median over runs (ATE/RPE/scale over successful runs only). ATE: largest final map, "
-            f"Sim(3), traj_final / traj_kf.{note}\n\n" + head + body)
+            f"Sim(3), traj_final / traj_kf{' / traj_refined' if refined else ''}.{note}\n\n" + head + body)
 
 
 def main(argv=None):

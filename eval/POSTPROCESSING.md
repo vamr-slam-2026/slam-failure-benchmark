@@ -231,6 +231,10 @@ Videos / image overlays per episode: not in this version (can be built on `episo
 `python -m eval.runs.aggregate --results-root results/orbslam3` → `summary_runs.csv` (one row per
 run) and `summary.csv` / `summary.md` (one row per sequence): median over runs of the metrics,
 `x/N successful` (`ok`), N = number of runs found (5 in the benchmark, any N works).
+Runs with refined poses (`mono_tum --refine`) add `ate_refined_rmse`, `ate_refined_scale`,
+`ate_refined_pooled_rmse` (`ate.refined`, aligned like `traj_final`) and
+`tracking_error_trans_m_median` / `tracking_error_rot_deg_median` (online vs refined pose); empty
+for runs without refinement. `summary.md` shows `ate_refined_rmse` only if some run has it.
 
 Later (when more systems exist): conditional statistics (frames binned by angular speed, blur,
 brightness change, texture → median normalised RPE and share of frames in episodes, with counts per
