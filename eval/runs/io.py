@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from eval.align import load_tum
-from eval.run_format import FRAME_COLUMNS, POSE_COLUMNS, REFINE_COLUMNS, STATES  # noqa: F401  (re-exported)
+from eval.run_format import FRAME_COLUMNS, POSE_COLUMNS, REFINE_COLUMNS, STATES, raw_dir, run_root  # noqa: F401  (re-exported)
 
 MATCH_TOL = 1e-4  # s, trajectory timestamp -> image timestamp
 
@@ -111,7 +111,7 @@ def system_of(run_dir: Path, meta: dict) -> str:
         return s
     if str(meta.get("program", "")).startswith("mono_tum"):
         return "orbslam3"
-    parts = Path(run_dir).resolve().parts
+    parts = run_root(run_dir).resolve().parts
     return parts[-4] if parts[-1].startswith("run_") and len(parts) >= 4 else "orbslam3"
 
 
@@ -124,10 +124,11 @@ def needs_frame_list(df: pd.DataFrame, meta: dict) -> bool:
 def load_run(run_dir, frame_list: list[tuple[str, str]] | None = None) -> Run:
     """frame_list (eval.run_format.read_frame_list of the prepared sequence) is needed when the
     system did not process every image."""
-    run_dir = Path(run_dir)
-    frames = read_frames_csv(run_dir / "poses_per_image.csv")
-    extra = [c for c in pd.read_csv(run_dir / "poses_per_image.csv", nrows=0).columns if c not in FRAME_COLUMNS]
-    meta_p = run_dir / "meta.json"
+    run_dir = run_root(run_dir)
+    raw = raw_dir(run_dir)
+    frames = read_frames_csv(raw / "poses_per_image.csv")
+    extra = [c for c in pd.read_csv(raw / "poses_per_image.csv", nrows=0).columns if c not in FRAME_COLUMNS]
+    meta_p = raw / "meta.json"
     meta = json.loads(meta_p.read_text()) if meta_p.exists() else {}
     if frame_list is not None and (needs_frame_list(frames, meta) or len(frame_list) != len(frames)):
         frames = expand_frames(frames, frame_list)
@@ -135,10 +136,10 @@ def load_run(run_dir, frame_list: list[tuple[str, str]] | None = None) -> Run:
         raise ValueError(f"{run_dir}: not every image was processed; pass the sequence's frame list")
     t_img = frames["timestamp"].to_numpy()
     return Run(run_dir, frames,
-               load_traj(run_dir / "traj_final.txt", run_dir / "traj_final_maps.csv", t_img),
-               load_traj(run_dir / "traj_kf.txt", run_dir / "traj_kf_maps.csv", t_img),
+               load_traj(raw / "traj_final.txt", raw / "traj_final_maps.csv", t_img),
+               load_traj(raw / "traj_kf.txt", raw / "traj_kf_maps.csv", t_img),
                meta, system_of(run_dir, meta), extra,
-               load_traj(run_dir / "traj_refined.txt", run_dir / "traj_refined_maps.csv", t_img))
+               load_traj(raw / "traj_refined.txt", raw / "traj_refined_maps.csv", t_img))
 
 
 def frame_list_from_signals(path: Path) -> list[tuple[str, str]] | None:

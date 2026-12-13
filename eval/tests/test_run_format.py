@@ -19,17 +19,17 @@ from eval.tests.synthetic import corrupt, make_gt
 def write_status(d, system):
     keys = ["status", "exit_code", "system", "dataset", "sequence", "runtime_s", "start", "host", "slurm_job_id",
             "system_commit", "bench_commit", "n_poses", "n_frames"]
-    (d / "status.txt").write_text("".join(f"{k}={system if k == 'system' else 'x'}\n" for k in keys))
+    (d / "out" / "status.txt").write_text("".join(f"{k}={system if k == 'system' else 'x'}\n" for k in keys))
 
 
 def orb_reference(tmp_path):
     prepared = syn.write_prepared(tmp_path)
     ref = syn.write_run(tmp_path)
-    meta = json.loads((ref / "meta.json").read_text())
+    meta = json.loads((ref / "out" / "meta.json").read_text())
     from eval.run_format import META_KEYS, META_RUN_KEYS
     full = {k: meta.get(k) for k in META_KEYS + META_RUN_KEYS}
     full["program"] = "mono_tum (vamr)"
-    (ref / "meta.json").write_text(json.dumps(full))
+    (ref / "out" / "meta.json").write_text(json.dumps(full))
     write_status(ref, "orbslam3")
     return ref, prepared
 
@@ -41,7 +41,7 @@ def write_strided_run(tmp_path, prepared, system: str, stride: int = 2, lost=(15
     est = corrupt(gt, jump_frame=None, scale_start=1.0, scale_end=1.0, sim3_scale=1.5, seed=3)
     xyz, q = syn._split(est)
     out = tmp_path / "results" / system / "synth" / "seq" / "run_1"
-    W = RunWriter(out, frames, system, SYSTEM_EXTRA_COLUMNS[system])
+    W = RunWriter(out / "out", frames, system, SYSTEM_EXTRA_COLUMNS[system])
     final, kf = {}, {}
     for k, fidx in enumerate(range(0, len(frames), stride)):
         pose = np.r_[xyz[fidx], q[fidx]]
@@ -74,17 +74,17 @@ def write_strided_run(tmp_path, prepared, system: str, stride: int = 2, lost=(15
     W.write_frames()
     W.write_trajectories(final, kf)
     for f in SYSTEM_EXTRA_FILES[system]:
-        (out / f).write_text("frame_idx_old,frame_idx_new,added_at_frame_idx\n100,400,400\n")
+        (out / "out" / f).write_text("frame_idx_old,frame_idx_new,added_at_frame_idx\n100,400,400\n")
     tot = W.frame_totals()
     W.write_meta(dict(program=f"{system}_run.py (vamr)", n_maps_created=1, n_maps_final=1, n_loop_closures=1,
                       n_map_merges=0, n_resets=0, **tot),
                  {"system": system, ("stride" if system == "dpvo" else "subsample"): stride,
                   "n_images_sequence": len(frames)})
-    m = json.loads((out / "meta.json").read_text())
+    m = json.loads((out / "out" / "meta.json").read_text())
     spec = m.pop("system_specific")
     m.update(dataset="synth", sequence="seq", system_commit="x", bench_commit="x", slurm_job_id="", run_id="1",
              settings_sha256=None, system_specific=spec)
-    (out / "meta.json").write_text(json.dumps(m))
+    (out / "out" / "meta.json").write_text(json.dumps(m))
     write_status(out, system)
     return out
 
@@ -94,7 +94,7 @@ def test_strided_run_passes_checks_and_postprocess(tmp_path, system):
     ref, prepared = orb_reference(tmp_path)
     run = write_strided_run(tmp_path, prepared, system)
 
-    cols = pd.read_csv(run / "poses_per_image.csv", nrows=0).columns.tolist()
+    cols = pd.read_csv(run / "out" / "poses_per_image.csv", nrows=0).columns.tolist()
     assert cols == FRAME_COLUMNS + SYSTEM_EXTRA_COLUMNS[system]
     assert check_outputs.check(run, prepared) == []
     assert check_format.compare(ref, run) == []
@@ -116,14 +116,14 @@ def test_strided_run_passes_checks_and_postprocess(tmp_path, system):
 def test_format_check_reports_differences(tmp_path):
     ref, prepared = orb_reference(tmp_path)
     run = write_strided_run(tmp_path, prepared, "dpvo")
-    p = run / "poses_per_image.csv"
+    p = run / "out" / "poses_per_image.csv"
     df = pd.read_csv(p, dtype=str, keep_default_na=False)
     df = df[[c for c in df.columns if c not in ("n_inliers",)] + ["n_inliers"]]   # moved column
     df.to_csv(p, index=False)
-    (run / "traj_online.txt").unlink()
-    m = json.loads((run / "meta.json").read_text())
+    (run / "out" / "traj_online.txt").unlink()
+    m = json.loads((run / "out" / "meta.json").read_text())
     m["init_frame_idx"] = 0                                  # system key outside system_specific
-    (run / "meta.json").write_text(json.dumps(m))
+    (run / "out" / "meta.json").write_text(json.dumps(m))
     d = "\n".join(check_format.compare(ref, run))
     assert "column 16" in d and "missing file traj_online.txt" in d and "init_frame_idx" in d
 
@@ -175,8 +175,8 @@ def test_droid_adapter_runs_through_the_same_evaluation(tmp_path):
     est = corrupt(gt, jump_frame=None, scale_start=1.0, scale_end=1.0, sim3_scale=1.3, seed=5)
     xyz, q = syn._split(est)
     d = tmp_path / "results" / "droid" / "synth" / "seq" / "run_1"
-    d.mkdir(parents=True)
-    (d / "traj.txt").write_text("".join(f"{float(frames[i][0]):.9f} " + " ".join(f"{v:.9f}" for v in (*xyz[i], *q[i]))
+    (d / "out").mkdir(parents=True)
+    (d / "out" / "traj.txt").write_text("".join(f"{float(frames[i][0]):.9f} " + " ".join(f"{v:.9f}" for v in (*xyz[i], *q[i]))
                                         + "\n" for i in range(0, len(frames), 2)))
     write_status(d, "droid")
     assert adapt(d, prepared)["stride"] == 2
@@ -191,11 +191,11 @@ def test_droid_adapter_runs_through_the_same_evaluation(tmp_path):
 def test_loop_closure_with_copied_online_poses_is_reported(tmp_path):
     _, prepared = orb_reference(tmp_path)
     run = write_strided_run(tmp_path, prepared, "dpvo")
-    f = pd.read_csv(run / "poses_per_image.csv", dtype=str, keep_default_na=False)
+    f = pd.read_csv(run / "out" / "poses_per_image.csv", dtype=str, keep_default_na=False)
     v = f["pose_valid"] == "1"
     lines = [f"{float(r.timestamp):.9f} {r.tx} {r.ty} {r.tz} {r.qx} {r.qy} {r.qz} {r.qw}\n" for r in f[v].itertuples()]
-    (run / "traj_final.txt").write_text("".join(lines))                 # final = online: copied
-    (run / "traj_final_maps.csv").write_text("timestamp,map_id\n" + "".join(f"{float(t):.9f},0\n" for t in f[v]["timestamp"]))
+    (run / "out" / "traj_final.txt").write_text("".join(lines))                 # final = online: copied
+    (run / "out" / "traj_final_maps.csv").write_text("timestamp,map_id\n" + "".join(f"{float(t):.9f},0\n" for t in f[v]["timestamp"]))
     assert any("loop closure" in e for e in check_outputs.check(run, prepared))
 
 
@@ -208,9 +208,32 @@ def test_meta_setup_orbslam3_reads_settings(tmp_path):
     (prepared / "orbslam3.yaml").write_text("%YAML:1.0\nCamera1.fx: 458.0\nCamera1.fy: 457.0\nCamera1.cx: 367.0\n"
                                            "Camera1.cy: 248.0\nCamera.width: 752\nCamera.height: 480\n"
                                            "ORBextractor.nFeatures: 1500\nORBextractor.scaleFactor: 1.2\n")
-    (ref / "meta.json").write_text(json.dumps({"program": "mono_tum (vamr)", "settings": str(prepared / "orbslam3.yaml")}))
-    ms.main([str(ref / "meta.json"), "orbslam3", "synth", "seq", "c", "b", "", "1", str(prepared)])
-    m = json.loads((ref / "meta.json").read_text())
+    (ref / "out" / "meta.json").write_text(json.dumps({"program": "mono_tum (vamr)", "settings": str(prepared / "orbslam3.yaml")}))
+    ms.main([str(ref / "out" / "meta.json"), "orbslam3", "synth", "seq", "c", "b", "", "1", str(prepared)])
+    m = json.loads((ref / "out" / "meta.json").read_text())
     assert m["input_width"] == 752 and m["input_fx"] == 458.0 and m["calibrated"] is True
     assert m["system_specific"]["ORBextractor"]["nFeatures"] == 1500 and m["frames_sha256"]
     assert list(m)[-1] == "system_specific" and m["settings_sha256"] == m["calib_sha256"]
+
+
+def test_migrate_run_layout_moves_raw_files_only(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "migrate", Path(__file__).resolve().parents[2] / "scripts" / "migrate_run_layout.py")
+    mig = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mig)
+    run = tmp_path / "results" / "orbslam3" / "synth" / "seq" / "run_1"
+    (run / "eval").mkdir(parents=True)
+    for f in ("status.txt", "poses_per_image.csv", "traj_final.txt", "meta.json", "results.json", "timeline.png"):
+        (run / f).write_text("x\n")
+    (run / "eval" / "metrics.json").write_text("{}")
+    from eval.run_format import raw_dir
+    with pytest.raises(FileNotFoundError):
+        raw_dir(run)                                     # old layout is refused
+    mig.main([str(tmp_path / "results")])
+    assert sorted(p.name for p in (run / "out").iterdir()) == ["meta.json", "poses_per_image.csv", "status.txt",
+                                                               "traj_final.txt"]
+    assert (run / "results.json").exists() and (run / "timeline.png").exists() and (run / "eval" / "metrics.json").exists()
+    assert raw_dir(run) == run / "out"
+    mig.main([str(tmp_path / "results")])               # idempotent
+    assert len(list((run / "out").iterdir())) == 4

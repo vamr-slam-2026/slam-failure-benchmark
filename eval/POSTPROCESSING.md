@@ -9,8 +9,13 @@ Code: `eval/run_format.py` (the format: columns, states, events, meta keys, writ
 
 ## Input
 
-One run folder written by `mono_tum` (vamr fork, see `systems/ORB_SLAM3/CHANGES.md`), by
-`jobs/scripts/dpvo_run.py` or by `jobs/scripts/mast3r_run.py` (forks: `systems/*/CHANGES.md`):
+One run folder `results/<system>/<dataset>/<sequence>/run_<n>/`. Its raw output, the files below
+written by `mono_tum` (vamr fork, see `systems/ORB_SLAM3/CHANGES.md`), by `jobs/scripts/dpvo_run.py`
+or by `jobs/scripts/mast3r_run.py` (forks: `systems/*/CHANGES.md`) plus `status.txt` / `stdout.log`
+from `run_one.sh`, is in `run_<n>/out/`; everything derived (`eval/`, ...) is written next to it in
+`run_<n>/`. The tools take the run folder (`run_<n>/`) and read `run_<n>/out/`
+(`eval.run_format.raw_dir`). Run folders in the old layout (raw files directly in `run_<n>/`):
+`python scripts/migrate_run_layout.py <folder>` moves them (`git mv` for tracked files).
 
 | file | content |
 |---|---|

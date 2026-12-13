@@ -40,10 +40,10 @@ def test_interpolation_respects_gap():
 def test_check_outputs_ok_and_detects_errors(run):
     d, prepared = run
     assert check_outputs.check(d, prepared) == []
-    f = pd.read_csv(d / "poses_per_image.csv", dtype=str, keep_default_na=False)
+    f = pd.read_csv(d / "out" / "poses_per_image.csv", dtype=str, keep_default_na=False)
     f.loc[100, "qw"] = "0.5"                       # broken quaternion
     f.loc[200, "events"] = "tracking_lost"         # event without state change
-    f.to_csv(d / "poses_per_image.csv", index=False)
+    f.to_csv(d / "out" / "poses_per_image.csv", index=False)
     errors = check_outputs.check(d, prepared)
     assert any("unit norm" in e for e in errors) and any("events inconsistent" in e for e in errors)
 
@@ -129,9 +129,9 @@ def _add_refinement(d):
     """Refine columns and traj_refined as mono_tum --refine writes them: traj_final rows with an online
     pose, shifted by 1 cm; status ok, the rest skipped."""
     from eval.run_format import REFINE_COLUMNS
-    f = pd.read_csv(d / "poses_per_image.csv", dtype=str, keep_default_na=False)
-    fin = pd.read_csv(d / "traj_final.txt", sep=" ", header=None, dtype=str)
-    maps = pd.read_csv(d / "traj_final_maps.csv", dtype=str)
+    f = pd.read_csv(d / "out" / "poses_per_image.csv", dtype=str, keep_default_na=False)
+    fin = pd.read_csv(d / "out" / "traj_final.txt", sep=" ", header=None, dtype=str)
+    maps = pd.read_csv(d / "out" / "traj_final_maps.csv", dtype=str)
     pose = {ts: (row, m) for ts, row, m in zip(fin[0].astype(float).round(6), fin.values, maps["map_id"])}
     for c in REFINE_COLUMNS:
         f[c] = ""
@@ -156,9 +156,9 @@ def _add_refinement(d):
             f.at[i, "refine_status"] = "skipped"
             for c in REFINE_COLUMNS[-3:]:
                 f.at[i, c] = "nan"
-    f.to_csv(d / "poses_per_image.csv", index=False)
-    (d / "traj_refined.txt").write_text("\n".join(lines) + "\n")
-    (d / "traj_refined_maps.csv").write_text("\n".join(side) + "\n")
+    f.to_csv(d / "out" / "poses_per_image.csv", index=False)
+    (d / "out" / "traj_refined.txt").write_text("\n".join(lines) + "\n")
+    (d / "out" / "traj_refined_maps.csv").write_text("\n".join(side) + "\n")
     return f
 
 
@@ -177,7 +177,7 @@ def test_refined_trajectory(run):
     g = f.copy()
     k = int(np.flatnonzero(g["refine_status"] == "ok")[0])
     g.at[k, "pose_valid"] = "0"
-    g.to_csv(d / "poses_per_image.csv", index=False)
+    g.to_csv(d / "out" / "poses_per_image.csv", index=False)
     assert any("without online pose" in e for e in check_outputs.check(d))
 
 
@@ -220,15 +220,15 @@ def test_verify_refinement_checksums(run):
     assert vr.fnv1a64(b"a") == "af63dc4c8601ec8c"            # FNV-1a 64 reference value
     d, _ = run
     names = ["poses_per_image.csv", "traj_final.txt", "meta.json"]
-    before = {n: vr.fnv1a64((d / n).read_bytes()) for n in names}
+    before = {n: vr.fnv1a64((d / "out" / n).read_bytes()) for n in names}
     _add_refinement(d)
     # meta.json as mono_tum extends it: block inserted before the closing brace
-    text = (d / "meta.json").read_text()
+    text = (d / "out" / "meta.json").read_text()
     close = text.rfind("\n}")
     block = ',\n  "refinement": {\n    "counts": {"ok": 1},\n    "existing_files_fnv1a64": {' + \
         ", ".join(f'"{n}": "{h}"' for n, h in before.items()) + "}\n  }"
-    (d / "meta.json").write_text(text[:close] + block + text[close:])
+    (d / "out" / "meta.json").write_text(text[:close] + block + text[close:])
     r = vr.verify(d)
     assert r["checksums_ok"], r["checksums"]
-    (d / "traj_final.txt").write_text((d / "traj_final.txt").read_text() + "\n")   # touched -> detected
+    (d / "out" / "traj_final.txt").write_text((d / "out" / "traj_final.txt").read_text() + "\n")   # touched -> detected
     assert not vr.verify(d)["checksums_ok"]

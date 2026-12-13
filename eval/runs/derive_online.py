@@ -14,16 +14,17 @@ import argparse
 import csv
 from pathlib import Path
 
-from eval.run_format import POSE_COLUMNS, normalize_quat, write_tum
+from eval.run_format import POSE_COLUMNS, normalize_quat, raw_dir, write_tum
 
 
 def derive(run_dir: Path) -> int:
+    raw = raw_dir(run_dir)
     rows = []
-    with open(run_dir / "poses_per_image.csv") as f:
+    with open(raw / "poses_per_image.csv") as f:
         for r in csv.DictReader(f):
             if r["pose_valid"] == "1":
                 rows.append((float(r["timestamp"]), normalize_quat([float(r[c]) for c in POSE_COLUMNS])))
-    write_tum(run_dir / "traj_online.txt", rows)
+    write_tum(raw / "traj_online.txt", rows)
     return len(rows)
 
 
@@ -34,7 +35,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     runs = list(a.runs)
     if a.all is not None:
-        runs += [p.parent for p in sorted(a.all.glob("*/*/run_*/poses_per_image.csv"))
+        runs += [p.parent.parent for p in sorted(a.all.glob("*/*/run_*/out/poses_per_image.csv"))
                  if not (p.parent / "traj_online.txt").exists()]
     for r in runs:
         print(f"[derive_online] {r}: {derive(r)} poses")

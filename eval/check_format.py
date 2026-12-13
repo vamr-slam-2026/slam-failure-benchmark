@@ -20,7 +20,7 @@ from pathlib import Path
 
 from eval.run_format import (FRAME_COLUMNS, INSTRUMENTED, META_SETUP_KEYS, REFINE_COLUMNS, RUN_FILES,
                              SYSTEM_EXTRA_COLUMNS, SYSTEM_EXTRA_FILES)
-from eval.runs.io import system_of
+from eval.runs.io import raw_dir, system_of
 
 TUM_FILES = ["traj_final.txt", "traj_online.txt", "traj_kf.txt", "KeyFrameTrajectory.txt", "FrameTrajectory_euroc.txt"]
 OPTIONAL_IN_REFERENCE = {"traj_online.txt"}
@@ -58,6 +58,8 @@ def _strip_refine(cols: list[str]) -> list[str]:
 
 
 def compare(reference: Path, run: Path) -> list[str]:
+    """reference, run: run folders (their raw output in out/ is compared)."""
+    reference, run = raw_dir(reference), raw_dir(run)
     diffs = []
     ref_meta = json.loads((reference / "meta.json").read_text())
     meta = json.loads((run / "meta.json").read_text()) if (run / "meta.json").exists() else {}

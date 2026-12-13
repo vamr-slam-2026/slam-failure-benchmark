@@ -49,7 +49,8 @@ def _get(d: dict, dotted: str):
 
 def _log_stats(run_dir: Path) -> dict:
     out = {}
-    log = run_dir / "log.txt"
+    raw = run_dir / "out"                      # raw output of the run (eval.run_format.OUT_DIR)
+    log = raw / "log.txt"
     if log.exists():
         text = log.read_text(errors="replace")
         kfs = [int(n) for n in re.findall(r"Map \d+ has (\d+) KFs", text)]
@@ -58,7 +59,7 @@ def _log_stats(run_dir: Path) -> dict:
         m = re.search(r"\[orb_poses\].*?lost=(\d+) before_init=(\d+)", text)
         if m:
             out["lost"], out["before_init"] = int(m.group(1)), int(m.group(2))
-    status = run_dir / "status.txt"
+    status = raw / "status.txt"
     if status.exists():
         kv = dict(line.split("=", 1) for line in status.read_text().splitlines() if "=" in line)
         out["status"] = kv.get("status")
@@ -73,7 +74,7 @@ def _run_dirs(seq_dir: Path) -> list[tuple[int, Path]]:
         m = re.fullmatch(r"run_(\d+)", d.name)
         if m and d.is_dir():
             runs.append((int(m.group(1)), d))
-    if not runs and ((seq_dir / "results.json").exists() or (seq_dir / "status.txt").exists()):
+    if not runs and ((seq_dir / "results.json").exists() or (seq_dir / "out" / "status.txt").exists()):
         runs.append((1, seq_dir))
     return sorted(runs)
 
