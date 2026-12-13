@@ -313,9 +313,10 @@ Per run, `results/orbslam3/<dataset>/<sequence>/run_<n>/comp/`:
   dots, shaded band between consecutive keyframe errors, online faint; rotation below), B excess error
   (+-1 cm lines), C context (map, tracking state, refine status, refine inliers, time since the last
   keyframe), D CDFs and the run's numbers. One colour per map, lines never cross maps, skipped maps
-  grey. The y limits are shared by all runs of the sequence (99th percentile of the pooled errors;
-  clipped points as triangles at the edge; the text box gives the run's own maximum), so a sequence is
-  always re-plotted as a whole. `traj_<sequence>_run<n>.png`: top view (GT, keyframes, refined).
+  grey. The y limits are shared by all runs of the sequence: median over its runs of each run's 99th
+  percentile (pooling all frames lets one broken run flatten the others, e.g. fr2_desk run 3 vs
+  run 4); clipped points as triangles at the edge, the text box gives the run's own maximum and says
+  CLIPPED. A sequence is therefore always re-plotted as a whole. `traj_<sequence>_run<n>.png`: top view (GT, keyframes, refined).
 - Absolute rotation errors depend on the Sim(3) rotation, which positions alone fix poorly when a map
   is short or the camera mostly rotates in place (e.g. the small maps of `fr2_360_hemisphere`: tens
   of degrees). The anchored rotation errors do not depend on the alignment.

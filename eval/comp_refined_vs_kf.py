@@ -112,10 +112,17 @@ def compute_run(run_dir: Path, summary_runs: Path | None = None, prepared_root: 
     """Write <run_dir>/comp/frames_comp.csv and metrics.json. Returns a status dict."""
     seq_dir, ds_dir = run_dir.parent, run_dir.parent.parent
     ids = {"dataset": ds_dir.name, "sequence": seq_dir.name, "run": int(run_dir.name.split("_")[1])}
+    st = {}
+    if (run_dir / "status.txt").exists():
+        st = dict(l.split("=", 1) for l in (run_dir / "status.txt").read_text().splitlines() if "=" in l)
+    if st.get("status") == "failed":
+        return ids | {"status": "skipped",
+                      "reason": f"run aborted (status.txt: status=failed, exit_code={st.get('exit_code')})"}
+    if not (run_dir / "traj_final.txt").exists() or (run_dir / "traj_final.txt").stat().st_size == 0:
+        return ids | {"status": "skipped",
+                      "reason": f"never initialised (empty traj_final.txt, status.txt: status={st.get('status')})"}
     if not (run_dir / "traj_refined.txt").exists():
         return ids | {"status": "skipped", "reason": "no traj_refined.txt"}
-    if not (run_dir / "traj_final.txt").exists() or (run_dir / "traj_final.txt").stat().st_size == 0:
-        return ids | {"status": "skipped", "reason": "never initialised (no traj_final.txt)"}
     try:
         prepared = prepared_root / ids["dataset"] / ids["sequence"] if prepared_root else None
         run, sig, _, _ = postprocess._load(run_dir, prepared, None)
@@ -359,22 +366,23 @@ def _map_colours(maps):
 
 
 def sequence_limits(run_dirs: list[Path]) -> dict:
-    """y limits shared by all runs of one sequence: 99th percentile of the pooled per-frame errors."""
-    tr, rot, ex = [], [], []
+    """y limits shared by all runs of one sequence: median over the runs of each run's 99th percentile
+    (pooling all frames would let one broken run flatten every other run of a bimodal sequence)."""
+    per = {"trans": [], "rot": [], "excess": []}
+    cols = {"trans": ["err_refined_t_m", "err_kf_t_m", "err_online_abs_t_m"],
+            "rot": ["err_refined_r_deg", "err_kf_r_deg", "err_online_abs_r_deg"], "excess": ["excess_t_m"]}
     for d in run_dirs:
         p = d / "comp" / "frames_comp.csv"
         if not p.exists():
             continue
-        T = pd.read_csv(p, usecols=["err_refined_t_m", "err_kf_t_m", "err_online_abs_t_m", "err_refined_r_deg",
-                                    "err_kf_r_deg", "err_online_abs_r_deg", "excess_t_m"])
-        tr.append(T[["err_refined_t_m", "err_kf_t_m", "err_online_abs_t_m"]].to_numpy().ravel())
-        rot.append(T[["err_refined_r_deg", "err_kf_r_deg", "err_online_abs_r_deg"]].to_numpy().ravel())
-        ex.append(np.abs(T["excess_t_m"].to_numpy()))
-    def p99(parts, floor):
-        x = np.concatenate(parts) if parts else np.zeros(0)
-        x = x[np.isfinite(x)]
-        return max(float(np.percentile(x, 99)) * 1.05, floor) if x.size else floor
-    return {"trans": p99(tr, 0.01), "rot": p99(rot, 0.5), "excess": p99(ex, 1.5 * EXCESS_REF_M)}
+        T = pd.read_csv(p, usecols=sum(cols.values(), []))
+        for k, c in cols.items():
+            x = np.abs(T[c].to_numpy(float).ravel())
+            x = x[np.isfinite(x)]
+            if x.size:
+                per[k].append(float(np.percentile(x, 99)))
+    floor = {"trans": 0.01, "rot": 0.5, "excess": 1.5 * EXCESS_REF_M}
+    return {k: max(float(np.median(v)) * 1.1, floor[k]) if v else floor[k] for k, v in per.items()}
 
 
 def _per_map(ax, x, y, mid, colours, **kw):
@@ -543,7 +551,7 @@ def plot_run(run_dir: Path, lim: dict) -> None:
              f"success {m['success']}, dynamic {m['dynamic']}",
              f"kf_map_differs {m['kf_map_differs']}",
              "skipped maps: " + (", ".join(f"{e['map_id']} ({e['reason']})" for e in m["maps"] if e["skipped"]) or "none"),
-             f"y-limits (p99 of the sequence):",
+             f"y-limits (sequence: median of run p99):",
              f"  {lim['trans']:.3f} m, {lim['rot']:.2f} deg, excess {lim['excess']:.3f} m"]
     axT.text(0, 0.88, "\n".join(lines), va="top", ha="left", family="monospace", fontsize=7,
              bbox=dict(boxstyle="round", fc="#fafafa", ec="#bdbdbd"))
