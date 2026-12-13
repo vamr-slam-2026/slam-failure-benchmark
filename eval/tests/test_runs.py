@@ -68,8 +68,31 @@ def test_postprocess_maps_ate_rpe_episodes(run, tmp_path):
     E = pd.read_csv(d / "eval" / "episodes.csv")
     lost = E[(E["frame_start"] <= syn.LOST_AT) & (E["frame_end"] >= syn.LOST_AT)]
     assert len(lost) == 1 and lost.iloc[0]["recovered"]
-    for name in ("timeline.png", "trajectory.png", "ate.png"):
-        assert (d / "eval" / name).stat().st_size > 10_000
+    for name in ("timeline.png", "trajectory.png", "ate.png"):          # previous figures, now in eval/old/
+        assert (d / "eval" / "old" / name).stat().st_size > 10_000
+        assert not (d / "eval" / name).exists()
+    new = sorted(p.name for p in (d / "eval" / "plots").glob("*.png"))
+    assert len(new) == 2 and new[0].startswith("timeline_") and new[1].startswith("trajectory_")
+    assert all((d / "eval" / "plots" / n).stat().st_size > 10_000 for n in new)
+
+
+def test_plot_segments_break_at_gaps_and_map_changes():
+    from eval.plots.common import segments
+    x = np.zeros((8, 3))
+    x[3] = np.nan                                   # pose gap
+    m = np.array([0, 0, 0, 0, 0, 1, 1, -1])         # map change at 5, no map at 7
+    assert [s.tolist() for s in segments(x, m)] == [[0, 1, 2], [4], [5, 6]]
+
+
+def test_plots_only_keeps_tables(run):
+    d, prepared = run
+    postprocess.postprocess(d, prepared)
+    before = {f: (d / "eval" / f).read_bytes() for f in ("frames_eval.csv", "episodes.csv", "metrics.json")}
+    (d / "eval" / "metrics.json").write_text("{}")                     # would be rewritten by a full run
+    postprocess.postprocess(d, prepared, write_tables=False)
+    assert (d / "eval" / "metrics.json").read_text() == "{}"
+    assert (d / "eval" / "frames_eval.csv").read_bytes() == before["frames_eval.csv"]
+    assert len(list((d / "eval" / "plots").glob("*.png"))) == 2
 
 
 def test_kf_ate_next_to_final(run):

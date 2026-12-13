@@ -3,7 +3,10 @@
 CLI:
     python -m eval.runs.postprocess --run-dir results/orbslam3/euroc/MH_04_difficult/run_1 \
         --prepared $PREPARED_ROOT/euroc/MH_04_difficult [--signals signals/euroc/MH_04_difficult.csv] [--no-plots]
-Writes <run-dir>/eval/: frames_eval.csv, metrics.json, episodes.csv, timeline.png, trajectory.png, ate.png.
+        [--plots-only]
+Writes <run-dir>/eval/: frames_eval.csv, metrics.json, episodes.csv; figures in eval/plots/
+(trajectory_<sequence>_run<n>.png, timeline_<sequence>_run<n>.png, eval.plots) and the previous figures
+(timeline.png, trajectory.png, ate.png, eval.runs.plots) in eval/old/.
 Sequence signals: --signals, else <prepared>/sequence_signals.csv, else signals/<dataset>/<sequence>.csv
 in the repo, else GT-only signals computed from <prepared>.
 """
@@ -17,6 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
+from eval import plots as failure_plots
 from eval.runs import analysis, episodes as ep, plots
 from eval.run_format import read_frame_list
 from eval.runs.io import MATCH_TOL, frame_list_from_signals, load_run, needs_frame_list, raw_dir, read_frames_csv, run_root
@@ -89,7 +93,8 @@ def _clean(o):
 
 
 def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | None = None,
-                make_plots: bool = True) -> dict:
+                make_plots: bool = True, write_tables: bool = True) -> dict:
+    """write_tables=False (--plots-only): figures only; frames_eval.csv, episodes.csv, metrics.json stay as they are."""
     run_dir = run_root(run_dir)
     raw = raw_dir(run_dir)
     meta = json.loads((raw / "meta.json").read_text()) if (raw / "meta.json").exists() else {}
@@ -115,9 +120,10 @@ def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | Non
 
     out = run_dir / "eval"
     out.mkdir(exist_ok=True)
-    T.to_csv(out / "frames_eval.csv", index=False, float_format="%.6g")
-    E.to_csv(out / "episodes.csv", index=False, float_format="%.6f")
-    (out / "metrics.json").write_text(json.dumps(_clean(metrics), indent=2))
+    if write_tables:
+        T.to_csv(out / "frames_eval.csv", index=False, float_format="%.6g")
+        E.to_csv(out / "episodes.csv", index=False, float_format="%.6f")
+        (out / "metrics.json").write_text(json.dumps(_clean(metrics), indent=2))
 
     if make_plots:
         def fmt(key):
@@ -126,9 +132,12 @@ def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | Non
         name = f"{ids['system']} · {ids['dataset']}/{ids['sequence']} · run {ids['run']}"
         refined = f" · ATE refined {fmt('refined')}" if "refined" in metrics["ate"] else ""
         head = f"{name} · traj final · ATE final {fmt('final')} · ATE kf {fmt('kf')}{refined} (largest map, Sim(3))"
-        plots.timeline(T, E, out / "timeline.png", head)
-        plots.trajectory(T, out / "trajectory.png", head)
-        plots.ate(T, metrics, out / "ate.png", head)
+        old = out / "old"                       # the previous figures, unchanged
+        old.mkdir(exist_ok=True)
+        plots.timeline(T, E, old / "timeline.png", head)
+        plots.trajectory(T, old / "trajectory.png", head)
+        plots.ate(T, metrics, old / "ate.png", head)
+        failure_plots.make_all(run, sig, metrics, ids, out / "plots", prepared)
     return metrics
 
 
@@ -138,8 +147,10 @@ def main(argv=None):
     ap.add_argument("--prepared", type=Path, default=None)
     ap.add_argument("--signals", type=Path, default=None)
     ap.add_argument("--no-plots", action="store_true")
+    ap.add_argument("--plots-only", action="store_true",
+                    help="redraw the figures (eval/plots/, eval/old/) without rewriting the CSVs and metrics.json")
     a = ap.parse_args(argv)
-    m = postprocess(a.run_dir, a.prepared, a.signals, not a.no_plots)
+    m = postprocess(a.run_dir, a.prepared, a.signals, not a.no_plots, write_tables=not a.plots_only)
     lm = m["ate"]["final"]["largest_map"] or {}
     print(f"[postprocess] {a.run_dir}: ATE final {lm.get('rmse')} (map {lm.get('map_id')}, "
           f"{m['ate']['final']['n_maps']} maps), coverage {m['coverage']['final']:.2f}, "
