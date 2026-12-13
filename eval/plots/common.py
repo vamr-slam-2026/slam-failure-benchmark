@@ -1,4 +1,4 @@
-"""Shared data and helpers of the per-run failure figures.
+"""Shared data and helpers of the per-run figures.
 
 Alignment: one Sim(3) per map fitted on its keyframes <-> GT (eval.runs.analysis.align_groups on traj_kf, the
 alignment of the sa_* columns), applied to the keyframes and to the plotted per-frame trajectory (refined, or
@@ -19,16 +19,12 @@ from eval.runs.io import raw_dir, split_events
 
 DEFAULT_N_FEATURES = 2000
 TRACK_MIN_INLIERS = 30                      # ORB-SLAM3 Tracking::TrackLocalMap: >= 30 inliers to stay OK
-APE_CLASSES = [(0.00, 0.02, "< 2 cm", "#1a9850"), (0.02, 0.05, "2–5 cm", "#d9c826"),
-               (0.05, 0.10, "5–10 cm", "#f46d43"), (0.10, np.inf, "> 10 cm", "#a50026")]
-NO_GT_COLOUR = "#b0b0b0"
 STATE_COLOURS = {"OK": "#59a14f", "RECENTLY_LOST": "#f28e2b", "LOST": "#e15759", "NOT_INITIALIZED": "#9d9d9d"}
 OTHER_STATE = "#d9d4c7"
 EVENTS = {   # name in poses_per_image.csv: (label, marker, colour)
     "new_map": ("new map", "D", "#7b3294"), "loop_closure": ("loop closure", "o", "#1f78b4"),
     "map_merge": ("map merge", "P", "#33a02c"), "reset": ("reset", "X", "#191919"),
     "relocalized": ("relocalization", "^", "#e7298a")}
-MAP_STYLES = ["-", "--", ":", "-."]
 INK, MUTED, GRID = "#191919", "#666666", "#e3e3e3"
 
 
@@ -48,7 +44,8 @@ class PlotData:
     refined_any: np.ndarray       # bool: refined pose present (any map)
     state: np.ndarray
     online_map: np.ndarray
-    events: list = field(default_factory=list)      # [(frame row, name)]
+    events: list = field(default_factory=list)      # [(frame row, name)] of EVENTS (timeline)
+    event_frames: list = field(default_factory=list)  # [(frame row, name)] of every logged event
     counts: dict = field(default_factory=dict)      # n_features / n_matches / n_inliers arrays
     n_features_cfg: int = DEFAULT_N_FEATURES
     n_features_src: str = "default"
@@ -124,14 +121,15 @@ def plot_data(run, signals, metrics: dict, ids: dict, prepared: Path | None = No
     lm = fin.get("largest_map") or {}
     M = lm.get("map_id")
     kf_lm = (metrics.get("ate", {}).get("kf", {}) or {}).get("largest_map") or {}
-    events = [(i, nm) for i, s in enumerate(f["events"]) for nm, _ in split_events(s) if nm in EVENTS]
+    all_events = [(i, nm) for i, s in enumerate(f["events"]) for nm, _ in split_events(s)]
+    events = [(i, nm) for i, nm in all_events if nm in EVENTS]
     counts = {c: f[c].to_numpy(float) for c in ("n_features", "n_matches", "n_inliers") if c in f}
     nf, src = read_n_features(run, prepared)
     return PlotData(
         ids=ids, t=ts - ts[0], frame=f["frame_idx"].to_numpy(), gt=gt_plot, est=est, est_map=em, est_name=name,
         ape=ape, kf=aligned(kx, km), kf_map=km, online=f["pose_valid"].astype(bool).to_numpy(),
         refined_any=rx >= 0, state=f["state"].astype(str).to_numpy(), online_map=f["map_id"].to_numpy(),
-        events=events, counts=counts, n_features_cfg=nf, n_features_src=src, ate_kf=kf_lm.get("rmse"),
+        events=events, event_frames=all_events, counts=counts, n_features_cfg=nf, n_features_src=src, ate_kf=kf_lm.get("rmse"),
         ate_est=_rmse(ape[em == M]) if M is not None else None,
         coverage=(metrics.get("coverage") or {}).get("largest_final_map"), n_maps=int(fin.get("n_maps") or 0),
         largest_map=M, aligned_maps=sorted(sim3))

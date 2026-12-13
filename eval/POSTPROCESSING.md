@@ -219,20 +219,20 @@ Videos / image overlays per episode: not in this version (can be built on `episo
 
 ## 5. Figures (per run)
 
-Two figures per run in `eval/plots/` (code: `eval/plots/`, called from `eval.runs.postprocess`). Both share the time axis: seconds at the bottom, frame index at the top.
+Two figures per run in `eval/plots/` (code: `eval/plots/`, called from `eval.runs.postprocess`). The frame index is the shared reference: it is the image index of the trajectory figure and the top axis of the timeline, whose bottom axis is in seconds.
 
 - **Alignment:** one Sim(3) per map, fitted on its keyframes ↔ GT (`analysis.align_groups` on `traj_kf`; the alignment of the `sa_*` columns). It is applied to the keyframes and to the plotted per-frame poses: `traj_refined`, or `traj_final` for runs without `--refine`.
 - **Maps that are not drawn:** maps with fewer than 10 keyframes with GT are not aligned and not drawn, and the legend says so.
 - **Gaps and map changes:** lines never cross a map change or a frame without a pose.
 - **Redrawing:** `--plots-only` redraws both sets of figures (`eval/plots/`, `eval/old/`) without rewriting `frames_eval.csv`, `episodes.csv` or `metrics.json`.
 
-`trajectory_<sequence>_run<n>.png`. The title gives system · sequence · run and ATE_kf (largest map).
+`trajectory_<sequence>_run<n>.png`. The title gives system / dataset / sequence · run and ATE_kf (largest map).
 
-1. **Top view.**
-   - GT is the black line; the per-frame poses are coloured by APE in fixed classes, the same for every run: < 2 cm, 2–5 cm, 5–10 cm, > 10 cm. Frames without GT are grey.
-   - Keyframes are dots; ○ marks the start, ■ the end. Each map has its own line style.
+1. **Top view,** in the format of the left panel of `eval/old/trajectory.png`.
+   - GT is a wide light-grey line; the per-frame poses are dots coloured by APE (viridis, colour bar).
+   - ○ marks the start; events are drawn as markers: tracking_lost, new_map, loop_closure, map_merge, reset.
    - Plane: x–y for EuRoC (z up). For other datasets it is the plane of the two largest-variance directions of the GT positions (PCA). The axis labels give each direction as weights of x/y/z, and the panel title gives the share of variance. The aspect ratio is equal.
-2. **x, y and z over time** (3 panels): GT in black, the per-frame poses coloured by map, keyframes as dots, gaps where there is no pose.
+2. **x, y and z over the image index** (3 panels), in the format of `eval/plot_run.py`: GT wide blue, estimate thin orange, gaps where there is no pose. The image index is the frame index on the timeline's top axis.
 
 `timeline_<sequence>_run<n>.png`. The title gives system · sequence · run, ATE_kf, ATE of the per-frame poses (largest map, same alignment), largest-map coverage and the number of maps.
 

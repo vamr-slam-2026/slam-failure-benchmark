@@ -1,23 +1,25 @@
-"""trajectory_<sequence>_run<n>.png: top view coloured by per-frame APE class, and x / y / z over time."""
+"""trajectory_<sequence>_run<n>.png.
+
+Top: top view in the format of the left panel of eval/old/trajectory.png (eval.runs.plots.trajectory): GT as a
+wide light-grey line, the per-frame poses as dots coloured by APE (viridis, colour bar), start and event markers.
+Below: x, y and z over the image index in the format of eval/plot_run.py (GT wide blue, estimate thin orange;
+image index = frame index, the top axis of the timeline figure).
+Poses: refined (else traj_final), one Sim(3) per map on its keyframes <-> GT; no line across a gap or map change.
+"""
 from __future__ import annotations
 
 from pathlib import Path
 
 import numpy as np
 
-from eval.plots.common import (APE_CLASSES, INK, MAP_STYLES, MUTED, NO_GT_COLOUR, PlotData, fmt_m, frame_axis, mpl,
-                               segments, style, title)
+from eval.plots.common import PlotData, fmt_m, segments
 
-MAP_COLOURS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#8c564b", "#17becf", "#e377c2"]
-
-
-def ape_colour(e: float) -> str:
-    if not np.isfinite(e):
-        return NO_GT_COLOUR
-    for lo, hi, _, c in APE_CLASSES:
-        if lo <= e < hi:
-            return c
-    return APE_CLASSES[-1][3]
+# eval.runs.plots (old top view) and eval/plot_run.py (x / y / z panels)
+INK, MUTED, GRID = "#191919", "#666666", "#e7e7e7"
+GT_TOP = "#9a9a9a"
+GT_LINE, EST_LINE = "#257de0", "#f47230"
+EVENT_MARKERS = {"tracking_lost": ("X", "#e15759"), "new_map": ("s", "#7b3294"), "loop_closure": ("*", "#2a9d8f"),
+                 "map_merge": ("D", "#2a9d8f"), "reset": ("P", "#191919")}
 
 
 def top_plane(P: PlotData):
@@ -25,11 +27,11 @@ def top_plane(P: PlotData):
     largest-variance directions of the GT positions (PCA), named by their x/y/z weights."""
     g = P.gt[np.isfinite(P.gt).all(1)]
     if P.ids.get("dataset") == "euroc" or len(g) < 3:
-        return (lambda x: x[:, :2]), "x [m]", "y [m]", "plane x–y" + (" (z up)" if P.ids.get("dataset") == "euroc"
-                                                                       else " (no GT for PCA)")
+        return (lambda x: x[:, :2]), "x [m]", "y [m]", "x–y" + (" (z up)" if P.ids.get("dataset") == "euroc"
+                                                                 else ", no GT for PCA")
     c = g.mean(0)
     _, sv, vt = np.linalg.svd(g - c, full_matrices=False)
-    e1, e2 = vt[0], vt[1]
+    e1, e2 = vt[0].copy(), vt[1].copy()
     for e in (e1, e2):                                  # sign: largest weight positive
         if e[np.argmax(np.abs(e))] < 0:
             e *= -1
@@ -38,90 +40,81 @@ def top_plane(P: PlotData):
         return " ".join(f"{w:+.2f}{a}" for w, a in zip(e, "xyz") if abs(w) >= 0.05)
     share = (sv[:2] ** 2).sum() / (sv ** 2).sum()
     return ((lambda x: (x - c) @ np.c_[e1, e2]), f"PC1 = {name(e1)} [m]", f"PC2 = {name(e2)} [m]",
-            f"PCA plane of the GT positions ({share:.0%} of the variance)")
+            f"PCA plane of the GT, {share:.0%} of the variance")
 
 
-def _map_index(P: PlotData) -> dict:
-    return {m: k for k, m in enumerate(sorted(set(P.est_map[P.est_map >= 0]) | set(P.kf_map[P.kf_map >= 0])))}
+def _style(ax, xlabel="", ylabel="", size=8):
+    ax.grid(color=GRID, lw=0.8)
+    ax.set_axisbelow(True)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    for s in ("left", "bottom"):
+        ax.spines[s].set_color(GRID)
+    ax.tick_params(colors=MUTED, labelsize=size)
+    ax.set_xlabel(xlabel, color=MUTED, fontsize=size)
+    ax.set_ylabel(ylabel, color=MUTED, fontsize=size)
 
 
 def trajectory(P: PlotData, path: Path) -> None:
-    plt = mpl()
-    from matplotlib.collections import LineCollection
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
-    from matplotlib.patches import Patch
 
-    fig = plt.figure(figsize=(10, 13))
-    outer = fig.add_gridspec(2, 1, height_ratios=[6.2, 4.9], hspace=0.16, top=0.93, bottom=0.05)
+    fig = plt.figure(figsize=(12, 13.5))
+    outer = fig.add_gridspec(2, 1, height_ratios=[4.6, 3.4], hspace=0.22, top=0.93, bottom=0.05)
     ax = fig.add_subplot(outer[0])
-    inner = outer[1].subgridspec(3, 1, hspace=0.12)
-    axs = [fig.add_subplot(inner[i]) for i in range(3)]
-    for a in axs[1:]:
-        a.sharex(axs[0])
+    inner = outer[1].subgridspec(3, 1, hspace=0.38)
     proj, xl, yl, note = top_plane(P)
-    midx = _map_index(P)
 
-    # ---- top view
+    # ---- top view (format of eval/old/trajectory.png, left panel)
     g2 = proj(np.nan_to_num(P.gt, nan=0.0))
     for seg in segments(P.gt, np.zeros(len(P.gt), int)):
-        ax.plot(g2[seg, 0], g2[seg, 1], color=INK, lw=1.3, zorder=2)
+        ax.plot(g2[seg, 0], g2[seg, 1], color=GT_TOP, lw=3, alpha=0.35)
+    ok = np.isfinite(P.est).all(1)
     e2 = proj(np.nan_to_num(P.est, nan=0.0))
-    has_est = np.isfinite(P.est).all(1).any()
-    for seg in segments(P.est, P.est_map):
-        if len(seg) < 2:
-            continue
-        pts = e2[seg]
-        lc = LineCollection(np.stack([pts[:-1], pts[1:]], axis=1), colors=[ape_colour(P.ape[i]) for i in seg[1:]],
-                            linewidths=2.0, linestyles=MAP_STYLES[midx[P.est_map[seg[0]]] % 4], zorder=3)
-        ax.add_collection(lc)
-    kfs = np.isfinite(P.kf).all(1)
-    k2 = proj(np.nan_to_num(P.kf, nan=0.0))
-    ax.plot(k2[kfs, 0], k2[kfs, 1], ".", color=INK, ms=2.5, zorder=4)
-    if has_est:
-        idx = np.flatnonzero(np.isfinite(P.est).all(1))
-        ax.plot(*e2[idx[0]], "o", ms=8, mfc="white", mec=INK, mew=1.5, zorder=5)
-        ax.plot(*e2[idx[-1]], "s", ms=7, mfc=INK, mec=INK, zorder=5)
+    if ok.any():
+        sc = ax.scatter(e2[ok, 0], e2[ok, 1], c=P.ape[ok], s=3, cmap="viridis")
+        fig.colorbar(sc, ax=ax, shrink=0.8, label="APE [m]")
+        i0 = np.flatnonzero(ok)[0]
+        ax.plot(e2[i0, 0], e2[i0, 1], "o", ms=8, mfc="white", mec=INK)
     else:
         ax.text(0.5, 0.97, "no aligned poses (never initialised, or no map with ≥ 10 keyframes with GT)",
-                transform=ax.transAxes, ha="center", va="top", color=MUTED, fontsize=9,
-                bbox={"fc": "white", "ec": "none", "alpha": 0.9})
+                transform=ax.transAxes, ha="center", va="top", color=MUTED, fontsize=9)
+    gfin = np.isfinite(P.gt).all(1)
+    for i, name in P.event_frames:
+        if name not in EVENT_MARKERS:
+            continue
+        src = e2 if ok[i] else (g2 if gfin[i] else None)
+        if src is None:
+            continue
+        mk, c = EVENT_MARKERS[name]
+        ax.plot(src[i, 0], src[i, 1], marker=mk, color=c, ms=8, mec=INK, mew=0.5, ls="")
     ax.set_aspect("equal", adjustable="datalim")
-    ax.autoscale_view()
-    ax.set_xlabel(xl)
-    ax.set_ylabel(yl)
-    style(ax)
-    ax.set_title(f"top view: {note}; {P.est_name} poses coloured by APE (Sim(3) per map on its keyframes ↔ GT)",
-                 fontsize=8, color=MUTED)
-    leg = [Line2D([], [], color=INK, lw=1.3, label="GT")]
-    leg += [Patch(color=c, label=f"APE {lab}") for _, _, lab, c in APE_CLASSES]
-    leg += [Patch(color=NO_GT_COLOUR, label="no GT")]
-    leg += [Line2D([], [], color=INK, ls="", marker=".", ms=5, label="keyframes"),
-            Line2D([], [], color=INK, ls="", marker="o", mfc="white", ms=7, label=f"start ({P.est_name})"),
-            Line2D([], [], color=INK, ls="", marker="s", ms=6, label=f"end ({P.est_name})")]
-    for m, k in midx.items():
-        lab = f"map {m}" + (" (largest)" if m == P.largest_map else "") \
-            + ("" if m in P.aligned_maps else " – not aligned, not drawn")
-        leg.append(Line2D([], [], color=MUTED, ls=MAP_STYLES[k % 4], lw=1.5, label=lab))
-    ax.legend(handles=leg, loc="upper left", bbox_to_anchor=(1.01, 1), frameon=False)
+    _style(ax, xl, yl)
+    ax.set_title(f"top view ({note}), {P.est_name} poses coloured by APE (each map aligned on its keyframes)",
+                 loc="left", fontsize=9, color=INK)
+    leg = [Line2D([], [], color=GT_TOP, lw=3, alpha=0.35, label="ground truth"),
+           Line2D([], [], marker="o", ls="", mfc="white", mec=INK, label="start")]
+    leg += [Line2D([], [], marker=m, ls="", color=c, mec=INK, label=n) for n, (m, c) in EVENT_MARKERS.items()]
+    ax.legend(handles=leg, loc="upper center", bbox_to_anchor=(0.5, -0.09), ncol=7, fontsize=8, frameon=False)
 
-    # ---- x, y, z over time
-    for a, d in zip(axs, range(3)):
-        a.plot(P.t, P.gt[:, d], color=INK, lw=1.0, label="GT")
+    # ---- x, y, z over the image index (format of eval/plot_run.py)
+    axs = [fig.add_subplot(inner[k]) for k in range(3)]
+    x = P.frame
+    for k, a in enumerate(axs):
+        for seg in segments(P.gt, np.zeros(len(P.gt), int)):
+            a.plot(x[seg], P.gt[seg, k], color=GT_LINE, lw=4)
         for seg in segments(P.est, P.est_map):
-            m = P.est_map[seg[0]]
-            a.plot(P.t[seg], P.est[seg, d], color=MAP_COLOURS[midx[m] % len(MAP_COLOURS)], lw=1.0,
-                   ls=MAP_STYLES[midx[m] % 4])
-        a.plot(P.t[kfs], P.kf[kfs, d], ".", color=INK, ms=2)
-        style(a, f"{'xyz'[d]} [m]")
-        if d < 2:
-            a.tick_params(labelbottom=False)
-    axs[-1].set_xlabel("time [s]")
-    axs[0].set_xlim(P.t[0], P.t[-1])
-    frame_axis(axs[0], P)
-    h = [Line2D([], [], color=INK, lw=1, label="GT"), Line2D([], [], color=INK, ls="", marker=".", label="keyframes")]
-    h += [Line2D([], [], color=MAP_COLOURS[k % len(MAP_COLOURS)], ls=MAP_STYLES[k % 4], label=f"{P.est_name}, map {m}")
-          for m, k in midx.items() if m in P.aligned_maps]
-    axs[0].legend(handles=h, loc="upper left", bbox_to_anchor=(1.01, 1), frameon=False)
-    fig.suptitle(f"{title(P)} · ATE_kf {fmt_m(P.ate_kf)} (largest map, Sim(3))", y=0.985, fontsize=11)
+            a.plot(x[seg], P.est[seg, k], color=EST_LINE, lw=1.2)
+        a.set_xlim(x[0], x[-1])
+        _style(a, "image index" if k == 2 else "", f"{'xyz'[k]} [m]", size=9)
+    axs[0].legend(handles=[Line2D([], [], color=GT_LINE, lw=4, label="Ground truth"),
+                           Line2D([], [], color=EST_LINE, lw=1.2, label=f"Estimate ({P.est_name}, Sim(3) aligned)")],
+                  loc="lower right", fontsize=8, frameon=False, bbox_to_anchor=(1, 1.0), ncol=2)
+
+    fig.suptitle(f"{P.ids['system']} / {P.ids['dataset']} / {P.ids['sequence']} · run {P.ids['run']}: trajectory "
+                 f"vs. ground truth   (ATE_kf {fmt_m(P.ate_kf)}, largest map, Sim(3))", color=INK, fontsize=13,
+                 y=0.975)
     fig.savefig(path, dpi=110, bbox_inches="tight")
     plt.close(fig)
