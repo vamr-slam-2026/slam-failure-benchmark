@@ -182,6 +182,38 @@ the processed images only.
 - `tracking_error` (only with `traj_refined`): `mean, median, max, n` of `tracking_error_m`
   (`trans_m`) and `tracking_error_deg` (`rot_deg`).
 
+### 3b. Refined poses vs keyframes — `refined_eval` (only with `traj_refined`)
+
+`ate.kf` and `ate.refined` are not comparable: each has its own Sim(3) (a few keyframes overfit it,
+so `ate.kf` is optimistic), its own largest map and its own frames (frames where refinement failed
+are missing from `ate.refined`). `refined_eval` (`eval/runs/refined_eval.py`) puts everything on
+one map, one alignment and one frame set, to say whether a per-frame pose is as accurate as the
+keyframes (the trajectory the papers report):
+
+- `map_id`: the largest final map M; `kf_largest_map_id`, `kf_map_differs`: `ate.kf` used another map.
+- `alignment`, `n_align`, `scale`: ONE Sim(3) fitted on the keyframes of M (`traj_kf`), applied to
+  the keyframe, refined, final and interpolated poses.
+- common frame set: non-keyframes of M (in `traj_final`, not in `traj_kf`) with GT that have a
+  refined pose in M, a final pose, an interpolated pose (strictly between two keyframes of M) and
+  an online pose in the online map of their anchor keyframe. `coverage`: `refined_of_final` (share
+  of final poses that have a refined pose), `nonkf`, `nonkf_common`, `common_of_nonkf`.
+- `ate_at_kf.{kf,refined}`: ATE at the keyframes of M that have a refined pose (same frames).
+- `ate_nonkf.{refined,final,interp}`: ATE on the common frame set.
+- `anchored_nonkf.{refined,final,interp,online}.{trans_m,rot_deg}`: error of each non-keyframe
+  pose relative to the nearest keyframe of M in time (RPE of the pair keyframe → frame against GT).
+  Removes the keyframe's own error (drift): what the per-frame pose adds on top of keyframe
+  accuracy. Refined / final / interp are anchored on the `traj_kf` pose with the shared scale;
+  online on the online pose of the same keyframe with the scale of its online map's alignment.
+  `anchor_dt_s`: time to the anchor keyframe.
+- Baselines: `final` (ORB-SLAM3's export: non-keyframes re-anchored on their reference keyframe),
+  `interp` (position linear, rotation slerp between the bracketing keyframes), `online` (tracking).
+- The anchored errors scale with the keyframe alignment: for runs whose largest map is broken
+  (ATE of the keyframes ≫ the others) the scale, and so the anchored errors, are not meaningful.
+
+`python -m eval.runs.postprocess --refined-eval-only results/orbslam3` adds or refreshes only this
+block in every evaluated run with `traj_refined` (sequence signals as for `--run-dir`), leaving all
+other values and files untouched.
+
 ## 4. Episodes — `eval/episodes.csv` (per run)
 
 Analysis aid, not a label. Detection (all thresholds are arguments):
@@ -235,6 +267,11 @@ Runs with refined poses (`mono_tum --refine`) add `ate_refined_rmse`, `ate_refin
 `ate_refined_pooled_rmse` (`ate.refined`, aligned like `traj_final`) and
 `tracking_error_trans_m_median` / `tracking_error_rot_deg_median` (online vs refined pose); empty
 for runs without refinement. `summary.md` shows `ate_refined_rmse` only if some run has it.
+From `refined_eval` (3b): `kf_map_differs` (per sequence: share of runs), `sa_scale`,
+`sa_ate_kf_rmse`, `sa_ate_refined_at_kf_rmse`, `sa_ate_{refined,final,interp}_nonkf_rmse` (shared
+alignment), `anch_{refined,final,interp,online}_{trans,rot}_rmse` (anchored on the nearest keyframe),
+`anchor_dt_median_s`, `refined_coverage`, `nonkf_common_share`. Compare `sa_ate_refined_nonkf_rmse`
+with `sa_ate_kf_rmse`, and `anch_refined_*` with the `anch_final/interp/online_*` baselines.
 
 Later (when more systems exist): conditional statistics (frames binned by angular speed, blur,
 brightness change, texture → median normalised RPE and share of frames in episodes, with counts per

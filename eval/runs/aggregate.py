@@ -36,6 +36,26 @@ RUN_FIELDS = {
     "ate_refined_pooled_rmse": "ate.refined.pooled_rmse",
     "tracking_error_trans_m_median": "tracking_error.trans_m.median",
     "tracking_error_rot_deg_median": "tracking_error.rot_deg.median",
+    # like-for-like refined vs keyframes (refined_eval): one map, one Sim(3) fitted on its keyframes,
+    # non-keyframes on a common frame set; anchored = error relative to the nearest keyframe
+    "kf_map_differs": "refined_eval.kf_map_differs",
+    "sa_scale": "refined_eval.scale",
+    "sa_ate_kf_rmse": "refined_eval.ate_at_kf.kf.rmse",
+    "sa_ate_refined_at_kf_rmse": "refined_eval.ate_at_kf.refined.rmse",
+    "sa_ate_refined_nonkf_rmse": "refined_eval.ate_nonkf.refined.rmse",
+    "sa_ate_final_nonkf_rmse": "refined_eval.ate_nonkf.final.rmse",
+    "sa_ate_interp_nonkf_rmse": "refined_eval.ate_nonkf.interp.rmse",
+    "anch_refined_trans_rmse": "refined_eval.anchored_nonkf.refined.trans_m.rmse",
+    "anch_final_trans_rmse": "refined_eval.anchored_nonkf.final.trans_m.rmse",
+    "anch_interp_trans_rmse": "refined_eval.anchored_nonkf.interp.trans_m.rmse",
+    "anch_online_trans_rmse": "refined_eval.anchored_nonkf.online.trans_m.rmse",
+    "anch_refined_rot_rmse": "refined_eval.anchored_nonkf.refined.rot_deg.rmse",
+    "anch_final_rot_rmse": "refined_eval.anchored_nonkf.final.rot_deg.rmse",
+    "anch_interp_rot_rmse": "refined_eval.anchored_nonkf.interp.rot_deg.rmse",
+    "anch_online_rot_rmse": "refined_eval.anchored_nonkf.online.rot_deg.rmse",
+    "anchor_dt_median_s": "refined_eval.anchor_dt_s.median",
+    "refined_coverage": "refined_eval.coverage.refined_of_final",
+    "nonkf_common_share": "refined_eval.coverage.common_of_nonkf",
     "coverage_online": "coverage.online_valid",
     "coverage_final": "coverage.final",
     "coverage_largest_map": "coverage.largest_final_map",
@@ -55,6 +75,7 @@ RUN_FIELDS = {
     "episodes": "counts.episodes",
     "runtime_s": "meta.runtime_s",
 }
+FLAG_FIELDS = {"kf_map_differs"}
 LABEL_COLUMNS = ["episode_id", "system", "dataset", "sequence", "run", "frame_start", "frame_end", "t_start",
                  "t_end", "recovered", "suggested_causes", "failure_type", "primary_cause", "secondary_causes",
                  "notes"]
@@ -94,9 +115,10 @@ def per_sequence(R: pd.DataFrame) -> pd.DataFrame:
         row = {"dataset": ds, "sequence": seq, "n_runs": len(g), "successful": f"{int(g['ok'].sum())}/{len(g)}"}
         ok = g[g["ok"]]
         for k in RUN_FIELDS:
-            src = ok if k.startswith(("ate_", "rpe_", "scale", "tracking_error_")) else g  # accuracy: successful runs only
-            v = pd.to_numeric(src[k], errors="coerce").dropna()
-            row[k] = float(np.median(v)) if len(v) else np.nan
+            src = ok if k.startswith(("ate_", "rpe_", "scale", "tracking_error_", "sa_", "anch_")) else g  # accuracy: successful runs only
+            v = pd.to_numeric(src[k].map(lambda x: float(x) if isinstance(x, bool) else x), errors="coerce").dropna()
+            # flags: share of runs; everything else: median
+            row[k] = (float(v.mean()) if k in FLAG_FIELDS else float(np.median(v))) if len(v) else np.nan
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -163,7 +185,8 @@ NAMES = {"orbslam3": "ORB-SLAM3", "dpvo": "DPV-SLAM", "mast3r": "MASt3R-SLAM", "
 def to_markdown(S: pd.DataFrame, system: str = "orbslam3") -> str:
     refined = "ate_refined_rmse" in S and S["ate_refined_rmse"].notna().any()
     cols = ["dataset", "sequence", "successful", "ate_final_rmse", "ate_kf_rmse"] \
-        + (["ate_refined_rmse"] if refined else []) \
+        + (["ate_refined_rmse", "sa_ate_kf_rmse", "sa_ate_refined_nonkf_rmse", "sa_ate_interp_nonkf_rmse",
+            "anch_refined_trans_rmse", "anch_interp_trans_rmse", "refined_coverage"] if refined else []) \
         + ["coverage_final", "coverage_largest_map", "maps_final", "tracking_lost", "loop_closures", "episodes"]
     head = "| " + " | ".join(cols) + " |\n|" + "---|" * len(cols) + "\n"
     body = ""
@@ -171,7 +194,10 @@ def to_markdown(S: pd.DataFrame, system: str = "orbslam3") -> str:
         body += "| " + " | ".join(f"{r[c]:.3f}" if isinstance(r[c], float) else str(r[c]) for c in cols) + " |\n"
     note = "" if system in INSTRUMENTED else " Not instrumented: final trajectory only (no states, online poses, keyframes)."
     return (f"{NAMES.get(system, system)}, median over runs (ATE/RPE/scale over successful runs only). ATE: largest final map, "
-            f"Sim(3), traj_final / traj_kf{' / traj_refined' if refined else ''}.{note}\n\n" + head + body)
+            f"Sim(3), traj_final / traj_kf{' / traj_refined' if refined else ''}.{note}"
+            + (" sa_*: one Sim(3) fitted on the keyframes of the largest final map, shared by all trajectories"
+               " (non-keyframes on a common frame set); anch_*: non-keyframe error relative to the nearest keyframe;"
+               " see eval/POSTPROCESSING.md." if refined else "") + f"\n\n" + head + body)
 
 
 def main(argv=None):
