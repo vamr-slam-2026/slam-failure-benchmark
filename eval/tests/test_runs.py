@@ -189,6 +189,32 @@ def test_no_refinement_no_new_columns(run):
     assert not {"ate_refined_m", "tracking_error_m", "in_refined"} & set(T.columns)
 
 
+def test_aggregate_refined_ate(tmp_path):
+    prepared = syn.write_prepared(tmp_path)
+    root = tmp_path / "results" / "orbslam3"
+    d1, d2 = syn.write_run(tmp_path, run=1, seed=1), syn.write_run(tmp_path, run=2, seed=2)
+    _add_refinement(d1)                                  # run 2 has no refinement
+    m1 = postprocess.postprocess(d1, prepared, make_plots=False)
+    postprocess.postprocess(d2, prepared, make_plots=False)
+    aggregate.main(["--results-root", str(root)])
+    R = pd.read_csv(root / "summary_runs.csv").set_index("run")
+    assert R.loc[1, "ate_refined_rmse"] == pytest.approx(m1["ate"]["refined"]["largest_map"]["rmse"], rel=1e-5)
+    assert R.loc[1, "tracking_error_trans_m_median"] == pytest.approx(m1["tracking_error"]["trans_m"]["median"], rel=1e-5)
+    assert pd.isna(R.loc[2, "ate_refined_rmse"]) and pd.isna(R.loc[2, "tracking_error_trans_m_median"])
+    S = pd.read_csv(root / "summary.csv")
+    assert S.loc[0, "ate_refined_rmse"] == pytest.approx(R.loc[1, "ate_refined_rmse"], rel=1e-5)
+    assert "ate_refined_rmse" in (root / "summary.md").read_text()
+
+
+def test_aggregate_without_refinement_has_no_refined_md_column(tmp_path):
+    prepared = syn.write_prepared(tmp_path)
+    root = tmp_path / "results" / "orbslam3"
+    postprocess.postprocess(syn.write_run(tmp_path), prepared, make_plots=False)
+    aggregate.main(["--results-root", str(root)])
+    assert pd.read_csv(root / "summary.csv")["ate_refined_rmse"].isna().all()
+    assert "ate_refined_rmse" not in (root / "summary.md").read_text()
+
+
 def test_verify_refinement_checksums(run):
     from eval.runs import verify_refinement as vr
     assert vr.fnv1a64(b"a") == "af63dc4c8601ec8c"            # FNV-1a 64 reference value
