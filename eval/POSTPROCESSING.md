@@ -267,6 +267,26 @@ checks after changing the instrumentation (states histogram, events, valid-pose 
 `pose_valid` rule of the system, ATE of the system's own trajectory, ATE of the unmodified code's
 trajectory from `dpvo_run.py` / `mast3r_run.py --reference`).
 
+## 8. EuRoC tracking-loss review plots
+
+`python -m eval.plot_tracking_loss_signals` regenerates
+`results/orbslam3/euroc/tracking_loss_review/metric_plots/<sequence>/filtered_metrics.png` from the
+EuRoC archives and `poses_per_image.csv`. It plots camera-image brightness and Laplacian variance,
+ORB inliers (a tracking-support proxy for texture), GT quaternion angular speed, GT angular
+acceleration, and a unitless overall-shakiness index. Motion is derived only from
+`state_groundtruth_estimate0/data.csv`; no IMU samples are read. Angular speed comes from
+successive GT orientations and is independent of translation. Angular acceleration is the
+derivative of that GT angular-velocity vector after an 11-sample Savitzky-Golay smoothing at the
+GT cadence; GT linear acceleration is derived from the smoothed GT velocity. These motion signals
+are interpolated to camera timestamps. The shakiness index combines positive, sequence-relative
+robust z-scores of the GT linear- and angular-acceleration magnitudes; it is not a physical unit.
+
+Signals receive a centered five-frame median. Video windows are shaded orange and logged
+`LOST` / `RECENTLY_LOST` spans red. A star and underline mark the strongest anomaly from the ten
+frames before through the first failing frame, only when it exceeds 2.5 robust deviations from a
+pre-loss baseline. This is a temporal association, not proof that the signal caused tracking loss.
+The event index is updated with the marked signal, run, frame, value, baseline and robust score.
+
 ## Commands
 
 ```bash
@@ -275,4 +295,5 @@ python -m eval.runs.check_outputs results/orbslam3/euroc/MH_04_difficult/run_1
 python -m eval.runs.postprocess --run-dir results/orbslam3/euroc/MH_04_difficult/run_1 \
     --prepared $PREPARED_ROOT/euroc/MH_04_difficult
 python -m eval.runs.aggregate --results-root results/orbslam3
+python -m eval.plot_tracking_loss_signals --dataset-root ../EuRoC
 ```
