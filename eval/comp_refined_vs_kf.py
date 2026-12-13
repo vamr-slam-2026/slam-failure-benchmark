@@ -7,7 +7,7 @@ and aggregates over all runs. See eval/POSTPROCESSING.md, section "Refined vs ke
 Per run (results/orbslam3/<dataset>/<sequence>/run_<n>/comp/):
     frames_comp.csv, metrics.json, comp_<sequence>_run<n>.png, traj_<sequence>_run<n>.png
 Aggregates (results/orbslam3/comp_summary/):
-    comp_all_runs.csv, run_status.csv, scatter_kf_vs_refined.png, anchor_methods.png, excess_error_cdf.png,
+    comp_all_runs.csv, run_status.csv, headline.json, scatter_kf_vs_refined.png, anchor_methods.png, excess_error_cdf.png,
     per_sequence_table.csv / .md
 
 Alignment, anchoring and the common frame set are those of eval/runs/refined_eval.py (the sa_* / anch_*
@@ -609,8 +609,190 @@ def plot_runs(root: Path, run_dirs: list[Path], jobs: int) -> None:
     print(f"[comp] plotted {len(tasks)} runs of {len(seqs)} sequences", flush=True)
 
 
-def aggregate(root, agg, only_successful, plots=True):
-    pass
+# --------------------------------------------------------------------------- aggregates
+def collect(root: Path) -> pd.DataFrame:
+    rows = []
+    for mp in sorted(root.glob("*/*/run_*/comp/metrics.json")):
+        m = json.loads(mp.read_text())
+        flat = {k: v for k, v in m.items() if k not in ("maps", "check", "coverage", "excess")}
+        flat |= {f"coverage_{k}": v for k, v in m["coverage"].items()}
+        flat |= {"excess_median_m": m["excess"]["median_m"], "excess_p95_m": m["excess"]["p95_m"],
+                 "excess_n": m["excess"]["n"]}
+        flat |= {f"kf_band_{k}": v for k, v in m["excess"]["band"].items() if k != "n"}
+        flat["n_maps_skipped"] = sum(e["skipped"] for e in m["maps"])
+        flat["check_per_frame_ok"] = m["check"]["per_frame"]["ok"]
+        flat["check_summary_ok"] = m["check"]["summary"]["ok"]
+        flat["run_dir"] = str(mp.parent.parent)
+        rows.append(flat)
+    R = pd.DataFrame(rows)
+    if not R.empty:
+        R["within_20pct"] = (R["ratio_refined_nonkf_vs_kf"] - 1).abs() <= 0.2
+    return R
+
+
+def headline(R: pd.DataFrame) -> dict:
+    out = {}
+    S = R[R["success"]]
+    for name, g in (("all", S), ("static", S[~S["dynamic"]]), ("dynamic", S[S["dynamic"]])):
+        r = g["ratio_refined_nonkf_vs_kf"].dropna()
+        out[name] = {"n_runs": int(len(r)), "median_ratio": float(r.median()) if len(r) else None,
+                     "share_within_20pct": float(((r - 1).abs() <= 0.2).mean()) if len(r) else None,
+                     "median_at_or_below_upper_kf": float(g["kf_band_at_or_below_upper"].median()) if len(g) else None}
+    return out
+
+
+def per_sequence(R: pd.DataFrame, only_successful: bool) -> pd.DataFrame:
+    rows = []
+    for (ds, seq), g in R.groupby(["dataset", "sequence"], sort=True):
+        ok = g[g["success"]]
+        src = ok if only_successful else g
+        med = lambda c: float(src[c].median()) if src[c].notna().any() else np.nan
+        rows.append({"dataset": ds, "sequence": seq, "dynamic": bool(g["dynamic"].iloc[0]), "n_runs": len(g),
+                     "n_successful": len(ok), "ratio_refined_nonkf_vs_kf": med("ratio_refined_nonkf_vs_kf"),
+                     "share_runs_within_20pct": float(src["within_20pct"].mean()) if len(src) else np.nan,
+                     "kf_band_at_or_below_upper": med("kf_band_at_or_below_upper"),
+                     "sa_ate_kf_rmse": med("sa_ate_kf_rmse"), "sa_ate_refined_nonkf_rmse": med("sa_ate_refined_nonkf_rmse"),
+                     "anch_refined_trans_rmse": med("anch_refined_trans_rmse"),
+                     "excess_median_m": med("excess_median_m"), "excess_p95_m": med("excess_p95_m")})
+    return pd.DataFrame(rows)
+
+
+def _md(P: pd.DataFrame, hl: dict, only_successful: bool) -> str:
+    f = lambda v, d=3: "" if v is None or (isinstance(v, float) and np.isnan(v)) else (f"{v:.{d}f}" if isinstance(v, float) else str(v))
+    lines = ["# Refined vs keyframes, per sequence (ORB-SLAM3)", "",
+             f"Median over {'successful runs (largest final map covers >= 50 % of the images)' if only_successful else 'all runs'}."
+             " ratio = sa_ate_refined_nonkf_rmse / sa_ate_kf_rmse (one Sim(3) fitted on the keyframes of the largest"
+             " map; ~1 or below: non-keyframe poses as accurate as the keyframes). kf_band_at_or_below_upper: share of"
+             " non-keyframes whose refined error is at most the higher error of their two bracketing keyframes."
+             " See eval/POSTPROCESSING.md.", "",
+             "Headline (successful runs): " + "; ".join(
+                 f"{k}: median ratio {f(v['median_ratio'])}, within +-20 % {f(v['share_within_20pct'], 2)} (n={v['n_runs']})"
+                 for k, v in hl.items()), ""]
+    cols = list(P.columns)
+    lines += ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    for _, r in P.iterrows():
+        lines.append("| " + " | ".join(f(r[c], 4 if "rmse" in c or "excess" in c else 3) for c in cols) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def aggregate(root: Path, agg: Path, only_successful: bool, plots: bool = True) -> None:
+    R = collect(root)
+    if R.empty:
+        print("[comp] no comp/metrics.json found, no aggregates")
+        return
+    R.to_csv(agg / "comp_all_runs.csv", index=False, float_format="%.6g")
+    P = per_sequence(R, only_successful)
+    P.to_csv(agg / "per_sequence_table.csv", index=False, float_format="%.6g")
+    hl = headline(R)
+    (agg / "per_sequence_table.md").write_text(_md(P, hl, only_successful))
+    (agg / "headline.json").write_text(json.dumps(_clean(hl), indent=2))
+    for k, v in hl.items():
+        print(f"[comp] {k:8s} successful runs {v['n_runs']:3d}: median ratio {v['median_ratio']}, "
+              f"within +-20 % {v['share_within_20pct']}")
+    if plots:
+        _plot_scatter(R, agg / "scatter_kf_vs_refined.png")
+        _plot_anchor(R[R["success"]] if only_successful else R, agg / "anchor_methods.png", only_successful)
+        _plot_excess_cdf(R[R["success"]], agg / "excess_error_cdf.png")
+
+
+DS_COL = {"euroc": "#1e88e5", "tum": "#e53935"}
+
+
+def _plot_scatter(R: pd.DataFrame, path: Path) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(7.5, 7))
+    v = R[["sa_ate_kf_rmse", "sa_ate_refined_nonkf_rmse"]].to_numpy(float)
+    v = v[np.isfinite(v).all(1) & (v > 0).all(1)]
+    lo, hi = v.min() / 1.5, v.max() * 1.5
+    xx = np.geomspace(lo, hi, 50)
+    ax.fill_between(xx, 0.8 * xx, 1.2 * xx, color="#9e9e9e", alpha=0.2, lw=0, label="+-20 %")
+    ax.plot(xx, xx, color="k", lw=0.8, label="y = x")
+    bad = R[~R["success"]]
+    ax.scatter(bad["sa_ate_kf_rmse"], bad["sa_ate_refined_nonkf_rmse"], s=14, color="#bdbdbd", marker="x",
+               label=f"not successful (n={len(bad)})")
+    for ds, c in DS_COL.items():
+        for dyn, mk in ((False, "o"), (True, "^")):
+            g = R[R["success"] & (R["dataset"] == ds) & (R["dynamic"] == dyn)]
+            if len(g):
+                ax.scatter(g["sa_ate_kf_rmse"], g["sa_ate_refined_nonkf_rmse"], s=18, color=c, marker=mk,
+                           edgecolor="k", lw=0.3, alpha=0.85, label=f"{ds} {'dynamic' if dyn else 'static'} (n={len(g)})")
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlim(lo, hi)
+    ax.set_ylim(lo, hi)
+    ax.set_aspect("equal")
+    ax.set_xlabel("ATE keyframes [m] (sa_ate_kf_rmse)")
+    ax.set_ylabel("ATE refined non-keyframes [m] (sa_ate_refined_nonkf_rmse)")
+    ax.set_title("One Sim(3) on the keyframes of the largest map, per run", fontsize=10)
+    ax.legend(fontsize=7, loc="upper left")
+    ax.grid(alpha=0.3, which="both")
+    fig.savefig(path, dpi=120, bbox_inches="tight")
+    plt.close(fig)
+
+
+def _plot_anchor(R: pd.DataFrame, path: Path, only_successful: bool) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    meths = ["refined", "final", "online", "interp"]
+    fig, axs = plt.subplots(1, 2, figsize=(12, 4.8))
+    for ax, (q, unit) in zip(axs, (("trans", "m"), ("rot", "deg"))):
+        data, pos, cols = [], [], []
+        for i, mth in enumerate(meths):
+            for j, (ds, c) in enumerate(DS_COL.items()):
+                v = R.loc[R["dataset"] == ds, f"anch_{mth}_{q}_rmse"].to_numpy(float)
+                data.append(v[np.isfinite(v) & (v > 0)])
+                pos.append(i * 3 + j)
+                cols.append(c)
+        bp = ax.boxplot(data, positions=pos, widths=0.8, patch_artist=True, showfliers=True,
+                        flierprops=dict(ms=2, alpha=0.5))
+        for b, c in zip(bp["boxes"], cols):
+            b.set_facecolor(c)
+            b.set_alpha(0.55)
+        ax.set_xticks([i * 3 + 0.5 for i in range(len(meths))], meths)
+        ax.set_yscale("log")
+        ax.set_ylabel(f"RMSE [{unit}]")
+        ax.set_title(f"anchored on the nearest keyframe: {'translation' if q == 'trans' else 'rotation'}", fontsize=10)
+        ax.grid(alpha=0.3, axis="y", which="both")
+    axs[0].legend(handles=[plt.Rectangle((0, 0), 1, 1, color=c, alpha=0.55) for c in DS_COL.values()],
+                  labels=list(DS_COL), fontsize=8)
+    fig.suptitle(f"Non-keyframe pose error relative to its keyframe, per run "
+                 f"({'successful runs' if only_successful else 'all runs'}, common frame set)", fontsize=10)
+    fig.savefig(path, dpi=120, bbox_inches="tight")
+    plt.close(fig)
+
+
+def _plot_excess_cdf(R: pd.DataFrame, path: Path) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    pools = {False: [], True: []}
+    for _, r in R.iterrows():
+        p = Path(r["run_dir"]) / "comp" / "frames_comp.csv"
+        if p.exists():
+            e = pd.read_csv(p, usecols=["excess_t_m"])["excess_t_m"].to_numpy(float)
+            pools[bool(r["dynamic"])].append(e[np.isfinite(e)])
+    fig, ax = plt.subplots(figsize=(8, 5))
+    for dyn, c in ((False, "#1e88e5"), (True, "#e53935")):
+        if not pools[dyn]:
+            continue
+        v = np.sort(np.concatenate(pools[dyn]))
+        ax.plot(v, np.arange(1, v.size + 1) / v.size, color=c, lw=1.4,
+                label=f"{'dynamic' if dyn else 'static'}: n={v.size}, median {np.median(v) * 100:.2f} cm, "
+                      f"|excess| <= 1 cm {np.mean(np.abs(v) <= EXCESS_REF_M):.0%}")
+    for x_ in (-EXCESS_REF_M, 0, EXCESS_REF_M):
+        ax.axvline(x_, color="k", lw=0.8 if x_ == 0 else 0.5, ls="-" if x_ == 0 else "--")
+    ax.set_xlim(-0.05, 0.05)
+    ax.set_ylim(0, 1)
+    ax.set_xlabel("excess error [m]: refined error minus the error interpolated between the bracketing keyframes")
+    ax.set_ylabel("CDF")
+    ax.set_title("All non-keyframes of successful runs (all aligned maps); dashed: +-1 cm", fontsize=10)
+    ax.legend(fontsize=8, loc="upper left")
+    ax.grid(alpha=0.3)
+    fig.savefig(path, dpi=120, bbox_inches="tight")
+    plt.close(fig)
 
 
 if __name__ == "__main__":
