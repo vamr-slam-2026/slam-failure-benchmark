@@ -1,23 +1,25 @@
-"""timeline_<sequence>_run<n>.png: ORB status strip with map ids and events, pose presence, and features /
-matches / inliers per frame."""
+"""timeline_<sequence>_run<n>.png: ORB status strip with map ids and events, pose presence, features /
+matches / inliers per frame and, with the windows of eval.plots.scale_drift, the windowed scale ratio r."""
 from __future__ import annotations
 
 from pathlib import Path
 
 import numpy as np
 
+from eval.plots import scale_drift as sd
 from eval.plots.common import (EVENTS, INK, MUTED, OTHER_STATE, STATE_COLOURS, TRACK_MIN_INLIERS, PlotData, edges,
-                               fmt_m, frame_axis, label_maps, mpl, runs_of, stack_level, style, title)
+                               fmt_m, frame_axis, label_maps, merge_label, mpl, runs_of, stack_level, style, title)
 
-PRESENCE = {"online": ("online pose", "#4c78a8"), "refined": ("refined only", "#f2a541"),
-            "none": ("no pose (NaN)", "#e8e8e8")}
+PRESENCE = {"online": ("tracking pose", "#4c78a8"), "none": ("no tracking pose", "#e8e8e8")}
 COUNT_STYLE = {"n_features": ("features", "#9d9d9d", 0.8), "n_matches": ("matches", "#4c78a8", 0.8),
                "n_inliers": ("inliers", "#2e7d32", 1.0)}
 DPI = 110
 
 
-def _events(P: PlotData, axes, strip):
-    """Vertical lines on every panel, a marker per event above the strip (stacked when several share a frame)."""
+def _events(P: PlotData, axes, strip, final_of: dict | None = None):
+    """Vertical lines on every panel, a marker per event above the strip (stacked when several share a frame).
+    A map merge marker is labelled with the maps it joined ('0→1': online map 0 merged into final map 1)."""
+    om = np.where(P.online, P.online_map, -1)
     seen, placed = set(), []
     tol = 0.006 * (P.t[-1] - P.t[0])
     for i, name in P.events:
@@ -28,19 +30,27 @@ def _events(P: PlotData, axes, strip):
         k = stack_level(placed, x, tol)
         strip.plot([x], [1.16 + 0.3 * k], marker=mk, color=c, ms=5.5, mec="white", mew=0.4,
                    transform=strip.get_xaxis_transform(), clip_on=False, zorder=6)
+        txt = merge_label(i, om, final_of) if name == "map_merge" else ""
+        if txt:
+            strip.text(x, 1.16 + 0.3 * k, f"  {txt}", color=INK, fontsize=7, fontweight="bold", va="center",
+                       ha="left", transform=strip.get_xaxis_transform(), clip_on=False, zorder=6)
         seen.add(name)
     return seen
 
 
-def timeline(P: PlotData, path: Path) -> None:
+def timeline(P: PlotData, path: Path, scale: tuple | None = None) -> None:
+    """scale: (windows, info) of eval.plots.scale_drift.compute; adds the r panel at the bottom."""
     plt = mpl()
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
 
     W = 14.0
-    H = 5.8
-    fig, (st, pr, fc) = plt.subplots(3, 1, figsize=(W, H), sharex=True,
-                                     gridspec_kw={"height_ratios": [0.55, 0.2, 2.6], "hspace": 0.08})
+    H = 5.8 + (1.9 if scale else 0.0)
+    ratios = [0.55, 0.2, 2.6] + ([1.75] if scale else [])
+    axes = plt.subplots(len(ratios), 1, figsize=(W, H), sharex=True,
+                        gridspec_kw={"height_ratios": ratios, "hspace": 0.08})[1]
+    st, pr, fc = axes[:3]
+    fig = st.figure
     fig.subplots_adjust(left=0.07, right=0.84, top=1 - 1.45 / H, bottom=0.55 / H)
     e = edges(P.t)
 
@@ -50,6 +60,7 @@ def timeline(P: PlotData, path: Path) -> None:
         st.axvspan(e[a], e[b + 1], color=STATE_COLOURS.get(s, OTHER_STATE), lw=0)
         present_states.append(s)
     width_px = st.get_position().width * W * DPI
+    final_of = {int(k): v for k, v in scale[1]["online_to_final"].items()} if scale else None
     label_maps(st, P.state, P.online_map, e, width_px)
     st.set_yticks([])
     st.set_ylabel("ORB state", rotation=0, ha="right", va="center")
@@ -57,7 +68,7 @@ def timeline(P: PlotData, path: Path) -> None:
         st.spines[s].set_visible(False)
 
     # ---- pose presence
-    cat = np.where(P.online, "online", np.where(P.refined_any, "refined", "none"))
+    cat = np.where(P.online, "online", "none")
     for a, b, c in runs_of(list(cat)):
         pr.axvspan(e[a], e[b + 1], color=PRESENCE[c][1], lw=0)
     pr.set_yticks([])
@@ -76,8 +87,7 @@ def timeline(P: PlotData, path: Path) -> None:
     fc.axhline(P.n_features_cfg, color=MUTED, ls=":", lw=0.8)
     fc.text(P.t[0], P.n_features_cfg, f" nFeatures = {P.n_features_cfg}", color=MUTED, fontsize=7, va="bottom")
     fc.set_ylim(0, 1.08 * P.n_features_cfg)            # headroom: the feature count sits at about nFeatures
-    style(fc, f"count (nFeatures from {P.n_features_src})")
-    fc.set_xlabel("time [s]")
+    style(fc, "feature count")
     r2 = fc.twinx()
     m, i = P.counts.get("n_matches"), P.counts.get("n_inliers")
     if m is not None and i is not None:
@@ -91,7 +101,22 @@ def timeline(P: PlotData, path: Path) -> None:
     if not any(np.isfinite(v).any() for v in P.counts.values()):
         fc.text(0.5, 0.5, "no feature counts", transform=fc.transAxes, ha="center", color=MUTED)
 
-    seen = _events(P, [st, pr, fc], st)
+    # ---- windowed scale ratio
+    if scale:
+        SW, info = scale
+        sc = axes[3]
+        t0 = info["t_first_image"]
+        lim = sd.y_limits(SW.loc[SW["valid"] == 1, "r_k"])
+        sd.r_axis(sc, lim)
+        clipped = sd.draw_r(sc, SW, t0, lim, info["est"])
+        if not (SW["valid"] == 1).any():
+            sc.text(0.5, 0.5, "no valid scale window", transform=sc.transAxes, ha="center", color=MUTED)
+        hs = sd.legend_handles(clipped, info["est"], window=(info["window_s"], info["step_s"]))
+        sc.legend(handles=hs, loc="upper left", bbox_to_anchor=(1.01, 1.02),
+                  frameon=False, fontsize=6.5)
+    axes[-1].set_xlabel("time [s]")
+
+    seen = _events(P, list(axes), st, final_of)
     frame_axis(st, P, pad=12)
 
     # ---- legends (right)
@@ -111,6 +136,8 @@ def timeline(P: PlotData, path: Path) -> None:
     fig.suptitle(f"{title(P)} · ATE_kf {fmt_m(P.ate_kf)} · ATE_{P.est_name} {fmt_m(P.ate_est)} · largest-map "
                  f"coverage {cov} · {P.n_maps} map{'s' if P.n_maps != 1 else ''}", y=1 - 0.08 / H, x=0.07,
                  ha="left", fontsize=11)
-    fig.text(0.07, 1 - 0.36 / H, "ATE: largest final map, Sim(3) on its keyframes ↔ GT", fontsize=7, color=MUTED)
+    fig.text(0.07, 1 - 0.36 / H, "ATE: largest final map, Sim(3) on its keyframes ↔ GT" + (
+        " (also the map scale of r = window scale / map scale)" if scale else ""),
+        fontsize=7, color=MUTED)
     fig.savefig(path, dpi=DPI)
     plt.close(fig)

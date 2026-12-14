@@ -21,9 +21,15 @@ DEFAULT_N_FEATURES = 2000
 TRACK_MIN_INLIERS = 30                      # ORB-SLAM3 Tracking::TrackLocalMap: >= 30 inliers to stay OK
 STATE_COLOURS = {"OK": "#59a14f", "RECENTLY_LOST": "#f28e2b", "LOST": "#e15759", "NOT_INITIALIZED": "#9d9d9d"}
 OTHER_STATE = "#d9d4c7"
+STATE_ALIASES = {"NO_IMAGES_YET": "NOT_INITIALIZED"}   # drawn as: before the first image, nothing is initialised
+
+
+def plot_states(states) -> np.ndarray:
+    """Tracking states as drawn in the strips (STATE_ALIASES applied)."""
+    return np.array([STATE_ALIASES.get(s, s) for s in np.asarray(states).astype(str)])
 EVENTS = {   # name in poses_per_image.csv: (label, marker, colour)
     "new_map": ("new map", "D", "#7b3294"), "loop_closure": ("loop closure", "o", "#1f78b4"),
-    "map_merge": ("map merge", "P", "#33a02c"), "reset": ("reset", "X", "#191919"),
+    "map_merge": ("map merge", "P", "#2b59c3"), "reset": ("reset", "X", "#191919"),
     "relocalized": ("relocalization", "^", "#e7298a")}
 INK, MUTED, GRID = "#191919", "#666666", "#e3e3e3"
 
@@ -128,7 +134,7 @@ def plot_data(run, signals, metrics: dict, ids: dict, prepared: Path | None = No
     return PlotData(
         ids=ids, t=ts - ts[0], frame=f["frame_idx"].to_numpy(), gt=gt_plot, est=est, est_map=em, est_name=name,
         ape=ape, kf=aligned(kx, km), kf_map=km, online=f["pose_valid"].astype(bool).to_numpy(),
-        refined_any=rx >= 0, state=f["state"].astype(str).to_numpy(), online_map=f["map_id"].to_numpy(),
+        refined_any=rx >= 0, state=plot_states(f["state"]), online_map=f["map_id"].to_numpy(),
         events=events, event_frames=all_events, counts=counts, n_features_cfg=nf, n_features_src=src, ate_kf=kf_lm.get("rmse"),
         ate_est=_rmse(ape[em == M]) if M is not None else None,
         coverage=(metrics.get("coverage") or {}).get("largest_final_map"), n_maps=int(fin.get("n_maps") or 0),
@@ -218,6 +224,19 @@ def label_maps(ax, state, online_map, e: np.ndarray, width_px: float):
         ax.text(cx, 0.5, txt, ha="center", va="center", fontsize=7, color="white", fontweight="bold",
                 transform=ax.get_xaxis_transform(), clip_on=True)
         last_right = left + need
+
+
+def merge_label(i: int, online_map: np.ndarray, final_of: dict | None) -> str:
+    """'0→1' for a map_merge logged at frame row i: the online maps seen before i that end up in the same final
+    map as the active map (online_map: -1 without a pose), then that final map. '' if unknown."""
+    if not final_of:
+        return ""
+    v = np.flatnonzero(np.asarray(online_map)[: i + 1] >= 0)
+    if not v.size:
+        return ""
+    f = final_of.get(int(online_map[v[-1]]), -1)
+    src = sorted({int(m) for m in np.asarray(online_map)[v] if final_of.get(int(m), -1) == f and int(m) != f})
+    return f"{','.join(map(str, src))}→{f}" if f >= 0 and src else ""
 
 
 def stack_level(placed: list, x: float, tol: float) -> int:

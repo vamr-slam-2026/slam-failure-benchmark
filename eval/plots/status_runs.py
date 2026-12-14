@@ -1,7 +1,9 @@
 """<results-root>/<dataset>/<sequence>/statusRuns.png: the ORB status strip of every run of a sequence, stacked.
 
 One row per run (run_1, run_2, ...): tracking state as colour (as in the timeline figure), the online map id
-inside OK segments wide enough to read it, a thin black line where the online map changes. Right of each row:
+inside OK segments wide enough to read it, a thin black line where the online map changes, and a blue line at
+each map merge labelled with the maps it joined ('merge 0→1': online map 0 merged into final map 1, from the
+run's eval/scale_drift.json). Right of each row:
 ATE_kf, largest-map coverage and number of maps (eval/metrics.json), or the run status if it was not
 evaluated. Time in seconds at the bottom, frame index at the top.
 
@@ -17,10 +19,12 @@ from pathlib import Path
 
 import numpy as np
 
-from eval.plots.common import INK, MUTED, OTHER_STATE, STATE_COLOURS, edges, fmt_m, label_maps, mpl, runs_of
+from eval.plots.common import (EVENTS, INK, MUTED, OTHER_STATE, STATE_COLOURS, edges, fmt_m, label_maps,
+                               merge_label, mpl, plot_states, runs_of)
 from eval.runs.io import raw_dir, read_frames_csv
 
 NAME = "statusRuns.png"
+MERGE_COLOUR = EVENTS["map_merge"][2]   # blue, as in the timeline (green would vanish in the OK segments)
 W, ROW_H, DPI = 14.0, 0.42, 110
 
 
@@ -40,12 +44,16 @@ def _run_info(run_dir: Path) -> dict:
         raw = raw_dir(run_dir)
     except FileNotFoundError:
         raw = run_dir
-    info = {"name": run_dir.name, "frames": None, "text": ""}
+    info = {"name": run_dir.name, "frames": None, "text": "", "final_of": None, "merges": []}
+    sp = run_dir / "eval" / "scale_drift.json"
+    if sp.exists():
+        info["final_of"] = {int(k): v for k, v in json.loads(sp.read_text()).get("online_to_final", {}).items()}
     st = _status(raw)
     try:
         f = read_frames_csv(raw / "poses_per_image.csv")
-        info["frames"] = (f["timestamp"].to_numpy(float), f["frame_idx"].to_numpy(), f["state"].astype(str).to_numpy(),
+        info["frames"] = (f["timestamp"].to_numpy(float), f["frame_idx"].to_numpy(), plot_states(f["state"]),
                           np.where(f["pose_valid"].to_numpy(bool), f["map_id"].to_numpy(), -1))
+        info["merges"] = [i for i, s in enumerate(f["events"]) if "map_merge" in str(s)]
     except (FileNotFoundError, KeyError, ValueError) as e:
         info["text"] = f"no poses_per_image.csv ({type(e).__name__})"
     mp = run_dir / "eval" / "metrics.json"
@@ -78,7 +86,7 @@ def status_runs(seq_dir: Path, system: str | None = None) -> Path | None:
     axes = axes[:, 0]
     fig.subplots_adjust(left=0.06, right=0.78, top=1 - 1.25 / H, bottom=0.6 / H, hspace=0.25)
     t0 = ref[0][0] if ref is not None else 0.0
-    present = []
+    present, has_merge = [], False
     width_px = axes[0].get_position().width * W * DPI
     for ax, info in zip(axes, infos):
         ax.set_yticks([])
@@ -99,6 +107,12 @@ def status_runs(seq_dir: Path, system: str | None = None) -> Path | None:
         for i in v[1:][np.diff(omap[v]) != 0]:
             ax.axvline(e[i], color=INK, lw=0.8)
         label_maps(ax, state, omap, e, width_px)
+        for i in info["merges"]:                        # map merge: blue line, joined maps above the row
+            ax.axvline(e[i], color=MERGE_COLOUR, lw=1.4, zorder=5)
+            txt = merge_label(i, omap, info["final_of"])
+            ax.text(e[i], 1.02, f"merge {txt}".strip(), color=INK, fontsize=6.5, fontweight="bold",
+                    ha="center", va="bottom", transform=ax.get_xaxis_transform(), clip_on=False)
+            has_merge = True
     if ref is not None:
         t, fr = ref[0] - t0, ref[1].astype(float)
         axes[-1].set_xlim(t[0], t[-1])
@@ -115,6 +129,8 @@ def status_runs(seq_dir: Path, system: str | None = None) -> Path | None:
         h.append(Patch(color=OTHER_STATE, label=" / ".join(others)))
     from matplotlib.lines import Line2D
     h.append(Line2D([], [], color=INK, lw=0.8, label="online map change (white text: map id)"))
+    if has_merge:
+        h.append(Line2D([], [], color=MERGE_COLOUR, lw=1.4, label="map merge"))
     fig.legend(handles=h, loc="upper left", bbox_to_anchor=(0.06, 1 - 0.42 / H), ncol=len(h), frameon=False,
                fontsize=7)
     system = system or seq_dir.parent.parent.name

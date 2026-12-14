@@ -2,12 +2,14 @@
 
 CLI:
     python -m eval.runs.aggregate --results-root results/orbslam3 [--comparison-root results/comparison]
-        [--no-status-plots]
+        [--no-status-plots]       (skips statusRuns.png and scaleRuns.png)
 Writes to the results root:
     summary_runs.csv       one row per run
     summary.csv / .md      one row per sequence: median over runs, 'x/N successful'
     episode_labels.csv     view (regenerated, do not edit) of this system's rows of the labels file
     <dataset>/<sequence>/statusRuns.png   tracking state and map id of every run, stacked (eval.plots.status_runs)
+    <dataset>/<sequence>/scaleRuns.png, scale_summary.csv   windowed scale drift of every run, stacked
+                           (eval.plots.scale_runs; only sequences whose runs have eval/scale_windows.csv)
 and to the comparison root (default: <results root>/../comparison):
     episode_labels.csv     THE labels file: one row per episode of every run of every system, for
                            manual labelling; rows already in it (same system, dataset, sequence, run,
@@ -180,7 +182,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--results-root", type=Path, default=Path("results/orbslam3"))
     ap.add_argument("--comparison-root", type=Path, default=None, help="default: <results root>/../comparison")
-    ap.add_argument("--no-status-plots", action="store_true", help="skip <sequence>/statusRuns.png")
+    ap.add_argument("--no-status-plots", action="store_true", help="skip <sequence>/statusRuns.png and scaleRuns.png")
     a = ap.parse_args(argv)
     comp = a.comparison_root or a.results_root.parent / "comparison"
     R, E = collect(a.results_root)
@@ -199,6 +201,9 @@ def main(argv=None):
         from eval.plots import status_runs
         n = sum(status_runs.status_runs(sq, system) is not None for sq in status_runs.sequences(a.results_root))
         print(f"[aggregate] {n} x <sequence>/{status_runs.NAME}")
+        from eval.plots import scale_runs
+        n = sum(scale_runs.scale_runs(sq, system) is not None for sq in status_runs.sequences(a.results_root))
+        print(f"[aggregate] {n} x <sequence>/{scale_runs.NAME}")
 
 
 if __name__ == "__main__":
