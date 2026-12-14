@@ -267,6 +267,7 @@ Code: `eval/plots/scale_drift.py`, run by `eval.runs.postprocess` (also with `--
   - Online poses are also cut at `map_merge` and `loop_closure`. Both move the active map by a Sim(3) while its id stays the same. The correction reaches the online poses 0–2 frames after the logged event, so the cut goes at the largest online pose step among the event frame and the 3 frames after it.
 - **Scale per window:** s_k is the scale of a Sim(3) (Umeyama, positions) from the window's poses to GT, fitted on the poses that have GT.
   - A window is invalid with fewer than 10 such poses (`few_poses`), a GT path under 0.5 m (`short_path`) or a final map without its own Sim(3) (`map_not_aligned`).
+  - It is also invalid when the estimate barely moves (`static_estimate`): its path, in metres via s_map (column `est_path_m`), is under 20 % of the GT path. Those are collapsed maps, not scale drift: they gave r_k of 10–100.
   - The reason is in the `reason` column.
 - **Normalisation:** r_k = s_k / s_map. s_map is the scale of the map's global Sim(3), fitted on its keyframes ↔ GT (the alignment of the figures).
   - Refined poses use their final map's s_map. Without a merge, each map is normalised by itself, so a map whose scale is consistent sits around 1. A merged map is one final map, so all its refined poses share its s_map.

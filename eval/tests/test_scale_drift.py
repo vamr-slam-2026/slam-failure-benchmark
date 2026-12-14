@@ -43,6 +43,8 @@ def test_invalid_windows_and_missing_map_scale():
     gt_static = np.repeat(gt[:1], 200, axis=0)
     rows = _windows(xyz, np.zeros(200, int), gt_static, t, {0: 1.0})
     assert all(r["reason"] == "short_path" for r in rows if r["n_gt"] >= sd.MIN_POSES)
+    rows = _windows(xyz, m, gt, t, {0: 1.0, 1: 1.0})    # map 1 aligned but its estimate barely moves
+    assert {r["reason"] for r in rows if r["map_final"] == 1 and r["n_gt"] >= sd.MIN_POSES} == {"static_estimate"}
 
 
 def test_online_break_sits_on_the_pose_jump_after_the_event():

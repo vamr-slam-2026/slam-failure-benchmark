@@ -17,7 +17,9 @@ scale of the map's global Sim(3) fitted on its keyframes <-> GT (the alignment o
                  (majority of the frames with a refined pose). For a map that was never merged this is the map
                  itself; an online map merged into another one keeps its pre-merge scale, so it shows as a step.
 
-A window is valid if it has >= MIN_POSES poses with GT, a GT path >= MIN_PATH_M and an aligned final map.
+A window is valid if it has >= MIN_POSES poses with GT, a GT path >= MIN_PATH_M, an aligned final map and an
+estimate that moves: its path, in metres via s_map, at least MIN_EST_FRAC of the GT path (else static_estimate:
+a collapsed map, r_k of 10-100 that is not a scale drift).
 Per run: S_run = p95 of |log2 r_k| over the valid refined windows (traj_final for runs without refined poses).
 
 Writes <run>/eval/scale_windows.csv and scale_drift.json (next to frames_eval.csv). Does not touch metrics.json or
@@ -43,12 +45,13 @@ STEP_S = round(WINDOW_S * (1 - OVERLAP), 6)
 WINDOW_BY_SEQUENCE: dict[str, float] = {}   # per-sequence window length, e.g. {"fr2_360_hemisphere": 3.0}
 MIN_PATH_M = 0.5
 MIN_POSES = 10
+MIN_EST_FRAC = 0.2           # estimate path (metres, via s_map) < MIN_EST_FRAC * GT path: collapsed map, invalid
 BAND = 0.10                  # |r - 1| > BAND counts as drift
 ONLINE_BREAKS = ("map_merge", "loop_closure")   # events that move the active map: new online segment
 BREAK_SEARCH = 3             # frames after the event in which the online pose jump is searched
 CSV_NAME, JSON_NAME = "scale_windows.csv", "scale_drift.json"
 COLUMNS = ["pose_type", "segment", "map_online", "map_final", "merged", "t_start", "t_end", "t_center",
-           "frame_start", "frame_end", "n_poses", "n_gt", "gt_path_m", "s_k", "s_map", "r_k", "valid", "reason"]
+           "frame_start", "frame_end", "n_poses", "n_gt", "gt_path_m", "est_path_m", "s_k", "s_map", "r_k", "valid", "reason"]
 REFINED_COLOUR, ONLINE_COLOUR = "#2f5f98", "#8db3db"
 
 
@@ -121,6 +124,8 @@ def _windows(pose_type, t, frame, xyz, seg_map, final_map, online_map, gt, gt_va
                      "t_end": min(end, ts[-1]), "frame_start": int(frame[w[0]]), "frame_end": int(frame[w[-1]]),
                      "n_poses": int(w.size), "n_gt": int(g.size),
                      "gt_path_m": float(path_length(gt[g])[-1]) if g.size > 1 else 0.0,
+                     "est_path_m": float(path_length(xyz[g])[-1] * s_map.get(fmap, np.nan)) if g.size > 1
+                     else np.nan,
                      "s_k": np.nan, "s_map": s_map.get(fmap, np.nan), "r_k": np.nan, "valid": 0, "reason": ""}
                 r["t_center"] = (r["t_start"] + r["t_end"]) / 2
                 if g.size < MIN_POSES:
@@ -133,6 +138,8 @@ def _windows(pose_type, t, frame, xyz, seg_map, final_map, online_map, gt, gt_va
                         r["reason"] = "map_not_aligned"
                     elif not (np.isfinite(r["s_k"]) and r["s_k"] > 0):
                         r["reason"] = "degenerate"
+                    elif r["est_path_m"] < MIN_EST_FRAC * r["gt_path_m"]:
+                        r["reason"] = "static_estimate"
                     else:
                         r["r_k"] = r["s_k"] / r["s_map"]
                         r["valid"] = 1
@@ -188,7 +195,7 @@ def compute(run, signals, sequence: str | None = None) -> tuple[pd.DataFrame, di
                          window_s=window_s, step_s=step_s)
     W = pd.DataFrame(rows_r + rows_o, columns=COLUMNS)
     info = {"est": est, "t_first_image": float(t[0]), "window_s": window_s, "step_s": step_s,
-            "min_path_m": MIN_PATH_M, "min_poses": MIN_POSES,
+            "min_path_m": MIN_PATH_M, "min_poses": MIN_POSES, "min_est_frac": MIN_EST_FRAC,
             "band": BAND, "map_scale": {str(k): v for k, v in s_map.items()},
             "online_to_final": {str(k): v for k, v in o2f.items()}, "merged_final_maps": sorted(merged),
             est: scalars(W[W["pose_type"] == est]), "online": scalars(W[W["pose_type"] == "online"])}
