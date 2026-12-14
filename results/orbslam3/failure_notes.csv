@@ -1,4 +1,30 @@
 dataset,sequence,failure_mode,map_merging,run_variability,paper_failure_disputed,runs_failed,runs_no_trajectory,ate_kf_min_m,ate_kf_median_m,ate_kf_max_m,new_maps_max,scale_drift,scale_drift_variability,S_run_min,S_run_median,S_run_max,notes,figure
+bonn,balloon,none,,low,,0,0,0.03,0.036,0.05,0,yes,high,0.164,0.367,0.584,"tracks 99% in one map, ATE 0.03-0.05 m",bonn/balloon/statusRuns.png
+bonn,balloon2,inaccurate,,low,,0,0,0.155,0.178,0.194,0,yes,high,0.757,1.464,2.245,"tracks 89-99% in one map but higher ATE (0.16-0.19 m) in all runs, short losses in 2 runs",bonn/balloon2/statusRuns.png
+bonn,balloon_tracking,none,,none,,0,0,0.022,0.024,0.032,0,no,low,0.047,0.048,0.056,"tracks 98%, ATE 0.02-0.03 m",bonn/balloon_tracking/statusRuns.png
+bonn,balloon_tracking2,none,,none,,0,0,0.033,0.041,0.043,0,no,low,0.039,0.073,0.09,"tracks 98-99%, ATE 0.03-0.04 m",bonn/balloon_tracking2/statusRuns.png
+bonn,crowd,none,,none,,0,0,0.02,0.023,0.024,0,n/a,n/a,,,,"tracks 98%, ATE 0.02 m; no valid scale window (camera moves < 0.5 m in 4 s)",bonn/crowd/statusRuns.png
+bonn,crowd2,none,,low,,0,0,0.024,0.049,0.076,0,n/a,n/a,,,,"tracks 97%, ATE 0.02-0.08 m; no valid scale window (camera moves < 0.5 m in 4 s)",bonn/crowd2/statusRuns.png
+bonn,crowd3,tracking loss,never,high (coverage),,0,0,0.02,0.025,0.068,1,n/a,n/a,,,,"1 reset per run, 15-30% RECENTLY_LOST, 0-1 new maps never merged, largest map 40-72%, ATE 0.02-0.07 m",bonn/crowd3/statusRuns.png
+bonn,kidnapping_box,none,,none,,0,0,0.015,0.016,0.018,0,no,low,0.08,0.08,0.085,"tracks 99%, ATE 0.015-0.018 m",bonn/kidnapping_box/statusRuns.png
+bonn,kidnapping_box2,none,,none,,0,0,0.016,0.016,0.021,0,no,low,0.062,0.072,0.088,"tracks 99%, ATE 0.016-0.021 m",bonn/kidnapping_box2/statusRuns.png
+bonn,moving_nonobstructing_box,none,,low,,0,0,0.012,0.014,0.037,0,no,high,0.031,0.039,0.299,"tracks 98%, ATE 0.01-0.04 m",bonn/moving_nonobstructing_box/statusRuns.png
+bonn,moving_nonobstructing_box2,none,,none,,0,0,0.021,0.024,0.03,0,no,low,0.059,0.071,0.112,"tracks 99%, ATE 0.02-0.03 m",bonn/moving_nonobstructing_box2/statusRuns.png
+bonn,moving_obstructing_box,inaccurate,,low,,0,0,0.339,0.366,0.4,0,yes,high,1.105,1.368,2.492,tracks 98% in one map but high ATE (0.34-0.40 m) in all runs,bonn/moving_obstructing_box/statusRuns.png
+bonn,moving_obstructing_box2,inconsistent accuracy,always,high (ATE),,0,0,0.097,0.349,0.36,1,yes,high,0.511,0.796,2.643,"coverage 87-99%, short losses in 3 runs, 0-1 new map (merged), ATE 0.10-0.36 m",bonn/moving_obstructing_box2/statusRuns.png
+bonn,person_tracking,tracking loss,never,high (coverage),,0,0,0.038,0.07,0.097,1,yes,high,0.129,0.517,1.274,"4 runs lose tracking for ~16% (1 new map in some, never merged, largest map 53-100%), ATE 0.04-0.10 m",bonn/person_tracking/statusRuns.png
+bonn,person_tracking2,inaccurate,,low,,0,0,0.336,0.383,0.451,0,yes,high,0.869,1.044,1.084,tracks 99% in one map but high ATE (0.34-0.45 m) in all runs,bonn/person_tracking2/statusRuns.png
+bonn,placing_nonobstructing_box,none,,low,,0,0,0.011,0.014,0.079,0,no,high,0.093,0.114,0.711,"tracks 97%, ATE 0.01-0.08 m",bonn/placing_nonobstructing_box/statusRuns.png
+bonn,placing_nonobstructing_box2,none,,none,,0,0,0.015,0.019,0.023,0,yes,low,0.177,0.186,0.204,"tracks 95%, ATE 0.015-0.023 m",bonn/placing_nonobstructing_box2/statusRuns.png
+bonn,placing_nonobstructing_box3,none,,none,,0,0,0.015,0.019,0.021,0,no,low,0.037,0.051,0.096,"tracks 98%, ATE 0.015-0.021 m",bonn/placing_nonobstructing_box3/statusRuns.png
+bonn,placing_obstructing_box,inaccurate,,low,,0,0,0.151,0.167,0.188,0,yes,high,1.877,1.942,2.195,tracks 91-99% in one map but higher ATE (0.15-0.19 m) in all runs,bonn/placing_obstructing_box/statusRuns.png
+bonn,removing_nonobstructing_box,none,,none,,0,0,0.009,0.01,0.011,0,no,low,0.028,0.039,0.044,"tracks 95%, ATE 0.01 m",bonn/removing_nonobstructing_box/statusRuns.png
+bonn,removing_nonobstructing_box2,none,,none,,0,0,0.015,0.019,0.021,0,no,low,0.065,0.083,0.116,"tracks 100%, ATE 0.015-0.021 m",bonn/removing_nonobstructing_box2/statusRuns.png
+bonn,removing_obstructing_box,inaccurate,never,low,,0,0,0.121,0.142,0.145,1,yes,high,0.577,0.767,0.794,higher ATE (0.12-0.15 m) in all runs; 1 run loses tracking and starts a new map (largest map 64%),bonn/removing_obstructing_box/statusRuns.png
+bonn,static,crash + inaccurate,always,high (ATE),,1,0,0.311,0.892,0.987,2,yes,high,0.302,1.132,2.155,"1 failed run (Sophus NaN abort), 161 s sequence, 1-4 loop closures, 0-2 new maps all merged, ATE 0.31-0.99 m",bonn/static/statusRuns.png
+bonn,static_close_far,none,,none,,0,0,0.012,0.012,0.013,0,no,low,0.026,0.027,0.027,"tracks 99%, ATE 0.012-0.013 m",bonn/static_close_far/statusRuns.png
+bonn,synchronous,none,,low,,0,0,0.007,0.008,0.009,0,n/a,n/a,,,,"2 runs end RECENTLY_LOST (last ~22%), others 100%, ATE 0.007-0.009 m; 11 s sequence",bonn/synchronous/statusRuns.png
+bonn,synchronous2,none,,none,,0,0,,,,0,n/a,n/a,,,,"tracks 94%, ATE_kf n/a (9 keyframes, < 10 needed; ATE final 0.008 m); 12 s sequence",bonn/synchronous2/statusRuns.png
 eth3d,cables_1,"inaccurate, map split",never,low,,0,0,0.316,0.387,0.401,1,yes,high,1.914,2.545,2.958,"high ATE in all runs (0.32-0.40 m), 1 new map never merged, coverage 66-81%",eth3d/cables_1/statusRuns.png
 eth3d,cables_2,tracking loss + inconsistent runs,,high (coverage),,0,2,0.328,0.342,0.355,0,no,low,0.003,0.004,0.005,"2 runs track to the end (83%), 1 run lost at 17% for good, 2 runs reset at 17% and leave no trajectory; high ATE (0.33-0.36 m); 4 s sequence",eth3d/cables_2/statusRuns.png
 eth3d,cables_3,inconsistent accuracy,never,"high (ATE, coverage)",,0,0,0.005,0.238,0.906,1,yes,high,0.03,0.176,0.514,"ATE 0.005-0.91 m, 4 runs lose tracking for ~28% of the frames, 1 run tracks 93%",eth3d/cables_3/statusRuns.png
