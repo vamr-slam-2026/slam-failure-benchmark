@@ -1,22 +1,99 @@
-dataset,sequence,failure_mode,map_merging,run_variability,paper_failure_disputed,runs_failed,runs_no_trajectory,ate_kf_min_m,ate_kf_median_m,ate_kf_max_m,new_maps_max,notes,figure
-euroc,V1_03_difficult,crash + inconsistent runs,inconsistent,high,FALSE,1,0,0.026,0.268,0.517,2,"1 failed run, high variance between runs, map merging discrepancy",euroc/V1_03_difficult/statusRuns.png
-euroc,V2_01_easy,systematic landing failure,,low,FALSE,0,0,0.012,0.015,0.015,1,"landing failure, always the same",euroc/V2_01_easy/statusRuns.png
-euroc,V2_02_medium,crash + inconsistent runs,inconsistent,high,FALSE,1,0,0.015,0.056,0.565,1,"1 failed run, high variance between runs, map merging discrepancy",euroc/V2_02_medium/statusRuns.png
-euroc,V2_03_difficult,map split,never,low,FALSE,0,0,0.109,0.169,0.217,1,"never merging maps, similar failure moments",euroc/V2_03_difficult/statusRuns.png
-tum,fr1_360,no tracking,,,FALSE,0,0,0.051,0.076,0.086,3,almost never tracking,tum/fr1_360/statusRuns.png
-tum,fr1_desk,inconsistent accuracy,,high (ATE),FALSE,0,0,0.016,0.047,0.606,1,extremely high variability in ATE (maybe more runs?),tum/fr1_desk/statusRuns.png
-tum,fr1_desk2,inconsistent runs,inconsistent,"high (ATE, coverage)",FALSE,0,0,0.035,0.344,0.387,2,"map merging discrepancy, high variability in ATE, coverage variability (maybe more runs?)",tum/fr1_desk2/statusRuns.png
-tum,fr1_floor,"systematic, partial coverage",always,low,TRUE,0,0,0.015,0.015,0.024,0,"paper says failure, for us not necessarily if coverage above 90% is ok",tum/fr1_floor/statusRuns.png
-tum,fr1_room,map split,never,,FALSE,0,0,0.024,0.027,0.18,5,"a lot of new maps (4-5), never merging, coverage around 30-40%",tum/fr1_room/statusRuns.png
-tum,fr1_rpy,"systematic, partial coverage",always,low,TRUE,0,0,0.026,0.059,0.062,0,"paper says failure, for us not necessarily if coverage above 91% is ok",tum/fr1_rpy/statusRuns.png
-tum,fr1_teddy,inaccurate,never,high (coverage),FALSE,0,0,0.185,0.301,0.441,2,"high ATE for all runs, variable coverage, maps never merged",tum/fr1_teddy/statusRuns.png
-tum,fr2_360_hemisphere,map split,,high (coverage),FALSE,0,0,0.027,0.117,0.161,10,"lots of new maps (max 10), variable coverage (8% up to 56%)",tum/fr2_360_hemisphere/statusRuns.png
-tum,fr2_360_kidnap,"map split, inaccurate",never,none,FALSE,0,0,0.511,1.337,1.477,1,"2 maps, no variance, no merging, very high ATE",tum/fr2_360_kidnap/statusRuns.png
-tum,fr2_large_no_loop,map split,never,low (ATE),FALSE,0,0,0.038,0.041,0.044,4,"several maps without merging, constant ATE, several tracking losses",tum/fr2_large_no_loop/statusRuns.png
-tum,fr2_large_with_loop,crash + map split,never,high (coverage),FALSE,1,0,0.05,0.072,0.195,5,"1 failed run, high coverage variance, several maps without merging",tum/fr2_large_with_loop/statusRuns.png
-tum,fr2_metallic_sphere2,inconsistent runs,inconsistent,high,FALSE,0,0,0.06,0.145,0.862,2,"variance in merging and tracking losses, 2 events",tum/fr2_metallic_sphere2/statusRuns.png
-tum,fr2_pioneer_360,systematic map split,sometimes,,FALSE,0,0,0.139,0.15,0.646,3,"systematic failure, several maps, sometimes merging",tum/fr2_pioneer_360/statusRuns.png
-tum,fr2_pioneer_slam,map split,,low,FALSE,0,0,0.101,0.206,0.364,8,"hard sequence, lots of maps, low variability",tum/fr2_pioneer_slam/statusRuns.png
-tum,fr3_cabinet,reinitialisation,,,FALSE,0,0,0.059,0.166,0.214,3,hard time reinitialising,tum/fr3_cabinet/statusRuns.png
-tum,fr3_nostructure_notexture_far,no initialisation,,none,FALSE,0,5,,,,,never initialised,tum/fr3_nostructure_notexture_far/statusRuns.png
-tum,fr3_structure_notexture_near,no initialisation,,none,FALSE,0,5,,,,,never initialised,tum/fr3_structure_notexture_near/statusRuns.png
+dataset,sequence,failure_mode,map_merging,run_variability,paper_failure_disputed,runs_failed,runs_no_trajectory,ate_kf_min_m,ate_kf_median_m,ate_kf_max_m,new_maps_max,scale_drift,scale_drift_variability,S_run_min,S_run_median,S_run_max,notes,figure
+eth3d,cables_1,"inaccurate, map split",never,low,,0,0,0.316,0.387,0.401,1,yes,high,1.914,2.545,2.958,"high ATE in all runs (0.32-0.40 m), 1 new map never merged, coverage 66-81%",eth3d/cables_1/statusRuns.png
+eth3d,cables_2,tracking loss + inconsistent runs,,high (coverage),,0,2,0.328,0.342,0.355,0,no,low,0.003,0.004,0.005,"2 runs track to the end (83%), 1 run lost at 17% for good, 2 runs reset at 17% and leave no trajectory; high ATE (0.33-0.36 m); 4 s sequence",eth3d/cables_2/statusRuns.png
+eth3d,cables_3,inconsistent accuracy,never,"high (ATE, coverage)",,0,0,0.005,0.238,0.906,1,yes,high,0.03,0.176,0.514,"ATE 0.005-0.91 m, 4 runs lose tracking for ~28% of the frames, 1 run tracks 93%",eth3d/cables_3/statusRuns.png
+eth3d,camera_shake_1,late initialisation,,none,,0,0,,,,0,n/a,n/a,,,,"initialises at 95% of the 12 s sequence in all runs (coverage 5%), ATE_kf n/a (too few keyframes)",eth3d/camera_shake_1/statusRuns.png
+eth3d,camera_shake_2,tracking loss,,high (coverage),,0,2,0.043,0.043,0.044,1,yes,high,0.14,0.162,0.35,"2 runs reset right after initialising (no trajectory), the others alternate OK / RECENTLY_LOST (up to 24 re-tracks), coverage 2-44%",eth3d/camera_shake_2/statusRuns.png
+eth3d,camera_shake_3,"late initialisation, tracking loss",,none,,0,0,0.011,0.012,0.017,0,n/a,n/a,,,,"initialises at 87% of the 11 s sequence and is lost right after (coverage 9%), same in all runs",eth3d/camera_shake_3/statusRuns.png
+eth3d,ceiling_1,"map split, inconsistent accuracy",sometimes,high (ATE),,0,0,0.223,1.183,1.858,4,yes,high,0.643,0.791,1.626,"2-4 new maps, at most 1 merge, coverage 46-61%, ATE 0.22-1.86 m",eth3d/ceiling_1/statusRuns.png
+eth3d,ceiling_2,"late initialisation, tracking loss, inaccurate",,low,,0,0,0.184,0.262,0.383,1,yes,high,0.488,0.66,2.3,"initialises at 11%, about half of the frames NOT_INITIALIZED after a loss, coverage 37-43%, ATE 0.18-0.38 m",eth3d/ceiling_2/statusRuns.png
+eth3d,desk_3,map split,sometimes,high (ATE),,0,0,0.002,0.032,0.16,5,yes,high,0.087,0.148,0.551,"3-5 new maps, at most 1 merge, largest map 24-45% of the frames, ATE 0.002-0.16 m",eth3d/desk_3/statusRuns.png
+eth3d,desk_changing_1,"map split, inaccurate",sometimes,high (ATE),,0,0,0.251,0.619,1.095,6,yes,high,0.627,0.77,1.564,"5-6 new maps, 2-3 merges (4-5 final maps), largest map 29-59%, ATE 0.25-1.10 m (changing scene)",eth3d/desk_changing_1/statusRuns.png
+eth3d,einstein_1,inaccurate,,low,,0,0,0.181,0.203,0.237,0,yes,high,0.425,1.708,1.904,tracks 95% in one map in all runs but high ATE (0.18-0.24 m),eth3d/einstein_1/statusRuns.png
+eth3d,einstein_2,inconsistent accuracy,always,high (ATE),,0,0,0.076,0.542,0.574,2,yes,high,0.563,1.556,3.174,"1-2 new maps, all merged, coverage 72-86%, ATE 0.08-0.57 m",eth3d/einstein_2/statusRuns.png
+eth3d,einstein_dark,no initialisation,,none,,0,5,,,,,n/a,n/a,,,,"dark: initialises at 63% and is lost within a few frames, no trajectory in any run",eth3d/einstein_dark/statusRuns.png
+eth3d,einstein_flashlight,"late initialisation, map split",never,low,,0,0,0.054,0.059,0.178,3,yes,low,0.43,0.49,0.554,"initialises at 18%, 1-3 new maps never merged, coverage 16-20%",eth3d/einstein_flashlight/statusRuns.png
+eth3d,einstein_global_light_changes_1,"late initialisation, tracking loss",never,none,,0,0,0.002,0.004,0.006,1,no,low,0.001,0.002,0.007,"initialises at 58% (18.7 s), then lost again, coverage 15%, identical runs",eth3d/einstein_global_light_changes_1/statusRuns.png
+eth3d,einstein_global_light_changes_2,none,,none,,0,0,0.007,0.007,0.008,0,no,low,0.008,0.011,0.013,"tracks 99%, ATE 0.007 m",eth3d/einstein_global_light_changes_2/statusRuns.png
+eth3d,einstein_global_light_changes_3,"late initialisation, map split",never,high (ATE),,0,0,0.005,0.006,0.393,4,no,high,0.011,0.073,0.751,"initialises at 24% (22 s), 3-4 new maps never merged, coverage 30-38%, ATE 0.005-0.39 m",eth3d/einstein_global_light_changes_3/statusRuns.png
+eth3d,kidnap_1,map split (kidnap),always,low,,0,0,0.011,0.018,0.075,2,no,high,0.012,0.018,0.243,"1-2 new maps after the kidnap, merged back (1 merge), coverage 67-77%, ATE 0.01-0.08 m",eth3d/kidnap_1/statusRuns.png
+eth3d,kidnap_dark,no initialisation,,none,,0,5,,,,,n/a,n/a,,,,never initialised,eth3d/kidnap_dark/statusRuns.png
+eth3d,large_loop_1,map split,sometimes,high (coverage),,0,0,0.023,0.035,0.106,3,yes,high,0.106,0.289,0.397,"2-3 new maps, 1 merge, 2-3 final maps, largest map 34-64%, ATE 0.02-0.11 m",eth3d/large_loop_1/statusRuns.png
+eth3d,mannequin_1,"late initialisation, tracking loss",never,low,,0,0,0.015,0.044,0.082,2,no,n/a,0.005,0.005,0.005,"initialises at 18%, mostly RECENTLY_LOST / NOT_INITIALIZED afterwards, coverage 6-14%",eth3d/mannequin_1/statusRuns.png
+eth3d,mannequin_3,"late initialisation, tracking loss",never,high (coverage),,0,0,0.019,0.041,0.07,1,no,low,0.002,0.011,0.172,"initialises at 42% (10 s), coverage 18-19% in 3 runs and 4% in 2 runs",eth3d/mannequin_3/statusRuns.png
+eth3d,mannequin_4,inconsistent runs,never,high (coverage),,0,0,0.018,0.032,0.143,1,no,high,0.012,0.026,0.423,"3 runs track 91%, 2 runs lose tracking (coverage 34% and 65%), ATE 0.02-0.14 m",eth3d/mannequin_4/statusRuns.png
+eth3d,mannequin_5,no initialisation,,none,,0,5,,,,,n/a,n/a,,,,never initialised,eth3d/mannequin_5/statusRuns.png
+eth3d,mannequin_7,tracking loss,never,low,,0,0,0.008,0.012,0.019,2,no,low,0.002,0.005,0.02,"tracks the first ~3 s, then lost and never relocalised (re-initialises briefly in some runs), coverage 14-18%",eth3d/mannequin_7/statusRuns.png
+eth3d,mannequin_face_1,inaccurate,,low,,0,0,0.316,0.348,0.473,0,yes,high,0.959,1.62,2.14,tracks 100% in one map but high ATE (0.32-0.47 m),eth3d/mannequin_face_1/statusRuns.png
+eth3d,mannequin_face_2,none,,none,,0,0,0.001,0.001,0.001,0,no,low,0.001,0.002,0.002,"tracks 92%, ATE 0.001 m",eth3d/mannequin_face_2/statusRuns.png
+eth3d,mannequin_face_3,tracking loss,never,"high (ATE, coverage)",,0,0,0.049,0.231,0.278,1,yes,high,0.081,0.542,3.483,"frequent RECENTLY_LOST (25-51%), coverage 21-47%, ATE 0.05-0.28 m",eth3d/mannequin_face_3/statusRuns.png
+eth3d,mannequin_head,tracking loss,sometimes,low,,0,0,0.013,0.033,0.052,1,no,low,0.022,0.072,0.13,"many short losses (7-10 re-tracks, ~30% RECENTLY_LOST), coverage 57-67%, ATE 0.01-0.05 m",eth3d/mannequin_head/statusRuns.png
+eth3d,motion_1,"inaccurate, map split",sometimes,high (coverage),,0,0,0.716,1.141,1.318,4,yes,high,1.156,2.905,3.222,"high ATE in all runs (0.72-1.32 m), 0-4 new maps, largest map 41-97%",eth3d/motion_1/statusRuns.png
+eth3d,planar_2,none,,none,,0,0,0.001,0.001,0.001,0,no,low,0.002,0.003,0.006,"tracks 99%, ATE 0.001 m",eth3d/planar_2/statusRuns.png
+eth3d,planar_3,inconsistent accuracy,sometimes,high (ATE),,0,0,0.011,0.222,0.431,1,yes,high,0.018,1.384,2.171,"coverage 87-99%, ATE 0.011-0.43 m, 0-1 new maps",eth3d/planar_3/statusRuns.png
+eth3d,plant_1,none,,low,,0,0,0.002,0.003,0.003,0,no,low,0.003,0.003,0.007,"2 runs end RECENTLY_LOST (coverage 80%), ATE 0.002 m; 3 s sequence",eth3d/plant_1/statusRuns.png
+eth3d,plant_2,none,,none,,0,0,0.002,0.002,0.002,0,no,low,0.0,0.002,0.003,"tracks 88% (initialises at 12% of a 5 s sequence), ATE 0.002 m",eth3d/plant_2/statusRuns.png
+eth3d,plant_3,none,,none,,0,0,0.007,0.008,0.028,0,no,low,0.005,0.013,0.105,"tracks 93%, ATE 0.01-0.03 m",eth3d/plant_3/statusRuns.png
+eth3d,plant_4,none,,none,,0,0,0.002,0.002,0.003,0,no,low,0.006,0.006,0.009,"coverage 64% only because initialisation takes 1.1 s of a 3 s sequence, ATE 0.002 m",eth3d/plant_4/statusRuns.png
+eth3d,plant_5,none,,none,,0,0,0.003,0.004,0.006,0,no,low,0.0,0.001,0.004,"coverage 58% only because initialisation takes 2.7 s of a 6 s sequence, ATE 0.003-0.006 m",eth3d/plant_5/statusRuns.png
+eth3d,plant_dark,no initialisation,,none,,0,5,,,,,n/a,n/a,,,,never initialised,eth3d/plant_dark/statusRuns.png
+eth3d,plant_scene_1,late initialisation,never,low,,0,0,0.009,0.013,0.021,1,yes,high,0.02,0.152,0.732,"initialises at 35% (9.6 s), coverage 50-65%, ATE 0.01-0.02 m",eth3d/plant_scene_1/statusRuns.png
+eth3d,plant_scene_2,"late initialisation, tracking loss, inaccurate",never,none,,0,0,0.199,0.246,0.37,1,yes,high,0.475,0.898,1.077,"initialises at 26%, lost and never recovered, coverage 28-31%, ATE 0.20-0.37 m",eth3d/plant_scene_2/statusRuns.png
+eth3d,plant_scene_3,inconsistent runs,never,"high (ATE, coverage)",,0,0,0.088,0.167,0.335,2,no,high,0.023,0.105,1.487,"1 run tracks 97%, the others lose tracking for good (coverage 20-32%), ATE 0.09-0.34 m",eth3d/plant_scene_3/statusRuns.png
+eth3d,reflective_1,"map split, inaccurate",never,high (ATE),,0,0,0.12,0.258,0.475,8,yes,high,1.901,2.35,3.241,"4-8 new maps never merged, largest map 8-14%, coverage 22-37%, ATE 0.12-0.48 m",eth3d/reflective_1/statusRuns.png
+eth3d,repetitive,map split,sometimes,low,,0,0,0.011,0.015,0.033,2,no,low,0.02,0.03,0.181,"2 new maps, 1 merged, 2 final maps, largest map 54-55%, ATE 0.01-0.03 m, identical runs",eth3d/repetitive/statusRuns.png
+eth3d,sfm_bench,inconsistent accuracy,inconsistent,high (ATE),,0,0,0.012,0.312,0.884,2,yes,high,0.019,0.971,1.725,"coverage 81-96%, ATE 0.012-0.88 m, 0-2 new maps / merges",eth3d/sfm_bench/statusRuns.png
+eth3d,sfm_garden,none,,low,,0,0,0.038,0.067,0.14,1,no,low,0.027,0.044,0.067,"coverage 92-100%, ATE 0.04-0.14 m",eth3d/sfm_garden/statusRuns.png
+eth3d,sfm_house_loop,inconsistent accuracy,inconsistent,"high (ATE, coverage)",,0,0,0.02,0.415,3.573,2,yes,high,0.061,0.257,1.48,"ATE 0.02-3.57 m, coverage 72-100%, 0-2 new maps, sometimes merged",eth3d/sfm_house_loop/statusRuns.png
+eth3d,sfm_lab_room_1,inconsistent runs,never,"high (ATE, coverage)",,0,0,0.005,0.013,0.396,1,no,high,0.008,0.052,1.713,"2 runs track 88%, 3 lose tracking (coverage 41-60%), ATE 0.005-0.40 m",eth3d/sfm_lab_room_1/statusRuns.png
+eth3d,sfm_lab_room_2,late initialisation,,low,,0,0,0.012,0.12,0.189,0,no,low,0.0,0.018,0.07,"initialises at 58% of a 9 s sequence (coverage 42%), 1 run lost afterwards (14%), ATE 0.01-0.19 m",eth3d/sfm_lab_room_2/statusRuns.png
+eth3d,sofa_1,no initialisation,,none,,0,5,,,,,n/a,n/a,,,,never initialised,eth3d/sofa_1/statusRuns.png
+eth3d,sofa_2,"late initialisation, tracking loss",never,low,,0,0,0.019,0.02,0.03,2,no,low,0.001,0.008,0.018,"initialises at 20%, lost shortly after and not recovered, coverage 13-17%",eth3d/sofa_2/statusRuns.png
+eth3d,sofa_3,no initialisation,,none,,0,5,,,,,n/a,n/a,,,,never initialised,eth3d/sofa_3/statusRuns.png
+eth3d,sofa_4,no initialisation,,none,,0,5,,,,,n/a,n/a,,,,never initialised,eth3d/sofa_4/statusRuns.png
+eth3d,sofa_dark_1,no initialisation,,none,,0,5,,,,,n/a,n/a,,,,never initialised,eth3d/sofa_dark_1/statusRuns.png
+eth3d,sofa_dark_2,no initialisation,,none,,0,5,,,,,n/a,n/a,,,,never initialised,eth3d/sofa_dark_2/statusRuns.png
+eth3d,sofa_dark_3,no initialisation,,none,,0,5,,,,,n/a,n/a,,,,never initialised,eth3d/sofa_dark_3/statusRuns.png
+eth3d,sofa_shake,no initialisation,,none,,0,5,,,,,n/a,n/a,,,,never initialised,eth3d/sofa_shake/statusRuns.png
+eth3d,table_3,none,,none,,0,0,0.006,0.007,0.013,0,no,low,0.013,0.017,0.039,"tracks 99%, ATE 0.006-0.013 m",eth3d/table_3/statusRuns.png
+eth3d,table_4,none,,none,,0,0,0.012,0.014,0.016,0,no,low,0.019,0.021,0.024,"tracks 99%, ATE 0.012-0.016 m",eth3d/table_4/statusRuns.png
+eth3d,table_7,none,,low,,0,0,0.013,0.021,0.085,0,no,low,0.033,0.066,0.138,"tracks 100%, ATE 0.013-0.085 m",eth3d/table_7/statusRuns.png
+eth3d,vicon_light_1,"late initialisation, inaccurate",sometimes,high (ATE),,0,0,0.145,0.252,0.608,1,yes,high,0.17,0.646,2.491,"initialises at 52% (15.5 s), coverage 32-46%, ATE 0.15-0.61 m",eth3d/vicon_light_1/statusRuns.png
+eth3d,vicon_light_2,"tracking loss, inaccurate",inconsistent,high (coverage),,0,0,0.177,0.26,0.315,1,yes,high,0.166,1.146,2.546,"coverage 45-70%, 1 new map, merged in some runs, ATE 0.18-0.32 m",eth3d/vicon_light_2/statusRuns.png
+euroc,V1_03_difficult,crash + inconsistent runs,inconsistent,high,FALSE,1,0,0.026,0.268,0.517,2,yes,high,0.027,0.374,2.295,"1 failed run, high variance between runs, map merging discrepancy",euroc/V1_03_difficult/statusRuns.png
+euroc,V2_01_easy,systematic landing failure,,low,FALSE,0,0,0.012,0.015,0.015,1,no,low,0.024,0.026,0.029,"landing failure, always the same",euroc/V2_01_easy/statusRuns.png
+euroc,V2_02_medium,crash + inconsistent runs,inconsistent,high,FALSE,1,0,0.015,0.056,0.565,1,no,high,0.018,0.026,0.645,"1 failed run, high variance between runs, map merging discrepancy",euroc/V2_02_medium/statusRuns.png
+euroc,V2_03_difficult,map split,never,low,FALSE,0,0,0.109,0.169,0.217,1,no,low,0.092,0.113,0.139,"never merging maps, similar failure moments",euroc/V2_03_difficult/statusRuns.png
+tum,fr1_360,no tracking,,,FALSE,0,0,0.051,0.076,0.086,3,yes,high,0.205,0.633,1.072,almost never tracking,tum/fr1_360/statusRuns.png
+tum,fr1_desk,inconsistent accuracy,,high (ATE),FALSE,0,0,0.016,0.047,0.606,1,no,high,0.014,0.039,2.508,extremely high variability in ATE (maybe more runs?),tum/fr1_desk/statusRuns.png
+tum,fr1_desk2,inconsistent runs,inconsistent,"high (ATE, coverage)",FALSE,0,0,0.035,0.344,0.387,2,yes,high,0.112,0.596,1.731,"map merging discrepancy, high variability in ATE, coverage variability (maybe more runs?)",tum/fr1_desk2/statusRuns.png
+tum,fr1_floor,"systematic, partial coverage",always,low,TRUE,0,0,0.015,0.015,0.024,0,no,low,0.032,0.037,0.083,"paper says failure, for us not necessarily if coverage above 90% is ok",tum/fr1_floor/statusRuns.png
+tum,fr1_room,map split,never,,FALSE,0,0,0.024,0.027,0.18,5,yes,high,0.199,0.466,0.963,"a lot of new maps (4-5), never merging, coverage around 30-40%",tum/fr1_room/statusRuns.png
+tum,fr1_rpy,"systematic, partial coverage",always,low,TRUE,0,0,0.026,0.059,0.062,0,n/a,n/a,,,,"paper says failure, for us not necessarily if coverage above 91% is ok",tum/fr1_rpy/statusRuns.png
+tum,fr1_teddy,inaccurate,never,high (coverage),FALSE,0,0,0.185,0.301,0.441,2,yes,high,0.754,1.588,2.032,"high ATE for all runs, variable coverage, maps never merged",tum/fr1_teddy/statusRuns.png
+tum,fr2_360_hemisphere,map split,,high (coverage),FALSE,0,0,0.027,0.117,0.161,10,yes,high,0.183,0.567,2.225,"lots of new maps (max 10), variable coverage (8% up to 56%)",tum/fr2_360_hemisphere/statusRuns.png
+tum,fr2_360_kidnap,"map split, inaccurate",never,none,FALSE,0,0,0.511,1.337,1.477,1,yes,high,0.378,2.281,2.509,"2 maps, no variance, no merging, very high ATE",tum/fr2_360_kidnap/statusRuns.png
+tum,fr2_large_no_loop,map split,never,low (ATE),FALSE,0,0,0.038,0.041,0.044,4,yes,low,0.102,0.149,0.188,"several maps without merging, constant ATE, several tracking losses",tum/fr2_large_no_loop/statusRuns.png
+tum,fr2_large_with_loop,crash + map split,never,high (coverage),FALSE,1,0,0.05,0.072,0.195,5,yes,high,0.261,0.876,1.542,"1 failed run, high coverage variance, several maps without merging",tum/fr2_large_with_loop/statusRuns.png
+tum,fr2_metallic_sphere2,inconsistent runs,inconsistent,high,FALSE,0,0,0.06,0.145,0.862,2,yes,high,0.065,1.175,3.147,"variance in merging and tracking losses, 2 events",tum/fr2_metallic_sphere2/statusRuns.png
+tum,fr2_pioneer_360,systematic map split,sometimes,,FALSE,0,0,0.139,0.15,0.646,3,yes,high,0.343,0.456,1.685,"systematic failure, several maps, sometimes merging",tum/fr2_pioneer_360/statusRuns.png
+tum,fr2_pioneer_slam,map split,,low,FALSE,0,0,0.101,0.206,0.364,8,yes,high,0.452,0.5,1.133,"hard sequence, lots of maps, low variability",tum/fr2_pioneer_slam/statusRuns.png
+tum,fr3_cabinet,reinitialisation,,,FALSE,0,0,0.059,0.166,0.214,3,yes,high,0.31,0.848,2.03,hard time reinitialising,tum/fr3_cabinet/statusRuns.png
+tum,fr3_nostructure_notexture_far,no initialisation,,none,FALSE,0,5,,,,,n/a,n/a,,,,never initialised,tum/fr3_nostructure_notexture_far/statusRuns.png
+tum,fr3_structure_notexture_near,no initialisation,,none,FALSE,0,5,,,,,n/a,n/a,,,,never initialised,tum/fr3_structure_notexture_near/statusRuns.png
+uzhfpv,indoor_45_12,none,,low,,0,0,0.028,0.038,0.062,1,no,low,0.011,0.015,0.044,"initialises at 11% (8 s; 5-10 s in all uzhfpv sequences), lost at the end (~8% RECENTLY_LOST), coverage 80%, ATE 0.03-0.06 m",uzhfpv/indoor_45_12/statusRuns.png
+uzhfpv,indoor_45_13,"map split, tracking loss",inconsistent,high (coverage),,0,0,0.007,0.069,0.083,5,no,high,0.015,0.023,0.342,"2-5 new maps, 0-2 merges, 23-38% RECENTLY_LOST, largest map 24-64%, ATE 0.007-0.08 m",uzhfpv/indoor_45_13/statusRuns.png
+uzhfpv,indoor_45_14,"map split, tracking loss",inconsistent,high (ATE),,0,0,0.004,0.02,0.077,6,no,high,0.002,0.019,2.397,"5-6 new maps, 0-3 merges, ~31% RECENTLY_LOST, largest map 24-25%, ATE 0.004-0.08 m",uzhfpv/indoor_45_14/statusRuns.png
+uzhfpv,indoor_45_2,"map split, tracking loss",sometimes,"high (ATE, coverage)",,0,0,0.027,0.087,0.25,7,no,low,0.008,0.013,0.047,"3-7 new maps, 2-3 merges, 1-2 resets, largest map 15-49%, ATE 0.03-0.25 m",uzhfpv/indoor_45_2/statusRuns.png
+uzhfpv,indoor_45_4,"map split, inconsistent runs",inconsistent,"high (ATE, coverage)",,0,0,0.043,0.086,1.344,8,no,low,0.007,0.023,0.078,"3-8 new maps, 2 merges, 1-6 final maps, largest map 21-63%, ATE 0.04-1.34 m",uzhfpv/indoor_45_4/statusRuns.png
+uzhfpv,indoor_45_9,"map split, tracking loss",sometimes,low,,0,0,0.035,0.036,0.037,7,no,low,0.002,0.013,0.023,"7 new maps, 1 merge, 6 final maps, largest map 16-19%, ATE_kf n/a in 2 runs (largest map without GT)",uzhfpv/indoor_45_9/statusRuns.png
+uzhfpv,indoor_forward_10,none,,low,,0,0,0.065,0.083,0.124,0,no,low,0.068,0.1,0.114,"tracks 86% after the initialisation, loop closure in some runs, ATE 0.07-0.12 m",uzhfpv/indoor_forward_10/statusRuns.png
+uzhfpv,indoor_forward_3,none,,low,,0,0,0.038,0.048,0.094,0,no,low,0.011,0.013,0.054,"tracks 87-89%, loop closure, ATE 0.04-0.09 m",uzhfpv/indoor_forward_3/statusRuns.png
+uzhfpv,indoor_forward_5,none,,low,,0,0,0.024,0.037,0.06,0,no,low,0.011,0.016,0.02,"tracks 95%, loop closure, ATE 0.02-0.06 m",uzhfpv/indoor_forward_5/statusRuns.png
+uzhfpv,indoor_forward_6,none,,low,,0,0,0.053,0.058,0.112,0,no,low,0.008,0.014,0.077,"tracks 84-87%, short losses, loop closure, ATE 0.05-0.11 m",uzhfpv/indoor_forward_6/statusRuns.png
+uzhfpv,indoor_forward_7,map split,sometimes,high (coverage),,0,0,0.135,0.197,0.247,5,yes,high,0.161,0.255,1.943,"1-5 new maps, mostly merged (1-2 final maps), largest map 53-87%, ATE 0.14-0.25 m",uzhfpv/indoor_forward_7/statusRuns.png
+uzhfpv,indoor_forward_9,none,,low,,0,0,0.123,0.233,0.296,0,no,low,0.058,0.11,0.152,"tracks 93% in one map, ATE 0.12-0.30 m",uzhfpv/indoor_forward_9/statusRuns.png
+uzhfpv,outdoor_45_1,"tracking loss, map split",never,low,,0,0,,,,6,no,low,0.0,0.0,0.015,"6-12 resets, 4-6 new maps never merged, largest map 20-21%, ATE_kf n/a (largest map outside the partial GT)",uzhfpv/outdoor_45_1/statusRuns.png
+uzhfpv,outdoor_forward_1,"inaccurate, map split",never,high (ATE),,0,0,6.018,6.537,15.282,2,yes,high,2.938,3.757,4.329,"2 new maps never merged, largest map 50-52%, ATE 6-15 m (largest map, partial GT)",uzhfpv/outdoor_forward_1/statusRuns.png
+uzhfpv,outdoor_forward_3,"tracking loss, map split, inaccurate",never,high (ATE),,0,0,2.406,3.529,11.293,9,yes,high,1.404,2.056,2.675,"18-26 resets, 4-9 new maps never merged, largest map 26-43%, ATE 2.4-11 m",uzhfpv/outdoor_forward_3/statusRuns.png
+uzhfpv,outdoor_forward_5,map split,never,high (coverage),,0,0,,,,4,yes,high,0.005,1.136,1.598,"2-4 new maps never merged, 0-5 resets, largest map 48-54%, ATE_kf n/a (largest map outside the partial GT)",uzhfpv/outdoor_forward_5/statusRuns.png
