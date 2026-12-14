@@ -239,19 +239,54 @@ Two figures per run in `eval/plots/` (code: `eval/plots/`, called from `eval.run
 `timeline_<sequence>_run<n>.png`. The title gives system · sequence · run, ATE_kf, ATE of the per-frame poses (largest map, same alignment), largest-map coverage and the number of maps.
 
 1. **ORB status strip.**
-   - Colour by tracking state: OK green, RECENTLY_LOST orange, LOST red, NOT_INITIALIZED grey, other states (e.g. NO_IMAGES_YET) neutral.
-   - The online map id is written inside OK segments wide enough to read it.
+   - Colour by tracking state: OK green, RECENTLY_LOST orange, LOST red, NOT_INITIALIZED grey (NO_IMAGES_YET is drawn as NOT_INITIALIZED), other states neutral.
+   - The online map id is written inside OK segments wide enough to read it. It is the id the frame had when it was tracked, so a map that was later merged keeps its old id there; the title counts final maps. The map merge marker is labelled in black with the maps it joined (`0→1`: online map 0 merged into final map 1, from `eval/scale_drift.json`).
    - Events are vertical lines on every panel, with a marker above the strip: new map, loop closure, map merge, reset, relocalization.
-   - A thin row below the strip shows the pose per frame: online pose / refined only / no pose.
+   - A thin row below the strip shows the pose per frame: tracking pose (the online pose) / no tracking pose.
 2. **Features, matches and inliers per frame.**
    - The y-axis runs from 0 to the run's `ORBextractor.nFeatures` (dotted line), plus 8% headroom. The value is read from the settings file in `meta.json`, else `<prepared>/orbslam3.yaml`, else "Features per image" in `stdout.log`; the fallback is 2000.
    - The dashed line marks the ORB tracking threshold of 30 inliers.
    - The second axis shows the inlier ratio (inliers / matches).
+3. **Scale drift** (r of the 4 s windows, see "Scale drift" below).
+   - r at the window centres, log y-axis, a line at 1 and a shaded ±10 % band.
+   - Refined poses are a thick dark-blue line with dots, online poses a thin light-blue line.
+   - No line crosses a gap, a map boundary or an invalid window.
+   - Event lines as in the status strip.
 
 Per sequence: `<dataset>/<sequence>/statusRuns.png` (code: `eval/plots/status_runs.py`, written by `eval.runs.aggregate` unless `--no-status-plots`, or `python -m eval.plots.status_runs --results-root results/orbslam3 [--dataset] [--sequence]`).
-- The ORB status strip of every run, stacked, one row per run: tracking state colours as in the timeline, the online map id inside wide-enough OK segments, and a thin black line at each online map change.
+- The ORB status strip of every run, stacked, one row per run: tracking state colours as in the timeline, the online map id inside wide-enough OK segments, a thin black line at each online map change, and a blue line at each map merge, labelled in black with the maps it joined (`merge 0→1`, from the run's `eval/scale_drift.json`).
 - Right of each row: ATE_kf, largest-map coverage and number of maps from `eval/metrics.json`, or the run status (e.g. `failed (exit 134)`, `no_trajectory`).
 - Time in seconds at the bottom, frame index at the top.
+
+### Scale drift
+
+Code: `eval/plots/scale_drift.py`, run by `eval.runs.postprocess` (also with `--plots-only`). It writes two files per run to `eval/`, next to `frames_eval.csv`: `scale_windows.csv` (one row per window) and `scale_drift.json` (S_run and the other scalars, map scales, online → final map). `metrics.json`, `frames_eval.csv` and the old column `scale_t` stay as they are.
+
+- **Windows:** 4 s long, starting every 1.6 s (60 % overlap), on the image timestamps. A sequence can get its own window length in `WINDOW_BY_SEQUENCE` (`scale_drift.py`, same 60 % overlap; empty now). The window used is in `scale_drift.json` (`window_s`, `step_s`) and in the figure legends.
+  - A window never spans a frame without a pose or a map boundary. The poses are first cut into segments (consecutive frames with a pose in one map), and the windows are laid out in each segment; the last one ends at the segment end.
+  - Online poses are also cut at `map_merge` and `loop_closure`. Both move the active map by a Sim(3) while its id stays the same. The correction reaches the online poses 0–2 frames after the logged event, so the cut goes at the largest online pose step among the event frame and the 3 frames after it.
+- **Scale per window:** s_k is the scale of a Sim(3) (Umeyama, positions) from the window's poses to GT, fitted on the poses that have GT.
+  - A window is invalid with fewer than 10 such poses (`few_poses`), a GT path under 0.5 m (`short_path`) or a final map without its own Sim(3) (`map_not_aligned`).
+  - The reason is in the `reason` column.
+- **Normalisation:** r_k = s_k / s_map. s_map is the scale of the map's global Sim(3), fitted on its keyframes ↔ GT (the alignment of the figures).
+  - Refined poses use their final map's s_map. Without a merge, each map is normalised by itself, so a map whose scale is consistent sits around 1. A merged map is one final map, so all its refined poses share its s_map.
+  - Online poses use the s_map of the final map that their online map's frames end up in (the most frequent final map id of its frames). An online map that was merged into another one keeps the pre-merge scale in its online poses, so the merge shows as a step in the online line.
+  - The direction is GT = s · est. So r > 1 means the estimate is locally smaller than its map's average, and r < 1 means larger.
+- **Caveat: distorted maps.** The global Umeyama scale shrinks when a map's shape fits GT poorly. A map with ATE comparable to its extent therefore lies off 1 as a whole (e.g. fr1_desk2, map 1 of runs 1/2: r ≈ 1.2–2.8). This is real inconsistency of the map, not an offset to remove.
+- **Per run** (`scale_drift.json`, refined poses; `traj_final` for runs without them; the same block for the online poses):
+  - `S_run`: the 95th percentile of |log2 r_k| over the valid windows. 0.14 ≈ 10 % and 1 = a factor of 2.
+  - `max_abs_log2_r`: the largest |log2 r_k|.
+  - `valid_share`: the share of windows that are valid.
+  - `drift_share`: the share of valid windows with |r_k − 1| > 10 %.
+
+`<dataset>/<sequence>/scaleRuns.png` and `scale_summary.csv` (code: `eval/plots/scale_runs.py`). They are written by `eval.runs.aggregate` unless `--no-status-plots`, for sequences whose runs have `eval/scale_windows.csv`. To draw them directly: `python -m eval.plots.scale_runs --results-root results/orbslam3 [--dataset] [--sequence]`.
+
+- **Layout:** the run order, time origin, width and top frame axis are those of `statusRuns.png`, so the two figures can be read together.
+- **One panel per run:** refined r (thick, dark blue) and online r (thin, light blue), with the ±10 % band and event lines. Above each panel are the event markers of the timeline (stacked when events are close together; map merges labelled `0→1`).
+  - All panels share one log y-range, symmetric around 1 (1 in the middle): the larger of the 1st and 99th percentile of |log2 r| over all runs. Values beyond it are drawn on the edge as ▲/▼.
+  - To the right: ATE_kf (largest map, from `eval/metrics.json`, as in `statusRuns.png`) and the share of valid windows. Runs that were not evaluated show their status instead. The other per-run scalars are in `scale_summary.csv`.
+- **Title:** system · dataset/sequence · number of runs. S_run is not drawn in the figures; it is in `scale_drift.json` and `scale_summary.csv`.
+- **`scale_summary.csv`:** one row per run with the refined and `online_*` scalars and the merged final maps, plus rows `median`, `min` and `max` over the runs.
 
 The previous figures are still drawn, unchanged, in `eval/old/` (code: `eval/runs/plots.py`):
 
