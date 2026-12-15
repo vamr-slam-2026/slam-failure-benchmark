@@ -285,6 +285,10 @@ def extract_sequence(results_root: Path, dataset: str, sequence: str, allow_mism
     groups = group_episodes(all_eps)
     n_runs = len(dirs)
     rows, clips = [], []
+    id_of = {(e.run, e.start): f"ep{k:02d}" for k, g in enumerate(groups, 1) for e in g}
+    for r in per_run:                                   # group ID per run episode; blips: ''
+        for e in r["episodes"]:
+            e["episode"] = id_of.get((r["run"], e["start"]), "")
     for k, g in enumerate(groups, 1):
         ep_id = f"ep{k:02d}"
         rep = representative(g)
@@ -332,7 +336,7 @@ def write_sequence(res: dict, out_dir: Path) -> None:
     pd.DataFrame([res["summary"]]).reindex(columns=SUMMARY_COLUMNS).to_csv(out_dir / "summary.csv", index=False)
     rows = [{"run": r["run"], "undistortion_version": r["undistortion_version"], **e}
             for r in res["runs"] for e in r["episodes"]]
-    cols = ["run", "undistortion_version", "start", "end", "t_start", "t_end", "duration", "no_pose", "n_gaps",
+    cols = ["run", "episode", "undistortion_version", "start", "end", "t_start", "t_end", "duration", "no_pose", "n_gaps",
             "recovered", "outcome", "last_valid", "gaps", "blip"]
     er = pd.DataFrame(rows).reindex(columns=cols)
     er["warning"] = res["warning"]

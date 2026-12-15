@@ -82,3 +82,29 @@ def test_grouping_one_row_per_episode_and_representative():
     assert runs == [[1, 2, 3], [1], [2, 4]]
     assert X.representative(G[0]).run == 2                       # start 10.4 = median start
     assert X.representative(G[2]).run == 2                       # tie 30.0 / 30.5 around 30.25 -> lowest run
+
+
+def write_run(root, run, states):
+    f, t = frames(states)
+    d = root / "orbslam3" / "ds" / "seq" / f"run_{run}" / "out"
+    d.mkdir(parents=True)
+    f["image_file"] = [f"rgb/{i:06d}.png" for i in range(len(f))]
+    f["timestamp"] = [f"{100 + x:.6f}" for x in t]
+    f["pose_valid"] = f["pose_valid"].astype(int)
+    f["is_keyframe"] = 0
+    f["events"] = ""
+    f["f2f_method"] = ""
+    f.to_csv(d / "poses_per_image.csv", index=False)
+    (d / "meta.json").write_text('{"undistortion_version": 2}')
+
+
+def test_episodes_runs_has_group_id(tmp_path):
+    write_run(tmp_path, 1, seq(("O", 100), ("R", 40), ("O", 100), ("R", 5), ("O", 100)))   # episode + blip
+    write_run(tmp_path, 2, seq(("O", 102), ("R", 40), ("O", 203)))
+    res = X.extract_sequence(tmp_path, "ds", "seq", allow_mismatch=True)
+    X.write_sequence(res, tmp_path / "out")
+    er = pd.read_csv(tmp_path / "out" / "episodes_runs.csv", keep_default_na=False)
+    assert list(er.columns[:2]) == ["run", "episode"]
+    assert er[["run", "start", "episode", "blip"]].values.tolist() == [[1, 100, "ep01", False], [1, 240, "", True],
+                                                                       [2, 102, "ep01", False]]
+    assert [r["episode"] for r in res["rows"]] == ["ep01"]
