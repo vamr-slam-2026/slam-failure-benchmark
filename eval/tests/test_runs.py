@@ -7,7 +7,6 @@ from scipy.spatial.transform import Rotation
 
 from eval.align import interpolate_poses, umeyama
 from eval.runs import aggregate, check_outputs, postprocess
-from eval.runs.episodes import detect
 from eval.sequence_signals import compute
 from eval.tests import orb_synthetic as syn
 
@@ -48,7 +47,7 @@ def test_check_outputs_ok_and_detects_errors(run):
     assert any("unit norm" in e for e in errors) and any("events inconsistent" in e for e in errors)
 
 
-def test_postprocess_maps_ate_rpe_episodes(run, tmp_path):
+def test_postprocess_maps_ate_rpe(run, tmp_path):
     d, prepared = run
     m = postprocess.postprocess(d, prepared, make_plots=True)
     T = pd.read_csv(d / "eval" / "frames_eval.csv")
@@ -65,9 +64,7 @@ def test_postprocess_maps_ate_rpe_episodes(run, tmp_path):
     assert m["counts"]["new_map"] == 1 and m["counts"]["loop_closure"] == 1
     assert m["coverage"]["init_frame"] == syn.INIT_END
     assert 0.9 < np.nanmedian(T["scale_t"]) < 1.1
-    E = pd.read_csv(d / "eval" / "episodes.csv")
-    lost = E[(E["frame_start"] <= syn.LOST_AT) & (E["frame_end"] >= syn.LOST_AT)]
-    assert len(lost) == 1 and lost.iloc[0]["recovered"]
+    assert not (d / "eval" / "episodes.csv").exists()
     for name in ("timeline.png", "trajectory.png", "ate.png"):          # previous figures, now in eval/old/
         assert (d / "eval" / "old" / name).stat().st_size > 10_000
         assert not (d / "eval" / name).exists()
@@ -87,7 +84,7 @@ def test_plot_segments_break_at_gaps_and_map_changes():
 def test_plots_only_keeps_tables(run):
     d, prepared = run
     postprocess.postprocess(d, prepared)
-    before = {f: (d / "eval" / f).read_bytes() for f in ("frames_eval.csv", "episodes.csv", "metrics.json")}
+    before = {f: (d / "eval" / f).read_bytes() for f in ("frames_eval.csv", "metrics.json")}
     (d / "eval" / "metrics.json").write_text("{}")                     # would be rewritten by a full run
     postprocess.postprocess(d, prepared, write_tables=False)
     assert (d / "eval" / "metrics.json").read_text() == "{}"
@@ -102,20 +99,7 @@ def test_kf_ate_next_to_final(run):
     assert m["ate"]["online"]["largest_map"]["rmse"] is not None
 
 
-def test_episode_detection_rules():
-    t = np.arange(100) / 10.0
-    state = ["NOT_INITIALIZED"] * 5 + ["OK"] * 95
-    state[40:45] = ["RECENTLY_LOST"] * 5
-    T = pd.DataFrame({"timestamp": t, "state": state, "events": [""] * 100, "rpe_ratio": np.ones(100)})
-    T.loc[70, "rpe_ratio"] = 20                     # single spike
-    eps = detect(T)
-    assert [(a, b, r) for a, b, r, _ in eps] == [(40, 44, True), (70, 70, True)]
-    T.loc[47, "rpe_ratio"] = 20                     # within 1 s of the first episode: merged
-    eps = detect(T)
-    assert eps[0][:2] == (40, 47)
-
-
-def test_aggregate_and_labels_are_kept(tmp_path):
+def test_aggregate(tmp_path):
     prepared = syn.write_prepared(tmp_path)
     for r in (1, 2):
         postprocess.postprocess(syn.write_run(tmp_path, run=r, seed=r), prepared, make_plots=False)
@@ -125,19 +109,8 @@ def test_aggregate_and_labels_are_kept(tmp_path):
     assert S.loc[0, "successful"] == "2/2" and S.loc[0, "n_runs"] == 2
     status = list(root.glob("*/*/statusRuns.png"))                       # one per sequence, both runs stacked
     assert len(status) == 1 and status[0].stat().st_size > 10_000
-    master = tmp_path / "results" / "comparison" / "episode_labels.csv"     # the labels file
-    L = pd.read_csv(master, dtype=str, keep_default_na=False)
-    assert set(L["run"]) == {"1", "2"} and L["overlap_group"].str.startswith("synth/seq#").all()
-    L.loc[0, "failure_type"] = "tracking_loss"
-    L.to_csv(master, index=False)
-    aggregate.main(["--results-root", str(root)])
-    L2 = pd.read_csv(master, dtype=str, keep_default_na=False)
-    assert len(L2) == len(L) and L2.loc[0, "failure_type"] == "tracking_loss"
-    view = pd.read_csv(root / "episode_labels.csv", dtype=str, keep_default_na=False)   # per-system view
-    assert len(view) == len(L2) and (view["failure_type"] == L2["failure_type"]).all()
-    # episodes of both runs at the same frames share a group
-    g = L2.groupby("frame_start")["overlap_group"].nunique()
-    assert (g == 1).all()
+    assert len(pd.read_csv(root / "summary_runs.csv")) == 2
+    assert not (root / "episode_labels.csv").exists() and not (tmp_path / "results" / "comparison").exists()
 
 
 def test_sequence_signals_images(tmp_path):

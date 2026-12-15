@@ -154,12 +154,11 @@ def test_writer_refuses_unknown_states_extras_and_meta_keys(tmp_path):
         W.write_meta({"stride": 2}, {})
 
 
-def test_strided_episodes_and_gaps_ignore_skipped_images(tmp_path):
+def test_strided_gaps_ignore_skipped_images(tmp_path):
     _, prepared = orb_reference(tmp_path)
     run = write_strided_run(tmp_path, prepared, "dpvo", lost=(10**6, 10**6))      # never lost
     m = postprocess.postprocess(run, prepared, make_plots=False)
     T = pd.read_csv(run / "eval" / "frames_eval.csv")
-    assert m["counts"]["episodes"] <= 2                      # init (+ maybe one), not one per skipped image
     after_init = (T["processed"] == 1) & (T["frame_idx"] >= 18)    # past init (frame 16 follows a real gap)
     assert T.loc[after_init, "rpe_spans_gap"].sum() == 0          # skipped images are not gaps
     info = m["run_info"]
@@ -185,7 +184,6 @@ def test_droid_adapter_runs_through_the_same_evaluation(tmp_path):
     m = postprocess.postprocess(d, prepared, make_plots=False)
     assert m["system"] == "droid" and m["run_info"]["instrumented"] is False
     assert m["ate"]["final"]["largest_map"]["aligned"] and m["coverage"]["online_valid"] == 0
-    assert m["counts"]["episodes"] <= 1
 
 
 def test_loop_closure_with_copied_online_poses_is_reported(tmp_path):

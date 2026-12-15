@@ -15,7 +15,7 @@ Forks live in `systems/` (git submodules, `vamr` branch). All trajectories use T
 | `jobs/common.sh` | paths, conda envs and system binaries used by `run_one.sh` (every variable can be overridden) |
 | `jobs/scripts/{droid,mast3r,dpvo}_run.py` | wrappers that run DROID-SLAM / MASt3R-SLAM / DPVO and write a TUM trajectory |
 | `eval/` | generic evaluation from a TUM trajectory (ATE/RPE/coverage, RPE timeline, spike frame export, aggregation) |
-| `eval/runs/`, `eval/sequence_signals.py` | ORB-SLAM3 post-processing (per-frame table, metrics, episodes, figures): see `eval/POSTPROCESSING.md` |
+| `eval/runs/`, `eval/sequence_signals.py` | post-processing of every system (per-frame table, metrics, figures): see `eval/POSTPROCESSING.md` |
 | `signals/<dataset>/<sequence>.csv` | per-sequence signals (GT motion, image statistics), copies of `<prepared>/sequence_signals.csv` |
 | `results/<system>/<dataset>/<sequence>/run_<n>/` | one run: raw output of the system in `out/`, evaluation in `eval/` (and `comp/`); `results/old/` holds the runs of the previous pipeline |
 
@@ -148,8 +148,8 @@ done
 | step | writes |
 |---|---|
 | `check_outputs` | nothing; exit code 1 if a check fails (row counts, timestamps, quaternions, map sidecars, totals vs `meta.json`) |
-| `postprocess` | `run_<n>/eval/`: `frames_eval.csv` (one row per image: state, map, ATE final/kf/online (/refined, tracking error online vs refined), RPE, windowed scale, counts, sequence signals), `metrics.json` (ATE per trajectory and map, coverage, RPE 1 s / 1 m, scale drift, event counts, `ok`), `episodes.csv` (detected failure episodes with suggested causes); figures in `eval/plots/` (`trajectory_<sequence>_run<n>.png`, `timeline_<sequence>_run<n>.png`) and the previous `timeline.png`, `trajectory.png`, `ate.png` in `eval/old/`; `--plots-only` redraws the figures without rewriting the tables |
-| `aggregate` | `results/orbslam3/`: `summary_runs.csv` (one row per run), `summary.csv` / `summary.md` (one row per sequence, median over runs, `x/N successful`), `episode_labels.csv` (view, regenerated) ; `results/comparison/episode_labels.csv`: the labels file of all systems (one row per episode, `overlap_group` across systems and runs; labels are kept, edit only this file) |
+| `postprocess` | `run_<n>/eval/`: `frames_eval.csv` (one row per image: state, map, ATE final/kf/online (/refined, tracking error online vs refined), RPE, windowed scale, counts, sequence signals), `metrics.json` (ATE per trajectory and map, coverage, RPE 1 s / 1 m, scale drift, event counts, `ok`); figures in `eval/plots/` (`trajectory_<sequence>_run<n>.png`, `timeline_<sequence>_run<n>.png`) and the previous `timeline.png`, `trajectory.png`, `ate.png` in `eval/old/`; `--plots-only` redraws the figures without rewriting the tables |
+| `aggregate` | `results/orbslam3/`: `summary_runs.csv` (one row per run), `summary.csv` / `summary.md` (one row per sequence, median over runs, `x/N successful`); per sequence `statusRuns.png`, `scaleRuns.png`, `scale_summary.csv` |
 
 ATE is computed on `traj_final` after a Sim(3) alignment per final map; the headline is the
 largest map.
@@ -180,11 +180,11 @@ In this older path MASt3R-SLAM only saves keyframes, so its coverage counts keyf
 ```
 results/
   orbslam3/
-    summary.csv  summary.md  summary_runs.csv  episode_labels.csv
+    summary.csv  summary.md  summary_runs.csv
     <dataset>/<sequence>/statusRuns.png   tracking state and map id of all runs, stacked
     <dataset>/<sequence>/run_<n>/
       out/   raw output of the run: status.txt  meta.json  stdout.log  poses_per_image.csv  traj_final.txt ...
-      eval/  frames_eval.csv  metrics.json  episodes.csv
+      eval/  frames_eval.csv  metrics.json  scale_windows.csv  scale_drift.json
         plots/  trajectory_<sequence>_run<n>.png  timeline_<sequence>_run<n>.png
         old/    timeline.png  trajectory.png  ate.png   (previous figures)
   <droid|mast3r|dpvo>/<dataset>/<sequence>/run_<n>/
@@ -194,8 +194,8 @@ results/
 signals/<dataset>/<sequence>.csv
 ```
 
-Failure labels: ORB-SLAM3 episodes in `results/orbslam3/episode_labels.csv`; other systems in a
-copy of `eval/labels_template.csv` (`system,sequence,t_start,t_end,failure_type,cause,notes`).
+Failure notes per sequence: `results/<system>/failure_notes.csv` (measured columns from
+`python -m eval.runs.failure_notes`, the rest by hand).
 
 ## Working with the SLAM systems (submodules)
 

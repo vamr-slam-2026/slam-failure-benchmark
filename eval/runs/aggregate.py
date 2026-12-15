@@ -1,21 +1,13 @@
 """Aggregate the evaluated runs of one system (eval/metrics.json of every run).
 
 CLI:
-    python -m eval.runs.aggregate --results-root results/orbslam3 [--comparison-root results/comparison]
-        [--no-status-plots]       (skips statusRuns.png and scaleRuns.png)
+    python -m eval.runs.aggregate --results-root results/orbslam3 [--no-status-plots]   (skips statusRuns.png and scaleRuns.png)
 Writes to the results root:
     summary_runs.csv       one row per run
     summary.csv / .md      one row per sequence: median over runs, 'x/N successful'
-    episode_labels.csv     view (regenerated, do not edit) of this system's rows of the labels file
     <dataset>/<sequence>/statusRuns.png   tracking state and map id of every run, stacked (eval.plots.status_runs)
     <dataset>/<sequence>/scaleRuns.png, scale_summary.csv   windowed scale drift of every run, stacked
                            (eval.plots.scale_runs; only sequences whose runs have eval/scale_windows.csv)
-and to the comparison root (default: <results root>/../comparison):
-    episode_labels.csv     THE labels file: one row per episode of every run of every system, for
-                           manual labelling; rows already in it (same system, dataset, sequence, run,
-                           frame_start) keep their labels. overlap_group: episodes overlapping in
-                           frame_idx on the same sequence (any system, any run) share a group;
-                           recomputed on every update.
 """
 from __future__ import annotations
 
@@ -56,12 +48,8 @@ RUN_FIELDS = {
     "loop_closures": "counts.loop_closure",
     "map_merges": "counts.map_merge",
     "resets": "counts.reset",
-    "episodes": "counts.episodes",
     "runtime_s": "meta.runtime_s",
 }
-LABEL_COLUMNS = ["episode_id", "system", "dataset", "sequence", "run", "frame_start", "frame_end", "t_start",
-                 "t_end", "recovered", "suggested_causes", "failure_type", "primary_cause", "secondary_causes",
-                 "notes"]
 
 
 def _get(d, dotted):
@@ -72,8 +60,8 @@ def _get(d, dotted):
     return d
 
 
-def collect(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
-    runs, eps = [], []
+def collect(root: Path) -> pd.DataFrame:
+    runs = []
     for mp in sorted(root.glob("**/eval/metrics.json")):
         m = json.loads(mp.read_text())
         row = {k: m.get(k) for k in ("system", "dataset", "sequence", "run")}
@@ -81,15 +69,7 @@ def collect(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
         row |= {k: _get(m, v) for k, v in RUN_FIELDS.items()}
         row["run_dir"] = str(mp.parent.parent)
         runs.append(row)
-        ep = mp.parent / "episodes.csv"
-        if ep.exists():
-            e = pd.read_csv(ep)
-            for k in ("system", "dataset", "sequence", "run"):
-                e[k] = m.get(k)
-            eps.append(e)
-    R = pd.DataFrame(runs)
-    E = pd.concat(eps, ignore_index=True) if eps else pd.DataFrame()
-    return R, E
+    return pd.DataFrame(runs)
 
 
 def per_sequence(R: pd.DataFrame) -> pd.DataFrame:
@@ -105,62 +85,6 @@ def per_sequence(R: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-LABEL_KEY = ["system", "dataset", "sequence", "run", "frame_start"]
-
-
-def overlap_groups(L: pd.DataFrame) -> pd.Series:
-    """'<dataset>/<sequence>#k': connected runs of episodes overlapping in frame_idx (inclusive ranges)."""
-    g = pd.Series("", index=L.index, dtype=object)
-    for (ds, seq), sub in L.groupby(["dataset", "sequence"], sort=False):
-        a = pd.to_numeric(sub["frame_start"]).to_numpy()
-        b = pd.to_numeric(sub["frame_end"]).to_numpy()
-        order = np.lexsort((b, a))
-        k, end = -1, -np.inf
-        for i in order:
-            if a[i] > end:
-                k += 1
-                end = b[i]
-            else:
-                end = max(end, b[i])
-            g.loc[sub.index[i]] = f"{ds}/{seq}#{k}"
-    return g
-
-
-def update_labels(E: pd.DataFrame, path: Path, seed: Path | None = None) -> int:
-    """Add the episodes of E to the labels file at path (labels of existing rows kept). seed: an old
-    per-system labels file, imported once if path does not exist yet."""
-    old = None
-    if path.exists():
-        old = pd.read_csv(path, dtype=str, keep_default_na=False)
-    elif seed is not None and seed.exists():
-        old = pd.read_csv(seed, dtype=str, keep_default_na=False)
-    if E.empty and old is None:
-        return 0
-    new = E.assign(failure_type="", primary_cause="", secondary_causes="", notes="")[LABEL_COLUMNS] \
-        if not E.empty else pd.DataFrame(columns=LABEL_COLUMNS)
-    if old is not None:
-        old = old[[c for c in LABEL_COLUMNS if c in old.columns]]
-        have = set(map(tuple, old[LABEL_KEY].astype(str).to_numpy()))
-        add = new[[tuple(map(str, r)) not in have for r in new[LABEL_KEY].to_numpy()]]
-        out = pd.concat([old, add.astype(str)], ignore_index=True)
-    else:
-        add, out = new, new.astype(str)
-    out = out.sort_values(["dataset", "sequence", "system", "run", "frame_start"],
-                          key=lambda c: pd.to_numeric(c, errors="coerce").fillna(0) if c.name in ("run", "frame_start")
-                          else c).reset_index(drop=True)
-    out["overlap_group"] = overlap_groups(out)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    out.to_csv(path, index=False)
-    return len(add)
-
-
-def write_label_view(master: Path, path: Path, system: str) -> None:
-    """Per-system view of the labels file (regenerated; edit the labels file, not this)."""
-    if master.exists():
-        L = pd.read_csv(master, dtype=str, keep_default_na=False)
-        L[L["system"] == system].to_csv(path, index=False)
-
-
 NAMES = {"orbslam3": "ORB-SLAM3", "dpvo": "DPV-SLAM", "mast3r": "MASt3R-SLAM", "droid": "DROID-SLAM"}
 
 
@@ -168,7 +92,7 @@ def to_markdown(S: pd.DataFrame, system: str = "orbslam3") -> str:
     refined = "ate_refined_rmse" in S and S["ate_refined_rmse"].notna().any()
     cols = ["dataset", "sequence", "successful", "ate_final_rmse", "ate_kf_rmse"] \
         + (["ate_refined_rmse"] if refined else []) \
-        + ["coverage_final", "coverage_largest_map", "maps_final", "tracking_lost", "loop_closures", "episodes"]
+        + ["coverage_final", "coverage_largest_map", "maps_final", "tracking_lost", "loop_closures"]
     head = "| " + " | ".join(cols) + " |\n|" + "---|" * len(cols) + "\n"
     body = ""
     for _, r in S.iterrows():
@@ -181,11 +105,9 @@ def to_markdown(S: pd.DataFrame, system: str = "orbslam3") -> str:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--results-root", type=Path, default=Path("results/orbslam3"))
-    ap.add_argument("--comparison-root", type=Path, default=None, help="default: <results root>/../comparison")
     ap.add_argument("--no-status-plots", action="store_true", help="skip <sequence>/statusRuns.png and scaleRuns.png")
     a = ap.parse_args(argv)
-    comp = a.comparison_root or a.results_root.parent / "comparison"
-    R, E = collect(a.results_root)
+    R = collect(a.results_root)
     if R.empty:
         raise SystemExit(f"no eval/metrics.json under {a.results_root}")
     R.to_csv(a.results_root / "summary_runs.csv", index=False, float_format="%.6g")
@@ -193,10 +115,7 @@ def main(argv=None):
     S.to_csv(a.results_root / "summary.csv", index=False, float_format="%.6g")
     system = str(R["system"].iloc[0]) if "system" in R else a.results_root.name
     (a.results_root / "summary.md").write_text(to_markdown(S, system))
-    master, view = comp / "episode_labels.csv", a.results_root / "episode_labels.csv"
-    n_new = update_labels(E, master, seed=view)
-    write_label_view(master, view, system)
-    print(f"[aggregate] {len(R)} runs, {len(S)} sequences, {n_new} new episodes -> {a.results_root}, {master}")
+    print(f"[aggregate] {len(R)} runs, {len(S)} sequences -> {a.results_root}")
     if not a.no_status_plots:
         from eval.plots import status_runs
         n = sum(status_runs.status_runs(sq, system) is not None for sq in status_runs.sequences(a.results_root))

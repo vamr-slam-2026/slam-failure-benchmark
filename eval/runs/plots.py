@@ -71,7 +71,7 @@ def _state_band(ax, T, label=True):
         ax.set_ylabel("state", color=MUTED, fontsize=8)
 
 
-def timeline(T: pd.DataFrame, episodes: pd.DataFrame, path: Path, title: str) -> None:
+def timeline(T: pd.DataFrame, path: Path, title: str) -> None:
     plt = _mpl()
     x = T["frame_idx"].to_numpy()
     t = T["timestamp"].astype(float).to_numpy()
@@ -147,9 +147,6 @@ def timeline(T: pd.DataFrame, episodes: pd.DataFrame, path: Path, title: str) ->
         c, ls = EVENT_STYLE[name]
         for a in axes[:-1]:
             a.axvline(i, color=c, lw=0.8, ls=ls, alpha=0.8)
-    for _, e in episodes.iterrows():
-        for a in axes[:-1]:
-            a.axvspan(e["frame_start"] - 0.5, e["frame_end"] + 0.5, color="#e15759", alpha=0.08, lw=0)
     for k in ("rot", "trans", "motion", "image", "tracking", "trackerr", "scale"):
         if k not in ax:
             continue

@@ -1,10 +1,10 @@
-"""Evaluate one run of any system (ORB-SLAM3, DPVO, MASt3R-SLAM): per-frame table, run metrics, episodes, figures.
+"""Evaluate one run of any system (ORB-SLAM3, DPVO, MASt3R-SLAM): per-frame table, run metrics, figures.
 
 CLI:
     python -m eval.runs.postprocess --run-dir results/orbslam3/euroc/MH_04_difficult/run_1 \
         --prepared $PREPARED_ROOT/euroc/MH_04_difficult [--signals signals/euroc/MH_04_difficult.csv] [--no-plots]
         [--plots-only]
-Writes <run-dir>/eval/: frames_eval.csv, metrics.json, episodes.csv; figures in eval/plots/
+Writes <run-dir>/eval/: frames_eval.csv, metrics.json; figures in eval/plots/
 (trajectory_<sequence>_run<n>.png, timeline_<sequence>_run<n>.png, eval.plots) and the previous figures
 (timeline.png, trajectory.png, ate.png, eval.runs.plots) in eval/old/.
 Sequence signals: --signals, else <prepared>/sequence_signals.csv, else signals/<dataset>/<sequence>.csv
@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from eval import plots as failure_plots
-from eval.runs import analysis, episodes as ep, plots
+from eval.runs import analysis, plots
 from eval.run_format import read_frame_list
 from eval.runs.io import MATCH_TOL, frame_list_from_signals, load_run, needs_frame_list, raw_dir, read_frames_csv, run_root
 
@@ -94,7 +94,7 @@ def _clean(o):
 
 def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | None = None,
                 make_plots: bool = True, write_tables: bool = True) -> dict:
-    """write_tables=False (--plots-only): figures only; frames_eval.csv, episodes.csv, metrics.json stay as they are."""
+    """write_tables=False (--plots-only): figures only; frames_eval.csv and metrics.json stay as they are."""
     run_dir = run_root(run_dir)
     raw = raw_dir(run_dir)
     meta = json.loads((raw / "meta.json").read_text()) if (raw / "meta.json").exists() else {}
@@ -112,9 +112,7 @@ def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | Non
     ids = run_ids(run_dir, meta, run.system)
     sig = analysis.load_signals(prepared, signals, len(run.frames))
     T, metrics = analysis.build(run, sig)
-    E = ep.episodes(T)
     metrics = ids | metrics
-    metrics["counts"]["episodes"] = int(len(E))
     metrics["run_info"] = run_block(run, metrics)
     metrics["evaluated"].update(evaluation_info(metrics, prepared, signals))
 
@@ -122,7 +120,6 @@ def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | Non
     out.mkdir(exist_ok=True)
     if write_tables:
         T.to_csv(out / "frames_eval.csv", index=False, float_format="%.6g")
-        E.to_csv(out / "episodes.csv", index=False, float_format="%.6f")
         (out / "metrics.json").write_text(json.dumps(_clean(metrics), indent=2))
 
     if make_plots:
@@ -134,7 +131,7 @@ def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | Non
         head = f"{name} · traj final · ATE final {fmt('final')} · ATE kf {fmt('kf')}{refined} (largest map, Sim(3))"
         old = out / "old"                       # the previous figures, unchanged
         old.mkdir(exist_ok=True)
-        plots.timeline(T, E, old / "timeline.png", head)
+        plots.timeline(T, old / "timeline.png", head)
         plots.trajectory(T, old / "trajectory.png", head)
         plots.ate(T, metrics, old / "ate.png", head)
         failure_plots.make_all(run, sig, metrics, ids, out / "plots", prepared)
@@ -153,8 +150,7 @@ def main(argv=None):
     m = postprocess(a.run_dir, a.prepared, a.signals, not a.no_plots, write_tables=not a.plots_only)
     lm = m["ate"]["final"]["largest_map"] or {}
     print(f"[postprocess] {a.run_dir}: ATE final {lm.get('rmse')} (map {lm.get('map_id')}, "
-          f"{m['ate']['final']['n_maps']} maps), coverage {m['coverage']['final']:.2f}, "
-          f"episodes {m['counts']['episodes']}")
+          f"{m['ate']['final']['n_maps']} maps), coverage {m['coverage']['final']:.2f}")
 
 
 if __name__ == "__main__":
