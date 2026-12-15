@@ -65,9 +65,10 @@ subsample only the processed images have rows, and the loader expands the table 
 | `traj_final` | `terminate()`, without the frames the motion probe dropped before initialisation (copied poses) | keyframes: final pose; other tracked frames: final reference keyframe × `T_CkCf`; `as_SE3` |
 | `is_keyframe` | final decision (frame still in the patch graph at the end) | `new_kf` (keyframes are never removed) |
 | system events | `global_ba` | `reloc_attempt`, `reloc_failed`, `global_opt` |
-| extra | `motion_probe, motion_mag, conf_median, conf_mean, n_edges, ref_frame_idx` | `raw_mode, try_reloc, ref_kf_id, ref_frame_idx, match_frac, kf_overlap, mean_C, mean_Q, track_iters, final_cost, cholesky_failed, backend_wait_ms, sim3_scale` (Sim(3) scale of the online `T_WC` before `as_SE3`; keyframes: `traj_kf_scale.csv`) |
+| extra | `motion_probe, motion_mag, conf_median, conf_mean, n_edges, ref_frame_idx, gauge_id` | `raw_mode, try_reloc, ref_kf_id, ref_frame_idx, match_frac, kf_overlap, mean_C, mean_Q, track_iters, final_cost, cholesky_failed, backend_wait_ms, sim3_scale` (Sim(3) scale of the online `T_WC` before `as_SE3`; keyframes: `traj_kf_scale.csv`) |
 | `loop_closure:a-b` | proximity loop edges added at this step; pair with the oldest frame, all pairs in `loop_closures.csv` | retrieved non-neighbour keyframe that got an edge; all in `loop_closures.csv` |
 | counts columns | empty | empty (matching quality in `match_frac`, `kf_overlap`) |
+| online gauge | every global BA first calls `PatchGraph.normalize()`: all poses rescaled (mean inverse depth) and re-anchored on the oldest keyframe. `gauge_log.csv` (one row per call: `gauge_id, frame_idx, timestamp, n_keyframes, scale, a_tx..a_qw, phase`) and `gauge_id` (gauge of the online pose); the loader maps the online poses into the gauge of `traj_final` (`eval/runs/dpvo_gauge.py`). Runs without `gauge_log.csv` (before the fork recorded it): online poses as logged, `online_gauge` = `not_corrected` in `metrics.json` and the summaries, and their online metrics are not valid | online `T_WC` already in the frame of the final map (no gauge change) |
 
 State events (`init_done`, `recently_lost`, `tracking_lost`, `relocalized`, `new_map`) follow the
 ORB-SLAM3 rules for every system (`run_format.state_events`). A frame can have several events,

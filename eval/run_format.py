@@ -85,7 +85,7 @@ INSTRUMENTED = {"orbslam3", "dpvo", "mast3r"}
 # Documented extra columns of poses_per_image.csv, after FRAME_COLUMNS, in this order.
 SYSTEM_EXTRA_COLUMNS = {
     "orbslam3": [],
-    "dpvo": ["motion_probe", "motion_mag", "conf_median", "conf_mean", "n_edges", "ref_frame_idx"],
+    "dpvo": ["motion_probe", "motion_mag", "conf_median", "conf_mean", "n_edges", "ref_frame_idx", "gauge_id"],
     "mast3r": ["raw_mode", "try_reloc", "ref_kf_id", "ref_frame_idx", "match_frac", "kf_overlap", "mean_C",
                "mean_Q", "track_iters", "final_cost", "cholesky_failed", "backend_wait_ms", "sim3_scale"],
     "droid": [],
@@ -99,8 +99,15 @@ REFINED_OK = ["ok", "one_sided", "cross_map"]      # statuses with a refined pos
 REFINE_FILES = ["traj_refined.txt", "traj_refined_maps.csv"]
 
 # Extra files a system writes besides RUN_FILES.
-SYSTEM_EXTRA_FILES = {"orbslam3": [], "dpvo": ["loop_closures.csv"],
+SYSTEM_EXTRA_FILES = {"orbslam3": [], "dpvo": ["loop_closures.csv", "gauge_log.csv"],
                       "mast3r": ["loop_closures.csv", "T_CkCf.csv", "traj_kf_scale.csv"], "droid": []}
+
+# DPV-SLAM gauge_log.csv: one row per PatchGraph.normalize() (fork instrumentation). gauge_id k: the
+# change from gauge k-1 to k, t <- scale * t, then T_cw <- T_cw * A^-1 (A = a_*, world->camera, after the
+# scaling). phase: update (during the frame loop) or terminate. poses_per_image.csv gauge_id: the gauge of
+# the online pose; the final trajectory is in gauge meta.json system_specific.gauge.final_gauge_id.
+GAUGE_LOG_COLUMNS = ["gauge_id", "frame_idx", "timestamp", "n_keyframes", "scale",
+                     "a_tx", "a_ty", "a_tz", "a_qx", "a_qy", "a_qz", "a_qw", "phase"]
 
 META_KEYS = ["program", "argv", "vocabulary", "settings", "sequence_dir", "timestamps", "viewer", "hostname",
              "start_time", "end_time", "runtime_s", "n_images", "n_valid_poses", "n_keyframes_created",

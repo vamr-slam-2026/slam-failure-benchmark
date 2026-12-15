@@ -262,7 +262,8 @@ def run_metrics(run, T, a_fx, fm, gt_xyz, gt_q, a_fq, gt_valid, info_f, info_k, 
     sc = sc[np.isfinite(sc)]
     in_largest = (fm == largest["map_id"]) if largest else np.zeros(n, bool)
     return {
-        "evaluated": {"headline": "final", "alignment": "sim3 per final map", "min_poses_per_map": MIN_ALIGN},
+        "evaluated": {"headline": "final", "alignment": "sim3 per final map", "min_poses_per_map": MIN_ALIGN,
+                      "online_gauge": run.online_gauge},
         "ok": bool(largest and largest["aligned"]),
         "ate": ate,
         "coverage": {

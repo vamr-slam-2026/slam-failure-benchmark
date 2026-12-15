@@ -69,7 +69,10 @@ RUN_FIELDS = {
     "map_merges": "counts.map_merge",
     "resets": "counts.reset",
     "runtime_s": "meta.runtime_s",
+    # DPV-SLAM: 'corrected' / 'not_corrected' (online poses in the final gauge or not); empty for other systems
+    "online_gauge": "evaluated.online_gauge",
 }
+TEXT_FIELDS = {"online_gauge"}
 FLAG_FIELDS = {"kf_map_differs"}
 
 
@@ -99,6 +102,10 @@ def per_sequence(R: pd.DataFrame) -> pd.DataFrame:
         row = {"dataset": ds, "sequence": seq, "n_runs": len(g), "successful": f"{int(g['ok'].sum())}/{len(g)}"}
         ok = g[g["ok"]]
         for k in RUN_FIELDS:
+            if k in TEXT_FIELDS:
+                v = sorted({x for x in g[k] if isinstance(x, str)})
+                row[k] = "/".join(v) if v else ""          # e.g. 'corrected/not_corrected' when mixed
+                continue
             src = ok if k.startswith(("ate_", "rpe_", "scale", "tracking_error_", "sa_", "anch_")) else g  # accuracy: successful runs only
             v = pd.to_numeric(src[k].map(lambda x: float(x) if isinstance(x, bool) else x), errors="coerce").dropna()
             # flags: share of runs; everything else: median
@@ -121,6 +128,11 @@ def to_markdown(S: pd.DataFrame, system: str = "orbslam3") -> str:
     for _, r in S.iterrows():
         body += "| " + " | ".join(f"{r[c]:.3f}" if isinstance(r[c], float) else str(r[c]) for c in cols) + " |\n"
     note = "" if system in INSTRUMENTED else " Not instrumented: final trajectory only (no states, online poses, keyframes)."
+    if "online_gauge" in S and S["online_gauge"].astype(str).str.contains("not_corrected").any():
+        bad = S.loc[S["online_gauge"].astype(str).str.contains("not_corrected"), "sequence"].tolist()
+        where = "all runs" if len(bad) == len(S) else f"runs without gauge_log.csv (sequences: {', '.join(bad)})"
+        note += (f" Online metrics (ate_online_rmse, anch_online_*): DPV-SLAM gauge not corrected for {where};"
+                 " not comparable with corrected runs.")
     return (f"{NAMES.get(system, system)}, median over runs (ATE/RPE/scale over successful runs only). ATE: largest final map, "
             f"Sim(3), traj_final / traj_kf{' / traj_refined' if refined else ''}.{note}"
             + (" sa_*: one Sim(3) fitted on the keyframes of the largest final map, shared by all trajectories"

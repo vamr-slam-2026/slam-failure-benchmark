@@ -42,6 +42,8 @@ class Run:
     system: str = "orbslam3"
     extra_columns: list[str] = field(default_factory=list)   # system extras, then REFINE_COLUMNS if present
     refined: Traj | None = None   # traj_refined.txt (mono_tum --refine), None if the run has none
+    online_gauge: str | None = None   # DPV-SLAM: 'corrected' (online poses mapped into the final gauge,
+                                      # eval/runs/dpvo_gauge.py) or 'not_corrected' (no gauge log); else None
 
 
 def read_frames_csv(path: Path) -> pd.DataFrame:
@@ -130,6 +132,11 @@ def load_run(run_dir, frame_list: list[tuple[str, str]] | None = None) -> Run:
     extra = [c for c in pd.read_csv(raw / "poses_per_image.csv", nrows=0).columns if c not in FRAME_COLUMNS]
     meta_p = raw / "meta.json"
     meta = json.loads(meta_p.read_text()) if meta_p.exists() else {}
+    system = system_of(run_dir, meta)
+    online_gauge = None
+    if system == "dpvo":
+        from eval.runs.dpvo_gauge import correct_online
+        online_gauge = correct_online(frames, raw, meta)
     if frame_list is not None and (needs_frame_list(frames, meta) or len(frame_list) != len(frames)):
         frames = expand_frames(frames, frame_list)
     elif needs_frame_list(frames, meta):
@@ -138,8 +145,8 @@ def load_run(run_dir, frame_list: list[tuple[str, str]] | None = None) -> Run:
     return Run(run_dir, frames,
                load_traj(raw / "traj_final.txt", raw / "traj_final_maps.csv", t_img),
                load_traj(raw / "traj_kf.txt", raw / "traj_kf_maps.csv", t_img),
-               meta, system_of(run_dir, meta), extra,
-               load_traj(raw / "traj_refined.txt", raw / "traj_refined_maps.csv", t_img))
+               meta, system, extra,
+               load_traj(raw / "traj_refined.txt", raw / "traj_refined_maps.csv", t_img), online_gauge)
 
 
 def frame_list_from_signals(path: Path) -> list[tuple[str, str]] | None:

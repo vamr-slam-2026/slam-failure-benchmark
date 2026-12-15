@@ -74,7 +74,11 @@ def write_strided_run(tmp_path, prepared, system: str, stride: int = 2, lost=(15
     W.write_frames()
     W.write_trajectories(final, kf)
     for f in SYSTEM_EXTRA_FILES[system]:
-        (out / "out" / f).write_text("frame_idx_old,frame_idx_new,added_at_frame_idx\n100,400,400\n")
+        if f == "gauge_log.csv":        # no normalize() call: online poses already in the final gauge
+            from eval.run_format import GAUGE_LOG_COLUMNS
+            (out / "out" / f).write_text(",".join(GAUGE_LOG_COLUMNS) + "\n")
+        else:
+            (out / "out" / f).write_text("frame_idx_old,frame_idx_new,added_at_frame_idx\n100,400,400\n")
     tot = W.frame_totals()
     W.write_meta(dict(program=f"{system}_run.py (vamr)", n_maps_created=1, n_maps_final=1, n_loop_closures=1,
                       n_map_merges=0, n_resets=0, **tot),

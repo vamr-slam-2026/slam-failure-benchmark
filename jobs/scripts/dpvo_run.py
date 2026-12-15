@@ -8,7 +8,7 @@ terminate()); this script only reads state after each call and the records of th
 DPVO.vamr_log hooks (see systems/DPVO/CHANGES.md). Always headless (no viewer).
 
 Outputs (eval/run_format.py): poses_per_image.csv, traj_final/online/kf.txt, *_maps.csv,
-KeyFrameTrajectory.txt, FrameTrajectory_euroc.txt, meta.json, loop_closures.csv.
+KeyFrameTrajectory.txt, FrameTrajectory_euroc.txt, meta.json, loop_closures.csv, gauge_log.csv.
 
 Mapping onto the ORB-SLAM3 format:
 - state NOT_INITIALIZED until DPVO initialises (8 frames with enough motion), then OK. DPVO
@@ -18,6 +18,9 @@ Mapping onto the ORB-SLAM3 format:
   real poses at initialisation and stay in traj_final / traj_kf.
 - is_keyframe: the final decision (1 if the frame is still in the patch graph at the end).
 - online pose: the newest frame's pose after its update(); traj_final: what terminate() returns.
+- gauge: every global BA (and terminate) calls PatchGraph.normalize(), which rescales and re-anchors all
+  poses. gauge_log.csv records each call; gauge_id (poses_per_image.csv) is the gauge of the online pose.
+  eval/runs/dpvo_gauge.py maps the online poses into the gauge of the final trajectory.
 """
 from __future__ import annotations
 
@@ -33,7 +36,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
-from eval.run_format import SYSTEM_EXTRA_COLUMNS, RunWriter, read_frame_list  # noqa: E402
+from eval.run_format import GAUGE_LOG_COLUMNS, SYSTEM_EXTRA_COLUMNS, RunWriter, read_frame_list  # noqa: E402
 
 EXTRA_COLUMNS = SYSTEM_EXTRA_COLUMNS["dpvo"]
 
@@ -115,6 +118,7 @@ def main(argv=None):
     n_global_ba = 0
     init_counter = None
     dropped = set()             # pre-init frames the motion probe rejected (pose copied from the previous frame)
+    gauge_rows = []             # gauge_log.csv rows, one per normalize()
 
     # ---- frame loop of demo.run (headless)
     slam = None
@@ -160,7 +164,8 @@ def main(argv=None):
                 cm, cmean, ne = edge_conf(slam, k)
             W.add_frame(fidx, "OK" if init else "NOT_INITIALIZED", pose is not None, pose,
                         is_keyframe=accepted, track_time_ms=ms,
-                        extra={"conf_median": cm, "conf_mean": cmean, "n_edges": ne})
+                        extra={"conf_median": cm, "conf_mean": cmean, "n_edges": ne,
+                               "gauge_id": slam.pg.vamr_gauge})
             # records of this call
             for rec in log:
                 if rec[0] == "motion_probe":
@@ -172,6 +177,8 @@ def main(argv=None):
                 elif rec[0] == "global_ba":
                     n_global_ba += 1
                     W.row(fidx)["events"].append("global_ba")
+                elif rec[0] == "normalize":
+                    gauge_rows.append(gauge_row(rec, frames, a.stride, "update"))
             log.clear()
     reader.join()
 
@@ -184,7 +191,11 @@ def main(argv=None):
         elif rec[0] == "global_ba":
             n_global_ba += 1
             W.row(last)["events"].append("global_ba")
+        elif rec[0] == "normalize":
+            gauge_rows.append(gauge_row(rec, frames, a.stride, "terminate"))
     log.clear()
+    if [r[0] for r in gauge_rows] != list(range(1, slam.pg.vamr_gauge + 1)):
+        raise SystemExit(f"gauge records {[r[0] for r in gauge_rows]} do not cover 1..{slam.pg.vamr_gauge}")
 
     kf_counters = [int(x) for x in slam.pg.tstamps_[:slam.n]]
     kf_set = set(kf_counters)
@@ -206,6 +217,7 @@ def main(argv=None):
     W.write_frames()
     W.write_trajectories(final, kf)
     write_loop_csv(out / "loop_closures.csv", loop_rows)
+    write_gauge_csv(out / "gauge_log.csv", gauge_rows)
 
     tot = W.frame_totals()
     conf = np.array([W.row(i)["extra"]["conf_mean"] for i in W.processed()], float)
@@ -227,6 +239,9 @@ def main(argv=None):
         "n_probe_dropped": len(dropped), "n_keyframes_final": len(kf), "n_keyframes_removed": removed,
         "loop_closures": {"proximity": n_lc, "retrieval": 0}, "n_loop_edge_pairs": len(loop_rows),
         "n_global_ba": n_global_ba,
+        "gauge": {"log_file": "gauge_log.csv", "n_normalize": len(gauge_rows),
+                  "final_gauge_id": int(slam.pg.vamr_gauge),
+                  "convention": "per gauge_log row: t <- scale * t, then T_cw <- T_cw * A^-1 (world->camera)"},
         "conf_median": float(np.median(conf)) if conf.size else None,
         "conf_mean": float(conf.mean()) if conf.size else None,
         "gpu_peak_mem_mb": torch.cuda.max_memory_allocated() / 2**20,
@@ -251,6 +266,21 @@ def add_loop_rows(W: RunWriter, pairs, at_fidx: int, stride: int, rows: list) ->
     rows.extend((a, b, at_fidx) for a, b in pairs)
     a, b = min(pairs, key=lambda p: (p[0] - p[1], p[0]))
     W.row(at_fidx)["events"].append(f"loop_closure:{a}-{b}")
+
+
+def gauge_row(rec, frames, stride: int, phase: str) -> tuple:
+    """('normalize', k, frame counter, n, s, A[7]) -> gauge_log.csv row (GAUGE_LOG_COLUMNS)."""
+    _, k, c, n, s, A = rec
+    fidx = int(c) * stride
+    return (int(k), fidx, frames[fidx][0], int(n), float(s), *[float(x) for x in A], phase)
+
+
+def write_gauge_csv(path: Path, rows) -> None:
+    with open(path, "w") as f:
+        f.write(",".join(GAUGE_LOG_COLUMNS) + "\n")
+        for r in rows:
+            k, fidx, ts, n, s, *A, phase = r
+            f.write(",".join([str(k), str(fidx), str(ts), str(n), repr(s), *(repr(x) for x in A), phase]) + "\n")
 
 
 def write_loop_csv(path: Path, rows) -> None:
