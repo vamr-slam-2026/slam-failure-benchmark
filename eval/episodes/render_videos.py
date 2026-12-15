@@ -6,7 +6,8 @@ Each clip shows the prepared images (what ORB-SLAM3 saw) of the representative r
   bottom right  't = 66.420 s · f 1328' (time since the first frame of the sequence, frame index)
   keypoints     if the run has out/keypoints.bin (mono_tum --dump_keypoints, eval/episodes/keypoints.py), ORB-SLAM3's
                 keypoints of each frame as its own viewer shows them: map-point inliers green squares, outliers
-                orange, temporary points blue, initialisation matches cyan, unmatched keypoints small grey dots
+                orange, temporary points blue, initialisation matches cyan. Unmatched keypoints are not drawn
+                (about 1 500 per frame: they hide the image), so a frame without squares has no match at all
 No outcome, legend or timeline. H.264 MP4 (libx264, CRF 20, preset veryfast, yuv420p).
 
 ffmpeg: $FFMPEG, else `ffmpeg` on PATH, else the binary bundled with the imageio-ffmpeg package. Without any
@@ -39,7 +40,6 @@ GREEN = (34, 197, 94)
 RED = (239, 68, 68)
 KP_COLOURS = {KP.INLIER: (0, 230, 0), KP.OUTLIER: (255, 140, 0), KP.TEMPORARY: (40, 120, 255),
               KP.INIT_MATCH: (0, 220, 220)}
-KP_UNMATCHED_COLOUR = (175, 175, 175)
 CRF, PRESET = 20, "veryfast"
 N_THUMBS = 8
 THUMB_W = 200
@@ -117,15 +117,11 @@ class Overlay:
         d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=GREEN if valid else RED, outline=(0, 0, 0), width=outline)
 
     def keypoints(self, img: Image.Image, k: "KP.FrameKeypoints | None") -> Image.Image:
-        """Unmatched first (small grey dots), then matched ones as squares (ORB-SLAM3 viewer style)."""
+        """Matched keypoints as squares (ORB-SLAM3 viewer style); unmatched ones are not drawn."""
         if k is None or not len(k.x):
             return img
         d = ImageDraw.Draw(img)
         r = max(2, round(self.h / 480 * 3))
-        um = k.status == KP.UNMATCHED
-        for x, y in zip(k.x[um], k.y[um]):
-            d.point([(x - 0.5, y - 0.5), (x + 0.5, y - 0.5), (x - 0.5, y + 0.5), (x + 0.5, y + 0.5)],
-                    fill=KP_UNMATCHED_COLOUR)
         for st in (KP.TEMPORARY, KP.INIT_MATCH, KP.OUTLIER, KP.INLIER):   # inliers on top
             m = k.status == st
             for x, y in zip(k.x[m], k.y[m]):
