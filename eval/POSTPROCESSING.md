@@ -314,6 +314,64 @@ with `sa_ate_kf_rmse`, and `anch_refined_*` with the `anch_final/interp/online_*
 Later (when more systems exist): conditional statistics (frames binned by angular speed, blur,
 brightness change, texture → median normalised RPE, with counts per bin).
 
+## 6b. Refined vs keyframes, per run and over all runs — `comp/`, `comp_summary/`
+
+`python -m eval.comp_refined_vs_kf [--dataset tum] [--sequence fr2_desk] [--run 3] [--force] [--jobs 8]
+[--only-successful] [--no-plots]` (filters optional; runs that already have `comp/metrics.json` are
+skipped unless `--force`). Uses the alignment and anchoring of `refined_eval` (3b): every final map is
+aligned on its own keyframes (>= 10 with GT, otherwise the map is skipped and the reason recorded);
+the run metrics are those of the largest final map, so they equal the `sa_*` / `anch_*` columns of
+`summary_runs.csv`. This is checked for every run (and against the run's own per-frame table); a
+mismatch makes the run `check_failed` and the script exit with 1. Runs without `traj_refined.txt`,
+without GT, never initialised, or whose largest map cannot be aligned are skipped with the reason in
+`comp_summary/run_status.csv`; an error in one run never stops the batch. GT: the repo copy
+`signals/<dataset>/<sequence>.csv` (or `--prepared-root`).
+
+Per run, `results/orbslam3/<dataset>/<sequence>/run_<n>/comp/`:
+- `frames_comp.csv`: one row per image (`frame_idx`):
+  `is_kf` (in `traj_kf`), `map_id` (final map), `map_aligned`, `state`, `refine_status`,
+  `refine_n_inliers`, `dt_prev_kf_s` / `dt_next_kf_s` (bracketing keyframes of the same map);
+  `err_{kf,refined,online_abs,final,interp}_{t_m,r_deg}`: absolute error vs GT under the map's Sim(3)
+  (`kf` at keyframes only; `interp` between the bracketing keyframes). `err_online_abs` applies the
+  keyframe Sim(3) of the final map to the online pose: it includes the drift that loop closing / map
+  merges removed later. `anch_err_{refined,final,interp,online}_*`: error relative to the nearest
+  keyframe (as `anch_*`; online anchored on its own online pose). `excess_t_m`: refined error minus
+  the error interpolated linearly in time between the two bracketing keyframes' errors (non-keyframes);
+  `kf_band_lo_m` / `kf_band_hi_m` / `kf_band` (below / inside / above the band between those two
+  errors); `in_common` (the common frame set of `sa_*`), `in_largest_map`; aligned positions
+  `gt_*`, `kf_*`, `refined_*` for the top view.
+- `metrics.json`: the 18 `sa_*` / `anch_*` / coverage values of `summary_runs.csv` under
+  the same names, `ratio_refined_nonkf_vs_kf` (= `sa_ate_refined_nonkf_rmse / sa_ate_kf_rmse`),
+  `coverage.{online, refined, largest_map}`, `n_maps`, `n_maps_aligned`, `excess.{median_m, p95_m}`
+  and `excess.band.{below, inside, above, at_or_below_upper}` (headline: at or below the higher of the
+  two bracketing keyframe errors), `max_err_refined_t_m`, `ok`, `success`, `dynamic`, per map
+  (`maps`: frames, keyframes, time span, skipped + reason, scale, ATEs, excess) and `check`.
+- `plots/unrolled_<sequence>_run<n>.png`: the largest map unrolled along GT. GT is the zero line, x = time
+  since the first frame of the sequence (frame index on the top axis); lines break where the map has no
+  frame for > 0.5 s. Three strips: error of the refined position (line, every frame) and the keyframe
+  position (dots) in the GT's local frame, in cm: lateral (left +), vertical (up +), along-track
+  (ahead +); the tangent is that of the smoothed GT path, "up" the normal of its best-fit plane. y
+  limits: the run's 99th percentile. Bottom: |refined - GT| - |tracking - GT| (tracking = `traj_final`,
+  same alignment): red above zero where the tracking pose is closer to GT, green below where the
+  refined pose is. Title: RMSE of refined, keyframes and tracking on this map.
+  `plots/traj_<sequence>_run<n>.png`: top view (GT, keyframes, refined).
+- Absolute rotation errors depend on the Sim(3) rotation, which positions alone fix poorly when a map
+  is short or the camera mostly rotates in place (e.g. the small maps of `fr2_360_hemisphere`: tens
+  of degrees). The anchored rotation errors do not depend on the alignment.
+
+Over all runs, `results/orbslam3/comp_summary/`: `comp_all_runs.csv` (one row per run,
+everything of `metrics.json` + `within_20pct`), `run_status.csv`, `headline.json` (median ratio and
+share within +-20 %, all / static / dynamic, successful runs), `scatter_kf_vs_refined.png`,
+`anchor_methods.png` (anchored RMSE of refined / final / online / interpolated),
+`excess_error_cdf.png` (pooled excess of all non-keyframes of successful runs, static vs dynamic),
+`per_sequence_table.csv` / `.md` (median over runs of the ratio, share inside the keyframe band,
+successful runs).
+
+Two definitions of success: `ok` (eval/metrics.json, used for "x/N successful" in `summary.csv`): the
+largest final map could be aligned. `success` (comp): the largest final map covers >= 50 % of the
+images; used by `comp_summary/` (with `--only-successful` also for `anchor_methods.png` and the
+per-sequence medians). `dynamic`: TUM sequences with `sitting`, `walking` or `person` in the name.
+
 ## 7. Checks
 
 `python -m eval.runs.check_outputs <run dir>` validates the raw outputs before evaluation: row
@@ -349,4 +407,5 @@ python -m eval.runs.check_outputs results/orbslam3/euroc/MH_04_difficult/run_1
 python -m eval.runs.postprocess --run-dir results/orbslam3/euroc/MH_04_difficult/run_1 \
     --prepared $PREPARED_ROOT/euroc/MH_04_difficult
 python -m eval.runs.aggregate --results-root results/orbslam3
+python -m eval.comp_refined_vs_kf --jobs 8 --only-successful        # refined vs keyframes: comp/, comp_summary/
 ```
