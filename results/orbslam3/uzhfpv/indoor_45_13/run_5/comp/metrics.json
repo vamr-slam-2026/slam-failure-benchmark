@@ -1,0 +1,110 @@
+{
+  "system": "orbslam3",
+  "dataset": "uzhfpv",
+  "sequence": "indoor_45_13",
+  "run": 5,
+  "kf_map_differs": true,
+  "sa_scale": 0.34146852504088404,
+  "sa_ate_kf_rmse": 0.008188896076051078,
+  "sa_ate_refined_at_kf_rmse": 0.008108545795449144,
+  "sa_ate_refined_nonkf_rmse": 0.015010346180355107,
+  "sa_ate_final_nonkf_rmse": 0.015199567543658575,
+  "sa_ate_interp_nonkf_rmse": 0.04603867848298869,
+  "anch_refined_trans_rmse": 0.002535212435398961,
+  "anch_final_trans_rmse": 0.003102352129172697,
+  "anch_interp_trans_rmse": 0.03352928764344411,
+  "anch_online_trans_rmse": 0.0034950082610858816,
+  "anch_refined_rot_rmse": 0.12089843400574453,
+  "anch_final_rot_rmse": 0.14948711728164632,
+  "anch_interp_rot_rmse": 0.8222027366003961,
+  "anch_online_rot_rmse": 0.17979600882084687,
+  "anchor_dt_median_s": 0.06638581750007688,
+  "refined_coverage": 0.9896157840083074,
+  "nonkf_common_share": 0.9672131147540983,
+  "ratio_refined_nonkf_vs_kf": 1.833012171720407,
+  "coverage": {
+    "online": 0.553448275862069,
+    "refined": 0.9896157840083074,
+    "largest_map": 0.2752873563218391
+  },
+  "ok": true,
+  "success": false,
+  "dynamic": false,
+  "n_maps": 3,
+  "n_maps_aligned": 2,
+  "excess": {
+    "median_m": 0.00034433836223306735,
+    "p95_m": 0.002227779641148408,
+    "n": 72,
+    "band": {
+      "below": 0.1527777777777778,
+      "inside": 0.5972222222222222,
+      "above": 0.25,
+      "at_or_below_upper": 0.75,
+      "n": 72
+    }
+  },
+  "max_err_refined_t_m": 0.02176719023533891,
+  "maps": [
+    {
+      "map_id": 0,
+      "n_frames": 480,
+      "n_kf": 70,
+      "n_kf_gt": 32,
+      "t_start_s": 7.530546525999966,
+      "t_end_s": 24.382870242999957,
+      "span_s": 16.85232371699999,
+      "largest": true,
+      "skipped": false,
+      "reason": "",
+      "scale": 0.34146852504088404,
+      "sa_ate_kf_rmse": 0.008188896076051078,
+      "sa_ate_refined_nonkf_rmse": 0.015010346180355107,
+      "anch_refined_trans_rmse": 0.002535212435398961,
+      "excess_median_m": 0.00034433836223306735,
+      "excess_p95_m": 0.002227779641148408
+    },
+    {
+      "map_id": 3,
+      "n_frames": 408,
+      "n_kf": 145,
+      "n_kf_gt": 145,
+      "t_start_s": 27.600532205000036,
+      "t_end_s": 50.98833997500003,
+      "span_s": 23.387807769999995,
+      "largest": false,
+      "skipped": false,
+      "reason": "",
+      "scale": 2.3191101514254298,
+      "sa_ate_kf_rmse": 0.07843320545292903,
+      "sa_ate_refined_nonkf_rmse": 0.05939453423279748,
+      "anch_refined_trans_rmse": 0.006108706517661553,
+      "excess_median_m": -0.00019153324730353423,
+      "excess_p95_m": 0.0025882599368838234
+    },
+    {
+      "map_id": 4,
+      "n_frames": 80,
+      "n_kf": 25,
+      "n_kf_gt": 0,
+      "t_start_s": 56.59458038299999,
+      "t_end_s": 59.24851717399997,
+      "span_s": 2.6539367909999783,
+      "largest": false,
+      "skipped": true,
+      "reason": "0 keyframes with GT < 10"
+    }
+  ],
+  "check": {
+    "per_frame": {
+      "ok": true,
+      "mismatch": {}
+    },
+    "summary": {
+      "summary_runs": "results/orbslam3/summary_runs.csv",
+      "n_compared": 18,
+      "mismatch": {},
+      "ok": true
+    }
+  }
+}
