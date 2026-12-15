@@ -19,7 +19,9 @@
 #           dpvo: seed = RUN_ID - 1 (0 without RUN_ID), DPVO_OPTS (default 'LOOP_CLOSURE True'), DPVO_STRIDE
 #           mast3r: MAST3R_CONFIG (default config/eval_calib.yaml), MAST3R_SUBSAMPLE (default: the config's)
 #           orbslam3: ORB_REFINE=1 adds mono_tum --refine (a-posteriori refinement of every frame after the run:
-#           traj_refined.txt, refine columns, meta.json refinement block); ORB_REFINE_ARGS e.g. '--refine_min_inliers 30'
+#           traj_refined.txt, refine columns, meta.json refinement block); ORB_REFINE_ARGS e.g. '--refine_min_inliers 30';
+#           ORB_KEYPOINTS=1 adds mono_tum --dump_keypoints (out/keypoints.bin: keypoints + tracking status of every
+#           image, read by eval/episodes/keypoints.py for the episode videos; ~6 bytes per keypoint)
 # droid (not instrumented): traj.txt -> common format (eval/runs/adapt_droid.py), then the same evaluation
 set -uo pipefail
 if [[ $# -lt 3 ]]; then
@@ -101,6 +103,7 @@ case "$SYSTEM" in
         # ORB_REFINE_ARGS: list of words (split on purpose)
         # shellcheck disable=SC2206
         [[ "${ORB_REFINE:-0}" == 1 ]] && REFINE=(--refine ${ORB_REFINE_ARGS:-})
+        [[ "${ORB_KEYPOINTS:-0}" == 1 ]] && REFINE+=(--dump_keypoints)
         "$ORB_MONO_BIN" --vocab "$ORB_VOCAB" --settings "$IN/orbslam3.yaml" --sequence_dir "$IN" \
             --output_dir "$OUT" --no_viewer "${REFINE[@]}" 2>&1 | tee "$LOG"
         RC=${PIPESTATUS[0]}
