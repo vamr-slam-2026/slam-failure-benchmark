@@ -3,11 +3,13 @@
 CLI:
     python -m eval.runs.postprocess --run-dir results/orbslam3/euroc/MH_04_difficult/run_1 \
         --prepared $PREPARED_ROOT/euroc/MH_04_difficult [--signals signals/euroc/MH_04_difficult.csv] [--no-plots]
-        [--plots-only]
+        [--plots-only] [--cause-signals results/signals_v2/euroc/MH_04_difficult.csv] [--no-cause-plots]
     python -m eval.runs.postprocess --refined-eval-only results/orbslam3 [--prepared $PREPARED_ROOT]
         (only adds/refreshes the refined_eval block of metrics.json in every evaluated run)
 Writes <run-dir>/eval/: frames_eval.csv, metrics.json, scale_windows.csv, scale_drift.json; figures in
 eval/plots/ (trajectory_<sequence>_run<n>.png, timeline_<sequence>_run<n>.png, eval.plots).
+Cause figures (eval/causes/plot_causes.py, eval/plots/cause_*): from the cached cause signals, --cause-signals or
+<results root>/signals_v2/<dataset>/<sequence>.csv; skipped with a note if they do not exist yet.
 Sequence signals: --signals, else <prepared>/sequence_signals.csv, else signals/<dataset>/<sequence>.csv
 in the repo, else GT-only signals computed from <prepared>.
 """
@@ -130,8 +132,20 @@ def update_refined_eval(run_dir: Path, prepared: Path | None = None, signals: Pa
     return True
 
 
+def cause_plots(run_dir: Path, cause_signals: Path | None = None) -> None:
+    """Per-run cause figures; never fails the post-processing (the signals are made by a separate job)."""
+    from eval.causes import plot_causes
+    try:
+        plot_causes.plot_run(run_dir, cause_signals)
+    except FileNotFoundError as e:
+        print(f"[postprocess] cause figures skipped: {e}")
+    except Exception as e:  # noqa: BLE001 - figures only
+        print(f"[postprocess] cause figures failed: {type(e).__name__}: {e}")
+
+
 def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | None = None,
-                make_plots: bool = True, write_tables: bool = True) -> dict:
+                make_plots: bool = True, write_tables: bool = True, cause_signals: Path | None = None,
+                causes: bool = True) -> dict:
     """write_tables=False (--plots-only): figures only; frames_eval.csv and metrics.json stay as they are."""
     run_dir = run_root(run_dir)
     run, sig, ids, signals = _load(run_dir, prepared, signals)
@@ -148,6 +162,8 @@ def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | Non
 
     if make_plots:
         failure_plots.make_all(run, sig, metrics, ids, out / "plots", prepared)
+        if causes:
+            cause_plots(run_dir, cause_signals)
     return metrics
 
 
@@ -160,6 +176,9 @@ def main(argv=None):
     ap.add_argument("--prepared", type=Path, default=None)
     ap.add_argument("--signals", type=Path, default=None)
     ap.add_argument("--no-plots", action="store_true")
+    ap.add_argument("--cause-signals", type=Path, default=None,
+                    help="cause signals CSV (default <results root>/signals_v2/<dataset>/<sequence>.csv)")
+    ap.add_argument("--no-cause-plots", action="store_true")
     ap.add_argument("--plots-only", action="store_true",
                     help="redraw the figures (eval/plots/) without rewriting frames_eval.csv and metrics.json")
     a = ap.parse_args(argv)
@@ -173,7 +192,8 @@ def main(argv=None):
         return
     if a.run_dir is None:
         ap.error("--run-dir or --refined-eval-only is required")
-    m = postprocess(a.run_dir, a.prepared, a.signals, not a.no_plots, write_tables=not a.plots_only)
+    m = postprocess(a.run_dir, a.prepared, a.signals, not a.no_plots, write_tables=not a.plots_only,
+                    cause_signals=a.cause_signals, causes=not a.no_cause_plots)
     lm = m["ate"]["final"]["largest_map"] or {}
     print(f"[postprocess] {a.run_dir}: ATE final {lm.get('rmse')} (map {lm.get('map_id')}, "
           f"{m['ate']['final']['n_maps']} maps), coverage {m['coverage']['final']:.2f}")
