@@ -1,0 +1,84 @@
+"""eval.episodes.extract_episodes on synthetic state sequences (20 Hz)."""
+import numpy as np
+import pandas as pd
+
+from eval.episodes import extract_episodes as X
+
+FPS = 20.0
+
+
+def frames(states: str, maps=None):
+    """One char per frame: I NOT_INITIALIZED, O OK, R RECENTLY_LOST, L LOST."""
+    name = {"I": "NOT_INITIALIZED", "O": "OK", "R": "RECENTLY_LOST", "L": "LOST"}
+    st = [name[c] for c in states]
+    n = len(st)
+    return pd.DataFrame({"frame_idx": np.arange(n), "state": st,
+                         "pose_valid": [s == "OK" for s in st],
+                         "map_id": np.zeros(n, int) if maps is None else np.asarray(maps)}), np.arange(n) / FPS
+
+
+def eps_of(states, maps=None, final=None, run=1):
+    f, t = frames(states, maps)
+    fm = np.full(len(f), -1) if final is None else np.asarray(final)
+    return X.run_episodes(f, run, t, fm), t
+
+
+def seq(*parts):
+    return "".join(c * k for c, k in parts)
+
+
+def test_init_excluded_and_simple_gap():
+    eps, _ = eps_of(seq(("I", 30), ("O", 100), ("R", 40), ("O", 100)))
+    assert len(eps) == 1
+    e = eps[0]
+    assert (e.start, e.end, e.last_valid, e.recovered, e.outcome) == (130, 170, 129, True, "relocalized")
+    assert abs(e.duration - 2.0) < 1e-9 and not X.is_blip(e)
+
+
+def test_short_ok_phase_merges_gaps():
+    # 1.5 s OK between two gaps: one episode; 2.5 s: two
+    e1, _ = eps_of(seq(("O", 100), ("R", 20), ("O", 30), ("R", 20), ("O", 100)))
+    e2, _ = eps_of(seq(("O", 100), ("R", 20), ("O", 50), ("R", 20), ("O", 100)))
+    assert len(e1) == 1 and e1[0].merged and e1[0].n_gaps == 2 and abs(e1[0].no_pose - 2.0) < 1e-9
+    assert abs(e1[0].duration - 3.5) < 1e-9
+    assert len(e2) == 2 and not e2[0].merged
+
+
+def test_blip_and_unrecovered_never_blip():
+    eps, _ = eps_of(seq(("O", 100), ("R", 5), ("O", 100), ("R", 5)))
+    assert [X.is_blip(e) for e in eps] == [True, False]
+    assert eps[1].outcome == "not recovered"
+
+
+def test_outcomes_new_map_and_merged_later():
+    st = seq(("O", 100), ("L", 20), ("I", 10), ("O", 100))
+    maps = [0] * 100 + [1] * 130
+    e_new, _ = eps_of(st, maps, final=[0] * 100 + [-1] * 30 + [1] * 100)
+    e_mrg, _ = eps_of(st, maps, final=[0] * 100 + [-1] * 30 + [0] * 100)
+    assert e_new[0].outcome == "new map" and e_mrg[0].outcome == "new map, merged later"
+
+
+def test_clip_window_normal_and_capped():
+    eps, t = eps_of(seq(("O", 100), ("R", 40), ("O", 100)))
+    f0, f1, trunc = X.clip_window(eps[0], t)
+    assert (f0, f1, trunc) == (99 - 40, 140 + 20, False)          # 2 s before last valid, 1 s after recovery
+    eps, t = eps_of(seq(("O", 30), ("R", 300), ("O", 100)))      # 15 s gap
+    f0, f1, trunc = X.clip_window(eps[0], t)
+    assert f0 == 0 and trunc and abs(t[f1] - (eps[0].t_start + 8.0)) < 1e-9
+    eps, t = eps_of(seq(("O", 100), ("L", 400)))                 # never recovers
+    f0, f1, trunc = X.clip_window(eps[0], t)
+    assert trunc and abs(t[f1] - (eps[0].t_start + 8.0)) < 1e-9
+    eps, t = eps_of(seq(("O", 100), ("L", 60)))                  # sequence ends before the cap
+    assert X.clip_window(eps[0], t)[1:] == (159, False)
+
+
+def test_grouping_one_row_per_episode_and_representative():
+    E = X.Episode
+    mk = lambda run, a, b: E(run, int(a * FPS), int(b * FPS), a, b, b - a, b - a, 1, True, "relocalized", 0)
+    eps = [mk(1, 10.0, 12.0), mk(2, 10.4, 12.5), mk(3, 10.9, 11.0), mk(4, 30.0, 31.0), mk(2, 30.5, 34.0),
+           mk(1, 11.5, 12.0)]   # run 1 twice near 10-12 s: must not join the same group twice
+    G = X.group_episodes(eps)
+    runs = [sorted(e.run for e in g) for g in G]
+    assert runs == [[1, 2, 3], [1], [2, 4]]
+    assert X.representative(G[0]).run == 2                       # start 10.4 = median start
+    assert X.representative(G[2]).run == 2                       # tie 30.0 / 30.5 around 30.25 -> lowest run
