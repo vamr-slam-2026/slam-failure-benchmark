@@ -65,9 +65,7 @@ def test_postprocess_maps_ate_rpe(run, tmp_path):
     assert m["coverage"]["init_frame"] == syn.INIT_END
     assert 0.9 < np.nanmedian(T["scale_t"]) < 1.1
     assert not (d / "eval" / "episodes.csv").exists()
-    for name in ("timeline.png", "trajectory.png", "ate.png"):          # previous figures, now in eval/old/
-        assert (d / "eval" / "old" / name).stat().st_size > 10_000
-        assert not (d / "eval" / name).exists()
+    assert not (d / "eval" / "old").exists()                            # previous figures no longer drawn
     new = sorted(p.name for p in (d / "eval" / "plots").glob("*.png"))
     assert len(new) == 2 and new[0].startswith("timeline_") and new[1].startswith("trajectory_")
     assert all((d / "eval" / "plots" / n).stat().st_size > 10_000 for n in new)

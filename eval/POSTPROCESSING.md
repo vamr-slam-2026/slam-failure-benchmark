@@ -199,11 +199,11 @@ Two figures per run in `eval/plots/` (code: `eval/plots/`, called from `eval.run
 - **Alignment:** one Sim(3) per map, fitted on its keyframes ↔ GT (`analysis.align_groups` on `traj_kf`; the alignment of the `sa_*` columns). It is applied to the keyframes and to the plotted per-frame poses: `traj_refined`, or `traj_final` for runs without `--refine`.
 - **Maps that are not drawn:** maps with fewer than 10 keyframes with GT are not aligned and not drawn, and the legend says so.
 - **Gaps and map changes:** lines never cross a map change or a frame without a pose.
-- **Redrawing:** `--plots-only` redraws both sets of figures (`eval/plots/`, `eval/old/`) without rewriting `frames_eval.csv` or `metrics.json`.
+- **Redrawing:** `--plots-only` redraws the figures (`eval/plots/`) without rewriting `frames_eval.csv` or `metrics.json`.
 
 `trajectory_<sequence>_run<n>.png`. The title gives system / dataset / sequence · run and ATE_kf (largest map).
 
-1. **Top view,** in the format of the left panel of `eval/old/trajectory.png`.
+1. **Top view.**
    - GT is a wide light-grey line; the per-frame poses are dots coloured by APE (viridis, colour bar).
    - ○ marks the start; events are drawn as markers: tracking_lost, new_map, loop_closure, map_merge, reset.
    - Plane: x–y for EuRoC (z up). For other datasets it is the plane of the two largest-variance directions of the GT positions (PCA). The axis labels give each direction as weights of x/y/z, and the panel title gives the share of variance. The aspect ratio is equal.
@@ -263,20 +263,6 @@ Code: `eval/plots/scale_drift.py`, run by `eval.runs.postprocess` (also with `--
   - To the right: ATE_kf (largest map, from `eval/metrics.json`, as in `statusRuns.png`) and the share of valid windows. Runs that were not evaluated show their status instead. The other per-run scalars are in `scale_summary.csv`.
 - **Title:** system · dataset/sequence · number of runs. S_run is not drawn in the figures; it is in `scale_drift.json` and `scale_summary.csv`.
 - **`scale_summary.csv`:** one row per run with the refined and `online_*` scalars and the merged final maps, plus rows `median`, `min` and `max` over the runs.
-
-The previous figures are still drawn, unchanged, in `eval/old/` (code: `eval/runs/plots.py`):
-
-- `timeline.png` — x = frame index (top axis seconds), stacked panels: (1) `rpe_rot_dps` and
-  (2) `rpe_trans_mpm` with running medians (log; pairs spanning a gap marked); (3) GT linear and
-  angular speed; (4) `blur_rel_local`, `fast_rel_seq`, brightness change; (5) features, matches,
-  inliers; (6) `scale_t`; (7) tracking state band (+ map changes). Vertical lines at `tracking_lost`, `new_map`, `loop_closure`,
-  `map_merge`, `reset`. Title: sequence, run, trajectory, ATE final / kf (/ refined).
-  With `traj_refined` an extra panel before `scale_t`: tracking error (`tracking_error_m`,
-  `tracking_error_deg`).
-- `trajectory.png` — top view (x–y) GT and aligned `traj_final` (each map aligned on its own):
-  left coloured by ATE, right by tracking state; start, losses, new maps and loop closures marked;
-  gaps stay visible.
-- `ate.png` — ATE (final, online, refined if present) over frame index, state band as background, RMSE dashed.
 
 ## 6. Across runs and sequences
 

@@ -4,9 +4,8 @@ CLI:
     python -m eval.runs.postprocess --run-dir results/orbslam3/euroc/MH_04_difficult/run_1 \
         --prepared $PREPARED_ROOT/euroc/MH_04_difficult [--signals signals/euroc/MH_04_difficult.csv] [--no-plots]
         [--plots-only]
-Writes <run-dir>/eval/: frames_eval.csv, metrics.json; figures in eval/plots/
-(trajectory_<sequence>_run<n>.png, timeline_<sequence>_run<n>.png, eval.plots) and the previous figures
-(timeline.png, trajectory.png, ate.png, eval.runs.plots) in eval/old/.
+Writes <run-dir>/eval/: frames_eval.csv, metrics.json, scale_windows.csv, scale_drift.json; figures in
+eval/plots/ (trajectory_<sequence>_run<n>.png, timeline_<sequence>_run<n>.png, eval.plots).
 Sequence signals: --signals, else <prepared>/sequence_signals.csv, else signals/<dataset>/<sequence>.csv
 in the repo, else GT-only signals computed from <prepared>.
 """
@@ -21,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from eval import plots as failure_plots
-from eval.runs import analysis, plots
+from eval.runs import analysis
 from eval.run_format import read_frame_list
 from eval.runs.io import MATCH_TOL, frame_list_from_signals, load_run, needs_frame_list, raw_dir, read_frames_csv, run_root
 
@@ -123,17 +122,6 @@ def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | Non
         (out / "metrics.json").write_text(json.dumps(_clean(metrics), indent=2))
 
     if make_plots:
-        def fmt(key):
-            lm = metrics["ate"][key]["largest_map"]
-            return f"{lm['rmse']:.3f} m" if lm and lm.get("rmse") is not None else "n/a"
-        name = f"{ids['system']} · {ids['dataset']}/{ids['sequence']} · run {ids['run']}"
-        refined = f" · ATE refined {fmt('refined')}" if "refined" in metrics["ate"] else ""
-        head = f"{name} · traj final · ATE final {fmt('final')} · ATE kf {fmt('kf')}{refined} (largest map, Sim(3))"
-        old = out / "old"                       # the previous figures, unchanged
-        old.mkdir(exist_ok=True)
-        plots.timeline(T, old / "timeline.png", head)
-        plots.trajectory(T, old / "trajectory.png", head)
-        plots.ate(T, metrics, old / "ate.png", head)
         failure_plots.make_all(run, sig, metrics, ids, out / "plots", prepared)
     return metrics
 
@@ -145,7 +133,7 @@ def main(argv=None):
     ap.add_argument("--signals", type=Path, default=None)
     ap.add_argument("--no-plots", action="store_true")
     ap.add_argument("--plots-only", action="store_true",
-                    help="redraw the figures (eval/plots/, eval/old/) without rewriting the CSVs and metrics.json")
+                    help="redraw the figures (eval/plots/) without rewriting frames_eval.csv and metrics.json")
     a = ap.parse_args(argv)
     m = postprocess(a.run_dir, a.prepared, a.signals, not a.no_plots, write_tables=not a.plots_only)
     lm = m["ate"]["final"]["largest_map"] or {}

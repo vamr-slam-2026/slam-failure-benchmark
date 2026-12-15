@@ -1,6 +1,6 @@
 """trajectory_<sequence>_run<n>.png.
 
-Top: top view in the format of the left panel of eval/old/trajectory.png (eval.runs.plots.trajectory): GT as a
+Top: top view: GT as a
 wide light-grey line, the per-frame poses as dots coloured by APE (viridis, colour bar), start and event markers.
 Below: x, y and z over the image index in the format of eval/plot_run.py (GT wide blue, estimate thin orange;
 image index = frame index, the top axis of the timeline figure).
@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from eval.plots.common import PlotData, fmt_m, segments, stack_level
-
+# colours of the previous top view and of eval/plot_run.py (x / y / z panels)
 # eval.runs.plots (old top view) and eval/plot_run.py (x / y / z panels)
 INK, MUTED, GRID = "#191919", "#666666", "#e7e7e7"
 GT_TOP = "#9a9a9a"
@@ -67,7 +67,7 @@ def trajectory(P: PlotData, path: Path) -> None:
     inner = outer[1].subgridspec(3, 1, hspace=0.5)
     proj, xl, yl, note = top_plane(P)
 
-    # ---- top view (format of eval/old/trajectory.png, left panel)
+    # ---- top view
     g2 = proj(np.nan_to_num(P.gt, nan=0.0))
     for seg in segments(P.gt, np.zeros(len(P.gt), int)):
         ax.plot(g2[seg, 0], g2[seg, 1], color=GT_TOP, lw=3, alpha=0.35)
