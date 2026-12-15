@@ -1,4 +1,4 @@
-ORB-SLAM3, median over runs (ATE/RPE/scale over successful runs only). ATE: largest final map, Sim(3), traj_final / traj_kf / traj_refined. sa_*: one Sim(3) fitted on the keyframes of the largest final map, shared by all trajectories (non-keyframes on a common frame set); anch_*: non-keyframe error relative to the nearest keyframe; see eval/POSTPROCESSING.md.
+ORB-SLAM3, median over runs (ATE/RPE/scale over successful runs only). ATE: largest final map, Sim(3), traj_final / traj_kf / traj_refined. Input preparation: undistortion version 1. sa_*: one Sim(3) fitted on the keyframes of the largest final map, shared by all trajectories (non-keyframes on a common frame set); anch_*: non-keyframe error relative to the nearest keyframe; see eval/POSTPROCESSING.md.
 
 | dataset | sequence | successful | ate_final_rmse | ate_kf_rmse | ate_refined_rmse | sa_ate_kf_rmse | sa_ate_refined_nonkf_rmse | sa_ate_interp_nonkf_rmse | anch_refined_trans_rmse | anch_interp_trans_rmse | refined_coverage | coverage_final | coverage_largest_map | maps_final | tracking_lost | loop_closures |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -100,6 +100,12 @@ ORB-SLAM3, median over runs (ATE/RPE/scale over successful runs only). ATE: larg
 | euroc | V2_01_easy | 5/5 | 0.016 | 0.015 | 0.015 | 0.015 | 0.015 | 0.041 | 0.004 | 0.038 | 1.000 | 0.911 | 0.911 | 1.000 | 0.000 | 1.000 |
 | euroc | V2_02_medium | 4/4 | 0.045 | 0.056 | 0.035 | 0.054 | 0.037 | 0.108 | 0.016 | 0.091 | 0.999 | 0.939 | 0.939 | 1.000 | 1.000 | 1.000 |
 | euroc | V2_03_difficult | 5/5 | 0.168 | 0.169 | 0.150 | 0.168 | 0.148 | 0.233 | 0.060 | 0.169 | 0.996 | 0.864 | 0.864 | 1.000 | 1.000 | 1.000 |
+| lamaria | R_01_easy | 5/5 | 0.154 | 0.143 | 0.138 | 0.143 | 0.139 | 0.178 | 0.417 | 0.413 | 1.000 | 0.967 | 0.967 | 1.000 | 0.000 | 2.000 |
+| lamaria | R_02_easy | 5/5 | 1.176 | 1.135 | 1.175 | 1.133 | 1.187 | 1.205 | 0.308 | 0.295 | 1.000 | 0.995 | 0.995 | 1.000 | 0.000 | 0.000 |
+| lamaria | R_03_easy | 5/5 | 2.614 | 2.910 | 2.312 | 2.681 | 2.336 | 2.332 | 0.210 | 0.206 | 0.986 | 0.946 | 0.922 | 2.000 | 0.000 | 3.000 |
+| lamaria | R_04_medium | 4/4 | 28.971 | 30.550 | 28.970 | 30.525 | 28.671 | 28.670 | 0.256 | 0.235 | 1.000 | 0.996 | 0.996 | 1.000 | 0.000 | 0.000 |
+| lamaria | R_05_medium | 5/5 | 19.398 | 19.149 | 19.398 | 19.170 | 19.936 | 19.937 | 0.238 | 0.236 | 0.998 | 0.890 | 0.293 | 6.000 | 0.000 | 0.000 |
+| lamaria | R_06_medium | 5/5 | 11.081 | 2.742 | 11.060 | 10.987 | 11.145 | 11.144 | 0.241 | 0.241 | 0.998 | 0.838 | 0.218 | 11.000 | 1.000 | 0.000 |
 | tum | fr1_360 | 5/5 | 0.082 | 0.076 | 0.080 | 0.077 | 0.080 | 0.080 | 0.022 | 0.012 | 0.988 | 0.382 | 0.161 | 3.000 | 1.000 | 0.000 |
 | tum | fr1_desk | 5/5 | 0.029 | 0.047 | 0.026 | 0.044 | 0.030 | 0.030 | 0.013 | 0.012 | 1.000 | 0.945 | 0.945 | 1.000 | 0.000 | 0.000 |
 | tum | fr1_desk2 | 5/5 | 0.338 | 0.344 | 0.337 | 0.332 | 0.341 | 0.339 | 0.032 | 0.031 | 0.996 | 0.662 | 0.483 | 3.000 | 0.000 | 0.000 |

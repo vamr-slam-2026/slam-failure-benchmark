@@ -5,7 +5,7 @@ Supported formats:
     tum, bonn  groundtruth.txt, already TUM (copied / re-written)
     tartanair  pose_left.txt or <SEQ>.txt (no timestamps, NED, "tx ty tz qx qy qz qw" per frame)
     uzhfpv     groundtruth.txt ("# id timestamp tx ty tz qx qy qz qw", body=IMU frame)
-    lamaria    pGT txt (whitespace/comma separated, timestamp in s or ns, TUM column order)
+    lamaria    pGT txt (whitespace/comma separated, timestamp in ns, TUM column order)
 
 Body-frame GT (EuRoC, UZH-FPV) can be moved to the camera frame with a 4x4 T_body_cam
 (T_W_C = T_W_B @ T_B_C). For EuRoC it is read from mav0/cam0/sensor.yaml (T_BS) when available.
@@ -158,7 +158,9 @@ def read_uzhfpv(path, T_body_cam=None) -> PoseTrajectory3D:
 
 def read_lamaria(path, qw_first: bool = False, T_body_cam=None) -> PoseTrajectory3D:
     """LaMAria pseudo-GT txt. Assumes 8 columns 'timestamp tx ty tz q..' (TUM order unless
-    qw_first). Timestamps in ns are detected and converted.
+    qw_first). Timestamps are always ns (Aria device time since power-on), as are the image
+    timestamps in aria/cam0/data.csv. Not the >1e12 heuristic of _to_seconds: a sequence that
+    ends before 1000 s device time (R_05_medium, R_06_medium) would stay in ns.
 
     NOTE: verify the column order against the LaMAria README for the downloaded release.
     """
@@ -167,7 +169,7 @@ def read_lamaria(path, qw_first: bool = False, T_body_cam=None) -> PoseTrajector
         raise ValueError(f"LaMAria pGT needs >= 8 columns, got {d.shape[1]}")
     d = d[:, :8]
     q = d[:, 4:8] if qw_first else d[:, [7, 4, 5, 6]]
-    traj = _traj(_to_seconds(d[:, 0]), d[:, 1:4], q)
+    traj = _traj(d[:, 0] * 1e-9, d[:, 1:4], q)
     return apply_body_to_cam(traj, T_body_cam)
 
 

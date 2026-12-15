@@ -1,4 +1,4 @@
-MASt3R-SLAM, median over runs (ATE/RPE/scale over successful runs only). ATE: largest final map, Sim(3), traj_final / traj_kf.
+MASt3R-SLAM, median over runs (ATE/RPE/scale over successful runs only). ATE: largest final map, Sim(3), traj_final / traj_kf. Input preparation: undistortion version 1.
 
 | dataset | sequence | successful | ate_final_rmse | ate_kf_rmse | coverage_final | coverage_largest_map | maps_final | tracking_lost | loop_closures |
 |---|---|---|---|---|---|---|---|---|---|
