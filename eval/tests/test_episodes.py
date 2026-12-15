@@ -110,3 +110,26 @@ def test_episodes_runs_has_group_id(tmp_path):
     assert [r["episode"] for r in res["rows"]] == ["ep01"]
     assert er[["t_start", "duration"]].values.tolist()[0] == [5.0, 2.0]
     assert (er[["t_start", "t_end", "duration", "no_pose"]].map(lambda v: round(v, 3) == v)).all().all()
+
+
+def test_read_keypoints(tmp_path):
+    import struct
+    from eval.episodes import keypoints as KP
+    b = b"VKP1" + struct.pack("<i", 8)
+    b += struct.pack("<ii", 0, -1)                                   # no record
+    xs, ys = [10.125, 700.5], [3.0, 479.875]
+    b += struct.pack("<ii", 1, 2) + struct.pack("<2H", *[round(v * 8) for v in xs]) \
+        + struct.pack("<2H", *[round(v * 8) for v in ys]) + bytes([0, 3]) + bytes([KP.INLIER, KP.OUTLIER])
+    b += struct.pack("<ii", 2, 0)                                    # record without keypoints
+    p = tmp_path / "keypoints.bin"
+    p.write_bytes(b)
+    k = KP.read_keypoints(p)
+    assert k[0] is None and len(k[2].x) == 0
+    assert k[1].x.tolist() == xs and k[1].y.tolist() == ys and k[1].octave.tolist() == [0, 3]
+    assert k[1].counts() == {"unmatched": 0, "inlier": 1, "outlier": 1, "temporary": 0, "init_match": 0}
+    p.write_bytes(b[:-3])
+    try:
+        KP.read_keypoints(p)
+        assert False
+    except ValueError:
+        pass

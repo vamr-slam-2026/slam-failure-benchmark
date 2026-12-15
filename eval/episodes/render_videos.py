@@ -4,6 +4,9 @@ Each clip shows the prepared images (what ORB-SLAM3 saw) of the representative r
   top right     filled dot, green = valid online pose (state OK and pose_valid), red = no pose
   below it      the ORB-SLAM3 tracking state of the frame
   bottom right  't = 66.420 s · f 1328' (time since the first frame of the sequence, frame index)
+  keypoints     if the run has out/keypoints.bin (mono_tum --dump_keypoints, eval/episodes/keypoints.py), ORB-SLAM3's
+                keypoints of each frame as its own viewer shows them: map-point inliers green squares, outliers
+                orange, temporary points blue, initialisation matches cyan, unmatched keypoints small grey dots
 No outcome, legend or timeline. H.264 MP4 (libx264, CRF 20, preset veryfast, yuv420p).
 
 ffmpeg: $FFMPEG, else `ffmpeg` on PATH, else the binary bundled with the imageio-ffmpeg package. Without any
@@ -11,7 +14,7 @@ of them OpenCV's VideoWriter (mp4v, not H.264) is used and a warning is printed.
 
 CLI:
   python -m eval.episodes.render_videos --results-root R --prepared-root P --dataset D --sequence S
-         [--out-root O] [--allow-version-mismatch] [--only ep01,ep03]
+         [--out-root O] [--allow-version-mismatch] [--only ep01,ep03] [--keypoints auto|off]
 Reads O/orbslam3/<D>/<S>/episodes/{episodes.csv, clips.json} (runs extract_episodes first if missing) and
 writes <S>_ep<id>.mp4, <S>_contact.png and clips_rendered.csv there.
 """
@@ -30,9 +33,13 @@ import pandas as pd
 from PIL import Image, ImageDraw, ImageFont
 
 from eval.episodes import extract_episodes as X
+from eval.episodes import keypoints as KP
 
 GREEN = (34, 197, 94)
 RED = (239, 68, 68)
+KP_COLOURS = {KP.INLIER: (0, 230, 0), KP.OUTLIER: (255, 140, 0), KP.TEMPORARY: (40, 120, 255),
+              KP.INIT_MATCH: (0, 220, 220)}
+KP_UNMATCHED_COLOUR = (175, 175, 175)
 CRF, PRESET = 20, "veryfast"
 N_THUMBS = 8
 THUMB_W = 200
@@ -109,6 +116,23 @@ class Overlay:
     def dot(self, d: ImageDraw.ImageDraw, cx, cy, r, valid: bool, outline: int):
         d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=GREEN if valid else RED, outline=(0, 0, 0), width=outline)
 
+    def keypoints(self, img: Image.Image, k: "KP.FrameKeypoints | None") -> Image.Image:
+        """Unmatched first (small grey dots), then matched ones as squares (ORB-SLAM3 viewer style)."""
+        if k is None or not len(k.x):
+            return img
+        d = ImageDraw.Draw(img)
+        r = max(2, round(self.h / 480 * 3))
+        um = k.status == KP.UNMATCHED
+        for x, y in zip(k.x[um], k.y[um]):
+            d.point([(x - 0.5, y - 0.5), (x + 0.5, y - 0.5), (x - 0.5, y + 0.5), (x + 0.5, y + 0.5)],
+                    fill=KP_UNMATCHED_COLOUR)
+        for st in (KP.TEMPORARY, KP.INIT_MATCH, KP.OUTLIER, KP.INLIER):   # inliers on top
+            m = k.status == st
+            for x, y in zip(k.x[m], k.y[m]):
+                d.rectangle([x - r, y - r, x + r, y + r], outline=KP_COLOURS[st], width=1)
+                d.point([(x, y)], fill=KP_COLOURS[st])
+        return img
+
     def draw(self, img: Image.Image, valid: bool, state: str, t: float, frame: int) -> Image.Image:
         d = ImageDraw.Draw(img)
         cx, cy = self.w - self.m - self.r, self.m + self.r
@@ -151,7 +175,8 @@ def check_prepared(prepared: Path, frames: pd.DataFrame, allow_mismatch: bool, r
 
 
 def render_sequence(results_root: Path, prepared_root: Path, dataset: str, sequence: str, out_root: Path,
-                    allow_mismatch: bool = False, only: set[str] | None = None) -> pd.DataFrame:
+                    allow_mismatch: bool = False, only: set[str] | None = None,
+                    keypoints: str = "auto") -> pd.DataFrame:
     out_dir = X.seq_out_dir(out_root, dataset, sequence)
     if not (out_dir / "episodes.csv").exists() or not (out_dir / "clips.json").exists():
         X.write_sequence(X.extract_sequence(results_root, dataset, sequence, allow_mismatch), out_dir)
@@ -177,8 +202,9 @@ def render_sequence(results_root: Path, prepared_root: Path, dataset: str, seque
             check_prepared(prepared, f, allow_mismatch, undistortion_version(run_dir))
             ts = f["timestamp"].to_numpy(float)
             fps = native_fps(ts)
-            cache[run] = (f, ts - ts[0], X.valid_pose(f), fps)
-        f, t, valid, fps = cache[run]
+            kps = KP.load_for_run(run_dir) if keypoints == "auto" else None
+            cache[run] = (f, ts - ts[0], X.valid_pose(f), fps, kps)
+        f, t, valid, fps, kps = cache[run]
         idx = range(int(c["first"]), int(c["last"]) + 1)
         img0 = load_rgb(prepared / f["image_file"].iloc[idx[0]])
         w, h = img0.size
@@ -191,6 +217,8 @@ def render_sequence(results_root: Path, prepared_root: Path, dataset: str, seque
         for i in idx:
             img = load_rgb(prepared / f["image_file"].iloc[i])
             raw = img.copy() if i in thumbs_at else None
+            if kps is not None:
+                ov.keypoints(img, kps.get(int(f["frame_idx"].iloc[i])))
             ov.draw(img, bool(valid[i]), str(f["state"].iloc[i]) or "-", float(t[i]), int(f["frame_idx"].iloc[i]))
             wr.write(np.asarray(img))
             if raw is not None:
@@ -201,7 +229,8 @@ def render_sequence(results_root: Path, prepared_root: Path, dataset: str, seque
                      "n_frames": len(idx), "fps": fps, "duration_s": round(len(idx) / fps, 3),
                      "t_first_s": round(float(t[idx[0]]), 3), "t_last_s": round(float(t[idx[-1]]), 3),
                      "size_MB": round(path.stat().st_size / 1e6, 3), "encoder": wr.encoder,
-                     "truncated": r["truncated"], "warning": warning})
+                     "truncated": r["truncated"], "keypoints": "yes" if kps is not None else "no",
+                     "warning": warning})
         sheet.append(([f"{ep}  {r['occurrence']}  {float(r['duration_s']):.1f} s", f"representative: run {run}"],
                       thumbs))
         print(f"[render_videos] {path.name}: {len(idx)} frames @ {fps:g} fps, {rows[-1]['size_MB']} MB")
@@ -264,10 +293,12 @@ def main(argv=None):
     ap.add_argument("--sequence", required=True)
     ap.add_argument("--allow-version-mismatch", action="store_true", help="local tests only")
     ap.add_argument("--only", default="", help="comma-separated episode ids")
+    ap.add_argument("--keypoints", choices=["auto", "off"], default="auto",
+                    help="auto: draw ORB-SLAM3's keypoints if the run has out/keypoints.bin")
     a = ap.parse_args(argv)
     only = set(x for x in a.only.split(",") if x) or None
     render_sequence(a.results_root, a.prepared_root, a.dataset, a.sequence, a.out_root or a.results_root,
-                    a.allow_version_mismatch, only)
+                    a.allow_version_mismatch, only, a.keypoints)
 
 
 if __name__ == "__main__":
