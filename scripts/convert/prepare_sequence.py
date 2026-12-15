@@ -16,6 +16,10 @@ CLI:
 
 A sequence prepared by an older undistortion (meta.yaml without the current UNDISTORTION_VERSION)
 is prepared again, and its sequence_signals.csv (image statistics of the old images) is removed.
+A sequence whose images are current but whose GT conversion is older (meta.yaml gt_version below
+eval/gt_convert.GT_VERSION of its format, e.g. Bonn before the marker -> camera conversion) gets only
+gt_tum.txt and meta.yaml rewritten: the images, and every run made on them, stay valid (runs need a new
+evaluation against the new gt_tum.txt).
 """
 from __future__ import annotations
 
@@ -156,12 +160,24 @@ def undistort_maps(cal: dict):
     raise ValueError(f"unknown distortion model {cal['model']}")
 
 
-def is_current(out: Path) -> bool:
-    """Prepared completely (meta.yaml is written last) with the current undistortion."""
+def _meta(out: Path) -> dict:
     m = out / "meta.yaml"
-    if not m.exists():
-        return False
-    return (yaml.safe_load(m.read_text()) or {}).get("undistortion_version") == UNDISTORTION_VERSION
+    return (yaml.safe_load(m.read_text()) or {}) if m.exists() else {}
+
+
+def images_current(out: Path) -> bool:
+    """Prepared completely (meta.yaml is written last) with the current undistortion."""
+    return _meta(out).get("undistortion_version") == UNDISTORTION_VERSION
+
+
+def gt_current(out: Path, fmt: str) -> bool:
+    """gt_tum.txt written by the current GT conversion of the format (meta.yaml gt_version, 1 if absent)."""
+    return int(_meta(out).get("gt_version", 1)) == gt_convert.gt_version(fmt)
+
+
+def is_current(out: Path, fmt: str | None = None) -> bool:
+    """Images current and, with fmt, the GT conversion too."""
+    return images_current(out) and (fmt is None or gt_current(out, fmt))
 
 
 def orbslam3_yaml(K, width, height, fps, n_features=1500) -> str:
@@ -212,12 +228,45 @@ def body_to_cam(entry: dict, raw: Path, cal: dict):
     return gt_convert.load_matrix(resolve(raw, spec))
 
 
+def write_gt(entry: dict, raw: Path, cal: dict, out: Path, frames, fps) -> tuple:
+    """gt_tum.txt in the camera frame; returns (trajectory, share of the frames inside the GT time range)."""
+    gt_path = resolve(raw, entry["gt"])
+    traj = gt_convert.convert(entry["format"], gt_path, body_to_cam(entry, raw, cal), fps=float(fps))
+    gt_convert.write_tum(traj, out / "gt_tum.txt")
+    # frames and GT must share a time base, otherwise every evaluation silently fails
+    ts = np.array([t for t, _ in frames])
+    g0, g1 = float(traj.timestamps[0]), float(traj.timestamps[-1])
+    gt_cover = float(np.mean((ts >= g0) & (ts <= g1)))
+    if gt_cover < 0.5:
+        print(f"[warn] {entry['dataset']}/{entry['sequence']}: only {gt_cover:.0%} of the frames lie in the GT time "
+              f"range (frames {ts[0]:.3f}-{ts[-1]:.3f} s, GT {g0:.3f}-{g1:.3f} s): check the time base")
+    return traj, gt_cover
+
+
+def redo_gt(entry: dict, raw: Path, out: Path) -> Path:
+    """Images current, GT conversion old: rewrite gt_tum.txt and the GT keys of meta.yaml only."""
+    meta = _meta(out)
+    if not raw.is_dir():
+        raise FileNotFoundError(f"raw sequence missing: {raw}")
+    frames = list_frames(entry, raw)
+    (out / "meta.yaml").unlink()                       # incomplete until meta.yaml is written again
+    (out / "sequence_signals.csv").unlink(missing_ok=True)
+    traj, gt_cover = write_gt(entry, raw, meta["calibration_in"], out, frames, meta.get("fps", 30))
+    meta.update(entry=entry, gt_poses=int(traj.num_poses), frames_in_gt_range=round(gt_cover, 4),
+                gt_version=gt_convert.gt_version(entry["format"]))
+    (out / "meta.yaml").write_text(yaml.safe_dump(meta, sort_keys=False))
+    print(f"[gt] {out}: gt_tum.txt rewritten (gt_version {meta['gt_version']}), images kept; re-evaluate its runs")
+    return out
+
+
 def prepare(entry: dict, data_root: Path, force: bool = False) -> Path:
     raw = data_root / "raw" / entry["path"]
     out = data_root / "prepared" / entry["dataset"] / entry["sequence"]
-    if is_current(out) and not force:
+    if is_current(out, entry["format"]) and not force:
         print(f"[skip] {out} exists (use --force)")
         return out
+    if images_current(out) and not force:
+        return redo_gt(entry, raw, out)
     if (out / "meta.yaml").exists():
         print(f"[redo] {out}: prepared with an older undistortion, preparing again")
     if not raw.is_dir():
@@ -263,20 +312,12 @@ def prepare(entry: dict, data_root: Path, force: bool = False) -> Path:
         {"width": W, "height": H, "calibration": [float(fx), float(fy), float(cx), float(cy)]}))
     (out / "orbslam3.yaml").write_text(orbslam3_yaml(K_new, W, H, fps))
 
-    gt_path = resolve(raw, entry["gt"])
-    traj = gt_convert.convert(entry["format"], gt_path, body_to_cam(entry, raw, cal), fps=float(fps))
-    gt_convert.write_tum(traj, out / "gt_tum.txt")
-    # frames and GT must share a time base, otherwise every evaluation silently fails
-    ts = np.array([t for t, _ in frames])
-    g0, g1 = float(traj.timestamps[0]), float(traj.timestamps[-1])
-    gt_cover = float(np.mean((ts >= g0) & (ts <= g1)))
-    if gt_cover < 0.5:
-        print(f"[warn] {entry['dataset']}/{entry['sequence']}: only {gt_cover:.0%} of the frames lie in the GT time "
-              f"range (frames {ts[0]:.3f}-{ts[-1]:.3f} s, GT {g0:.3f}-{g1:.3f} s): check the time base")
+    traj, gt_cover = write_gt(entry, raw, cal, out, frames, fps)
 
     (out / "meta.yaml").write_text(yaml.safe_dump({
         "entry": entry, "raw": str(raw), "n_frames": len(frames), "calibration_in": cal,
         "K_out": [float(fx), float(fy), float(cx), float(cy)], "undistortion_version": UNDISTORTION_VERSION,
+        "gt_version": gt_convert.gt_version(entry["format"]),
         "fps": float(fps), "gt_poses": int(traj.num_poses),
         "frames_in_gt_range": round(gt_cover, 4),
     }, sort_keys=False))

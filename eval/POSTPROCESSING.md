@@ -233,6 +233,9 @@ Two figures per run in `eval/plots/` (code: `eval/plots/`, called from `eval.run
 - **Maps that are not drawn:** maps with fewer than 10 keyframes with GT are not aligned and not drawn, and the legend says so.
 - **Gaps and map changes:** lines never cross a map change or a frame without a pose.
 - **Redrawing:** `--plots-only` redraws the figures (`eval/plots/`) without rewriting `frames_eval.csv` or `metrics.json`.
+- **Cause figures:** `cause_*`, `cause_heatmap_*`, `cause_profile_*` (eval/causes/README.md), from the cached
+  per-sequence cause signals `<results root>/signals_v2/<dataset>/<sequence>.csv` (`--cause-signals`); skipped
+  with a note while they do not exist (made by `jobs/causes/submit_causes.sh`), `--no-cause-plots` to skip.
 
 `trajectory_<sequence>_run<n>.png`. The title gives system / dataset / sequence · run and ATE_kf (largest map).
 

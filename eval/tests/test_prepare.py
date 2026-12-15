@@ -20,7 +20,7 @@ def _img(path, w=64, h=48):
     cv2.imwrite(str(path), (np.random.default_rng(0).random((h, w)) * 255).astype(np.uint8))
 
 
-def test_prepare_euroc(tmp_path):
+def test_prepare_euroc(tmp_path, monkeypatch):
     raw = tmp_path / "raw" / "euroc" / "MH_04_difficult" / "mav0"
     ts = [1403636580838555648 + i * 50_000_000 for i in range(3)]
     (raw / "cam0" / "data").mkdir(parents=True)
@@ -59,6 +59,16 @@ def test_prepare_euroc(tmp_path):
     (out / "sequence_signals.csv").write_text("stale\n")
     prep.prepare(entry, tmp_path)
     assert prep.is_current(out) and not (out / "sequence_signals.csv").exists()
+    # GT conversion newer than the preparation (as Bonn gt_version 2): only gt_tum.txt and meta.yaml rewritten
+    img = out / "rgb" / "000000.png"
+    stamp = img.stat().st_mtime_ns
+    (out / "gt_tum.txt").write_text("stale\n")
+    monkeypatch.setattr(prep.gt_convert, "GT_VERSION", {"euroc": 2})
+    assert not prep.is_current(out, "euroc") and prep.images_current(out)
+    prep.prepare(entry, tmp_path)
+    assert prep.is_current(out, "euroc") and yaml.safe_load((out / "meta.yaml").read_text())["gt_version"] == 2
+    assert img.stat().st_mtime_ns == stamp
+    np.testing.assert_allclose(load_tum(out / "gt_tum.txt").positions_xyz[1], [1.1, 0, 0])
 
 
 def test_prepare_rejects_non_square_pixels():

@@ -79,3 +79,18 @@ def test_tum_cli_roundtrip(tmp_path):
     gc.main(["--format", "tum", "--input", str(src), "--output", str(out)])
     t = load_tum(out)
     assert t.num_poses == 1 and t.timestamps[0] == pytest.approx(1305031098.6659)
+
+
+def test_bonn_marker_to_camera(tmp_path):
+    """Bonn GT is the marker pose: camera = T_ROS T T_ROS T_m (identity marker pose -> T_m, T_ROS^2 = I)."""
+    src = tmp_path / "groundtruth.txt"
+    src.write_text("# ground truth trajectory\n1548266469.9 0 0 0 0 0 0 1\n1548266470.0 1 2 3 0 0 0 1\n")
+    t = gc.convert("bonn", src)
+    np.testing.assert_allclose(t.poses_se3[0], gc.BONN_T_M, atol=1e-9)
+    R = gc.BONN_T_M[:3, :3]
+    np.testing.assert_allclose(R @ R.T, np.eye(3), atol=1e-9)        # published T_m is scaled: projected
+    assert np.linalg.det(R) == pytest.approx(1.0) and gc.BONN_T_M_SCALE == pytest.approx(1.059, abs=1e-3)
+    np.testing.assert_allclose(t.positions_xyz[1] - t.positions_xyz[0], [-1, 3, 2], atol=1e-9)  # T_ROS axes
+    assert gc.gt_version("bonn") == 2 and gc.gt_version("tum") == 1
+    with pytest.raises(ValueError):
+        gc.convert("bonn", src, T_body_cam=np.eye(4))
