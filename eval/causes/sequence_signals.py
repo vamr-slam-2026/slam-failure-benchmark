@@ -147,12 +147,12 @@ def interp_sampled(ts: np.ndarray, v: np.ndarray, t: np.ndarray, max_gap: float)
         return out
     k = np.searchsorted(ts, t)
     lo, hi = np.clip(k - 1, 0, len(ts) - 1), np.clip(k, 0, len(ts) - 1)
-    exact = np.isclose(ts[lo], t, atol=1e-6) | np.isclose(ts[hi], t, atol=1e-6)
+    exact = np.isclose(ts[lo], t, atol=1e-6, rtol=0) | np.isclose(ts[hi], t, atol=1e-6, rtol=0)
     inside = (k > 0) & (k < len(ts)) & (ts[hi] - ts[lo] <= max_gap)
     good = inside | exact
     w = np.where(ts[hi] > ts[lo], (t - ts[lo]) / np.where(ts[hi] > ts[lo], ts[hi] - ts[lo], 1), 0.0)
     val = v[lo] + np.clip(w, 0, 1) * (v[hi] - v[lo])
-    val = np.where(np.isclose(ts[hi], t, atol=1e-6), v[hi], val)
+    val = np.where(np.isclose(ts[hi], t, atol=1e-6, rtol=0), v[hi], val)
     out[good] = val[good]
     return out
 
@@ -673,7 +673,7 @@ def run(prepared: Path, out_root: Path, raw: Path | None = None, force: bool = F
     mj.write_text(json.dumps(meta, indent=2, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
     ep = meta["epipolar"]
     print(f"[causes] {ds}/{seq}: {len(df)} frames, epipolar {ep.get('status')} "
-          f"({ep.get('median_px_slow_half', float('nan')):.2f} px), offset {meta.get('gt_time_offset_s', 0) * 1e3:+.0f} ms, "
+          f"({ep.get('median_px_slow_half', float('nan')):.2f} px), offset {round(meta.get('gt_time_offset_s', 0) * 1e3) + 0:+d} ms, "
           f"{meta['wall_time_s']} s -> {csv}")
     return csv
 

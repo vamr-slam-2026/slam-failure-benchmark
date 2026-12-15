@@ -20,6 +20,9 @@ def test_interp_sampled_no_bridging():
     t = np.array([0.5, 1.5, 6.0, 10.0])
     out = ss.interp_sampled(ts, v, t, max_gap=1.5)
     assert out[0] == 0.5 and np.isnan(out[1]) and np.isnan(out[2]) and out[3] == 5.0
+    t0 = 1.4e9                                   # Unix times: no relative tolerance in the "exact" test
+    out2 = ss.interp_sampled(ts + t0, v, t + t0, max_gap=1.5)
+    assert np.allclose(out2, out, equal_nan=True)
 
 
 def test_epipolar_and_triangulation_exact():
