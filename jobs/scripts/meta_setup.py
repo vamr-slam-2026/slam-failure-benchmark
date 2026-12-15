@@ -24,7 +24,20 @@ from pathlib import Path
 
 
 def sha256(p) -> str | None:
-    return hashlib.sha256(Path(p).read_bytes()).hexdigest() if p and Path(p).is_file() else None
+    if not p or not Path(p).is_file():
+        return None
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def undistortion_version(prepared: Path) -> int:
+    """prepare_sequence.py UNDISTORTION_VERSION from <prepared>/meta.yaml; 1 if the field is absent."""
+    p = prepared / "meta.yaml"
+    m = re.search(r"^undistortion_version:\s*(\d+)", p.read_text(), re.M) if p.is_file() else None
+    return int(m.group(1)) if m else 1
 
 
 def gpu_model() -> str | None:
@@ -129,7 +142,8 @@ def main(argv=None):
              input_width=inp.get("width"), input_height=inp.get("height"), input_fx=inp.get("fx"),
              input_fy=inp.get("fy"), input_cx=inp.get("cx"), input_cy=inp.get("cy"),
              undistorted=inp.get("undistorted"), calibrated=inp.get("calibrated"),
-             calib_sha256=sha256(inp.get("calib_file")), frames_sha256=sha256(prepared / "rgb.txt"))
+             calib_sha256=sha256(inp.get("calib_file")), frames_sha256=sha256(prepared / "rgb.txt"),
+             undistortion_version=undistortion_version(prepared))
     if spec:
         m["system_specific"] = spec                 # always last
     Path(p).write_text(json.dumps(m, indent=2) + "\n")

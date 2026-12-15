@@ -36,7 +36,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
-from eval.run_format import GAUGE_LOG_COLUMNS, SYSTEM_EXTRA_COLUMNS, RunWriter, read_frame_list  # noqa: E402
+from eval.run_format import GAUGE_LOG_COLUMNS, SYSTEM_EXTRA_COLUMNS, RunWriter, read_frame_list, sha256_file  # noqa: E402
 
 EXTRA_COLUMNS = SYSTEM_EXTRA_COLUMNS["dpvo"]
 
@@ -231,7 +231,7 @@ def main(argv=None):
                   runtime_s=time.time() - wall0, n_maps_created=1, n_maps_final=1, n_loop_closures=n_lc,
                   n_map_merges=0, n_resets=0, **tot)
     specific = {
-        "system": "dpvo", "weights": weights, "stride": a.stride, "seed": a.seed,
+        "system": "dpvo", "weights": weights, "weights_sha256": sha256_file(weights), "stride": a.stride, "seed": a.seed,
         "n_processed": len(W.processed()), "n_images_sequence": len(frames),
         "init_frame_idx": None if init_counter is None else init_counter * a.stride,
         "init_time_s": None if init_counter is None

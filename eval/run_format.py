@@ -121,11 +121,25 @@ META_RUN_KEYS = ["dataset", "sequence", "system_commit", "bench_commit", "slurm_
 # pinhole intrinsics actually fed to the system; undistorted: images undistorted by
 # prepare_sequence.py; calibrated: the system uses the intrinsics (MASt3R-SLAM: use_calib).
 META_SETUP_KEYS = ["gpu_model", "cpu_model", "n_threads", "input_width", "input_height", "input_fx", "input_fy",
-                   "input_cx", "input_cy", "undistorted", "calibrated", "calib_sha256", "frames_sha256"]
+                   "input_cx", "input_cy", "undistorted", "calibrated", "calib_sha256", "frames_sha256",
+                   "undistortion_version"]
+# undistortion_version: prepare_sequence.py UNDISTORTION_VERSION of the prepared input (meta.yaml); runs whose
+# meta.json has no such key were made on version-1 input (optimal new K, alpha / balance 0)
+UNDISTORTION_VERSION_DEFAULT = 1
 
 TRAJ_FILES = ["traj_final.txt", "traj_online.txt", "traj_kf.txt", "traj_final_maps.csv", "traj_kf_maps.csv",
               "KeyFrameTrajectory.txt", "FrameTrajectory_euroc.txt"]
 RUN_FILES = ["poses_per_image.csv", "meta.json", *TRAJ_FILES]
+
+
+def sha256_file(path, chunk: int = 1 << 20) -> str:
+    """sha256 of a file, read in chunks (model checkpoints of several GB)."""
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(chunk), b""):
+            h.update(block)
+    return h.hexdigest()
 
 
 def state_events(states: list[str], map_ids: list[int], prev_state: str = "NO_IMAGES_YET") -> list[list[str]]:

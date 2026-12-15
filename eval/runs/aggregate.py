@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 
 from eval.run_format import INSTRUMENTED
+from eval.runs.io import undistortion_version
 
 RUN_FIELDS = {
     "ate_final_rmse": "ate.final.largest_map.rmse",
@@ -92,14 +93,15 @@ def collect(root: Path) -> pd.DataFrame:
         row["ok"] = bool(m.get("ok"))
         row |= {k: _get(m, v) for k, v in RUN_FIELDS.items()}
         row["run_dir"] = str(mp.parent.parent)
+        row["undistortion_version"] = undistortion_version(mp.parent.parent)
         runs.append(row)
     return pd.DataFrame(runs)
 
 
 def per_sequence(R: pd.DataFrame) -> pd.DataFrame:
     rows = []
-    for (ds, seq), g in R.groupby(["dataset", "sequence"], sort=True):
-        row = {"dataset": ds, "sequence": seq, "n_runs": len(g), "successful": f"{int(g['ok'].sum())}/{len(g)}"}
+    for (ds, seq, ver), g in R.groupby(["dataset", "sequence", "undistortion_version"], sort=True):
+        row = {"dataset": ds, "sequence": seq, "undistortion_version": int(ver), "n_runs": len(g), "successful": f"{int(g['ok'].sum())}/{len(g)}"}
         ok = g[g["ok"]]
         for k in RUN_FIELDS:
             if k in TEXT_FIELDS:
@@ -117,7 +119,7 @@ def per_sequence(R: pd.DataFrame) -> pd.DataFrame:
 NAMES = {"orbslam3": "ORB-SLAM3", "dpvo": "DPV-SLAM", "mast3r": "MASt3R-SLAM", "droid": "DROID-SLAM"}
 
 
-def to_markdown(S: pd.DataFrame, system: str = "orbslam3") -> str:
+def to_markdown(S: pd.DataFrame, system: str = "orbslam3", version: int | None = None) -> str:
     refined = "ate_refined_rmse" in S and S["ate_refined_rmse"].notna().any()
     cols = ["dataset", "sequence", "successful", "ate_final_rmse", "ate_kf_rmse"] \
         + (["ate_refined_rmse", "sa_ate_kf_rmse", "sa_ate_refined_nonkf_rmse", "sa_ate_interp_nonkf_rmse",
@@ -133,8 +135,9 @@ def to_markdown(S: pd.DataFrame, system: str = "orbslam3") -> str:
         where = "all runs" if len(bad) == len(S) else f"runs without gauge_log.csv (sequences: {', '.join(bad)})"
         note += (f" Online metrics (ate_online_rmse, anch_online_*): DPV-SLAM gauge not corrected for {where};"
                  " not comparable with corrected runs.")
+    vtxt = f" Input preparation: undistortion version {version}." if version is not None else ""
     return (f"{NAMES.get(system, system)}, median over runs (ATE/RPE/scale over successful runs only). ATE: largest final map, "
-            f"Sim(3), traj_final / traj_kf{' / traj_refined' if refined else ''}.{note}"
+            f"Sim(3), traj_final / traj_kf{' / traj_refined' if refined else ''}.{vtxt}{note}"
             + (" sa_*: one Sim(3) fitted on the keyframes of the largest final map, shared by all trajectories"
                " (non-keyframes on a common frame set); anch_*: non-keyframe error relative to the nearest keyframe;"
                " see eval/POSTPROCESSING.md." if refined else "") + f"\n\n" + head + body)
@@ -144,22 +147,32 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--results-root", type=Path, default=Path("results/orbslam3"))
     ap.add_argument("--no-status-plots", action="store_true", help="skip <sequence>/statusRuns.png and scaleRuns.png")
+    ap.add_argument("--undistortion-version", type=int, default=None,
+                    help="summarise runs of this input preparation version only (default: the newest present); "
+                         "versions are never mixed")
     a = ap.parse_args(argv)
     R = collect(a.results_root)
     if R.empty:
         raise SystemExit(f"no eval/metrics.json under {a.results_root}")
+    present = sorted(int(v) for v in R["undistortion_version"].unique())
+    ver = a.undistortion_version if a.undistortion_version is not None else max(present)
+    if len(present) > 1 or ver not in present:
+        print(f"[aggregate] undistortion versions present {present}: summarising version {ver} only")
+    R = R[R["undistortion_version"] == ver]
+    if R.empty:
+        raise SystemExit(f"no runs with undistortion_version {ver} under {a.results_root}")
     R.to_csv(a.results_root / "summary_runs.csv", index=False, float_format="%.6g")
     S = per_sequence(R)
     S.to_csv(a.results_root / "summary.csv", index=False, float_format="%.6g")
     system = str(R["system"].iloc[0]) if "system" in R else a.results_root.name
-    (a.results_root / "summary.md").write_text(to_markdown(S, system))
+    (a.results_root / "summary.md").write_text(to_markdown(S, system, ver))
     print(f"[aggregate] {len(R)} runs, {len(S)} sequences -> {a.results_root}")
     if not a.no_status_plots:
         from eval.plots import status_runs
-        n = sum(status_runs.status_runs(sq, system) is not None for sq in status_runs.sequences(a.results_root))
+        n = sum(status_runs.status_runs(sq, system, ver) is not None for sq in status_runs.sequences(a.results_root))
         print(f"[aggregate] {n} x <sequence>/{status_runs.NAME}")
         from eval.plots import scale_runs
-        n = sum(scale_runs.scale_runs(sq, system) is not None for sq in status_runs.sequences(a.results_root))
+        n = sum(scale_runs.scale_runs(sq, system, ver) is not None for sq in status_runs.sequences(a.results_root))
         print(f"[aggregate] {n} x <sequence>/{scale_runs.NAME}")
 
 

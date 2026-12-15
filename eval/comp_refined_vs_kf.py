@@ -34,6 +34,7 @@ from eval.run_format import raw_dir
 from eval.runs import postprocess
 from eval.runs.aggregate import RUN_FIELDS, _get
 from eval.runs.analysis import align_groups, per_frame_traj
+from eval.runs.io import undistortion_version
 from eval.runs.refined_eval import MIN_ALIGN, map_eval, refined_eval
 
 SUCCESS_COVERAGE = 0.5            # largest final map covers >= this share of the images
@@ -526,6 +527,7 @@ def collect(root: Path) -> pd.DataFrame:
         flat["check_per_frame_ok"] = m["check"]["per_frame"]["ok"]
         flat["check_summary_ok"] = m["check"]["summary"]["ok"]
         flat["run_dir"] = str(mp.parent.parent)
+        flat["undistortion_version"] = undistortion_version(mp.parent.parent)
         rows.append(flat)
     R = pd.DataFrame(rows)
     if not R.empty:
@@ -583,6 +585,10 @@ def aggregate(root: Path, agg: Path, only_successful: bool, plots: bool = True) 
     if R.empty:
         print("[comp] no comp/metrics.json found, no aggregates")
         return
+    ver = int(R["undistortion_version"].max())          # never mix input versions: the newest only
+    if R["undistortion_version"].nunique() > 1:
+        print(f"[comp] undistortion versions {sorted(R['undistortion_version'].unique())}: aggregating version {ver}")
+    R = R[R["undistortion_version"] == ver]
     R.to_csv(agg / "comp_all_runs.csv", index=False, float_format="%.6g")
     P = per_sequence(R, only_successful)
     P.to_csv(agg / "per_sequence_table.csv", index=False, float_format="%.6g")

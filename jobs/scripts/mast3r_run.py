@@ -36,7 +36,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from eval.run_format import SYSTEM_EXTRA_COLUMNS, RunWriter, read_frame_list  # noqa: E402
+from eval.run_format import SYSTEM_EXTRA_COLUMNS, RunWriter, read_frame_list, sha256_file  # noqa: E402
 from frames import read_rgb_list  # noqa: E402
 
 EXTRA_COLUMNS = SYSTEM_EXTRA_COLUMNS["mast3r"]
@@ -245,7 +245,13 @@ def main(argv=None):
                   end_time=datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
                   runtime_s=time.time() - wall0, n_maps_created=1, n_maps_final=1, n_loop_closures=n_lc,
                   n_map_merges=0, n_resets=0, **W.frame_totals())
-    specific = {"system": "mast3r", "subsample": sub, "n_processed": len(W.processed()),
+    # checkpoints main.py loads (mast3r_utils.load_mast3r / load_retriever, relative to mast3r_dir): model,
+    # retrieval model and its codebook, all named after the model
+    ckpts = sorted((mast3r_dir / "checkpoints").glob("MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric*"))
+    if not ckpts:
+        raise SystemExit(f"no MASt3R checkpoints in {mast3r_dir / 'checkpoints'}")
+    specific = {"system": "mast3r", "weights_sha256": {p.name: sha256_file(p) for p in ckpts},
+                "subsample": sub, "n_processed": len(W.processed()),
                 "n_images_sequence": len(frames), **stats,
                 "gpu_peak_mem_mb": torch.cuda.max_memory_allocated() / 2**20,   # main process (tracking)
                 "input": setup,

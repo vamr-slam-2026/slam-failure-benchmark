@@ -149,6 +149,29 @@ def load_run(run_dir, frame_list: list[tuple[str, str]] | None = None) -> Run:
                load_traj(raw / "traj_refined.txt", raw / "traj_refined_maps.csv", t_img), online_gauge)
 
 
+def undistortion_version(run_dir) -> int:
+    """Preparation version of a run's input (meta.json undistortion_version, written by meta_setup.py from
+    the prepared meta.yaml); runs without the key were made on version-1 input."""
+    from eval.run_format import UNDISTORTION_VERSION_DEFAULT
+    p = raw_dir(run_root(run_dir)) / "meta.json"
+    try:
+        v = json.loads(p.read_text()).get("undistortion_version") if p.exists() else None
+    except json.JSONDecodeError:
+        v = None
+    return int(v) if v is not None else UNDISTORTION_VERSION_DEFAULT
+
+
+def one_version(run_dirs, version: int | None = None) -> tuple[list, int | None]:
+    """Runs of one preparation version only (never mix inputs in a summary or a per-sequence figure):
+    `version`, or the newest version among run_dirs. Returns (runs, version)."""
+    run_dirs = list(run_dirs)
+    if not run_dirs:
+        return [], version
+    vs = [undistortion_version(d) for d in run_dirs]
+    v = max(vs) if version is None else version
+    return [d for d, x in zip(run_dirs, vs) if x == v], v
+
+
 def frame_list_from_signals(path: Path) -> list[tuple[str, str]] | None:
     """(timestamp text, image file) per image from a sequence_signals.csv, if it has them."""
     if path is None or not Path(path).exists():

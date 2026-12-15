@@ -92,9 +92,11 @@ def summary(runs: list[dict]) -> pd.DataFrame:
     return pd.concat([S, pd.DataFrame(agg)], ignore_index=True)
 
 
-def scale_runs(seq_dir: Path, system: str | None = None) -> Path | None:
-    """Write <seq_dir>/scaleRuns.png and scale_summary.csv; None if no run has scale_windows.csv."""
-    dirs = sorted((p for p in seq_dir.glob("run_*") if p.is_dir()), key=_run_no)
+def scale_runs(seq_dir: Path, system: str | None = None, version: int | None = None) -> Path | None:
+    """Write <seq_dir>/scaleRuns.png and scale_summary.csv; None if no run has scale_windows.csv. Runs of one
+    undistortion version only (`version`, default the newest present; eval.runs.io.one_version)."""
+    from eval.runs.io import one_version
+    dirs, _ = one_version(sorted((p for p in seq_dir.glob("run_*") if p.is_dir()), key=_run_no), version)
     runs = [_run(r) for r in dirs]
     if not any(d["W"] is not None for d in runs):
         return None

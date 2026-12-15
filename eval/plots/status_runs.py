@@ -71,9 +71,11 @@ def _run_info(run_dir: Path) -> dict:
     return info
 
 
-def status_runs(seq_dir: Path, system: str | None = None) -> Path | None:
-    """Write <seq_dir>/statusRuns.png; None if the sequence has no run folders."""
-    runs = sorted((p for p in seq_dir.glob("run_*") if p.is_dir()), key=_run_no)
+def status_runs(seq_dir: Path, system: str | None = None, version: int | None = None) -> Path | None:
+    """Write <seq_dir>/statusRuns.png; None if the sequence has no run folders. Runs of one undistortion
+    version only (`version`, default the newest present; eval.runs.io.one_version)."""
+    from eval.runs.io import one_version
+    runs, _ = one_version(sorted((p for p in seq_dir.glob("run_*") if p.is_dir()), key=_run_no), version)
     if not runs:
         return None
     infos = [_run_info(r) for r in runs]

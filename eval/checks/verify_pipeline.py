@@ -659,11 +659,39 @@ def section5_static():
     row("5 DPVO code path", "dpvo", "-", "run_one.sh -> dpvo_run.py --prepared -> image_stream(calib.txt); "
         "4-value calib -> no cv2.undistort", "found" if chain else "not found", "PASS" if chain else "FAIL",
         "dpvo_run.py refuses calib.txt with != 4 values or fx/fy off by >= 1 %")
-    sha = "weights_sha256" in dr or "weights_sha256" in (REPO / "jobs" / "scripts" / "meta_setup.py").read_text()
-    row("5 weights_sha256 in meta.json", "dpvo", "-", "written", "written" if sha else
-        "not written (meta.json system_specific.weights holds the path only)", "PASS" if sha else "FAIL",
-        "" if sha else "fix: dpvo_run.py specific['weights_sha256'] = hashlib.sha256(Path(weights).read_bytes())"
-                       ".hexdigest() (same for MASt3R checkpoints)")
+    mr = (REPO / "jobs" / "scripts" / "mast3r_run.py").read_text()
+    ms = (REPO / "jobs" / "scripts" / "meta_setup.py").read_text()
+    code_d = '"weights_sha256": sha256_file(weights)' in dr
+    code_m = '"weights_sha256": {p.name: sha256_file(p) for p in ckpts}' in mr
+    row("5 weights_sha256 written (code)", "dpvo/mast3r", "-", "dpvo_run.py and mast3r_run.py put weights_sha256 "
+        "into meta.json system_specific", f"dpvo_run.py: {code_d}; mast3r_run.py: {code_m}",
+        "PASS" if code_d and code_m else "FAIL")
+    # chunked hashing gives the same digest as hashlib on the whole file
+    from eval.run_format import sha256_file
+    with tempfile.NamedTemporaryFile() as f:
+        blob = os.urandom(3 * (1 << 20) + 17)
+        f.write(blob)
+        f.flush()
+        same = sha256_file(f.name) == hashlib.sha256(blob).hexdigest()
+    row("5 sha256_file (1 MiB chunks) = hashlib", "-", "-", "identical digest", "identical" if same else "DIFFERENT",
+        "PASS" if same else "FAIL")
+    # real runs on version-2 input (cluster): the field must be there
+    metas = []
+    for sysname in ("dpvo", "mast3r"):
+        for f in (REPO / "results").glob(f"**/{sysname}/*/*/run_*/out/meta.json"):
+            m = json.loads(f.read_text())
+            if m.get("undistortion_version") == prep.UNDISTORTION_VERSION:
+                metas.append((sysname, f, bool((m.get("system_specific") or {}).get("weights_sha256"))))
+    if metas:
+        bad = [str(f.relative_to(REPO)) for _, f, ok in metas if not ok]
+        row("5 weights_sha256 in meta.json of version-2 runs", "dpvo/mast3r", "-", "present in every run",
+            f"{len(metas) - len(bad)}/{len(metas)} runs", "PASS" if not bad else "FAIL", ", ".join(bad[:5]))
+    else:
+        row("5 weights_sha256 in meta.json of version-2 runs", "dpvo/mast3r", "-", "present in every run",
+            "no version-2 DPV-SLAM / MASt3R-SLAM runs yet", "SKIPPED", "needs the GPU reruns")
+    ver = "undistortion_version=undistortion_version(prepared)" in ms
+    row("5 undistortion_version in run meta.json (code)", "all", "-", "meta_setup.py copies it from the prepared "
+        "meta.yaml; summaries keep versions apart", f"meta_setup.py: {ver}", "PASS" if ver else "FAIL")
     nan_code = "pose, cm, cmean, ne = None" in dr and "pose is not None, pose" in dr
     hits = []
     for f in sorted((REPO / "results" / "dpvo").glob("*/*/run_1/out/poses_per_image.csv"))[:5]:
