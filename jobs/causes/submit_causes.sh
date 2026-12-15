@@ -27,7 +27,7 @@ root = Path(os.environ["PREPARED_ROOT"])
 for e in prep.load_config():
     if keep and e["dataset"] not in keep:
         continue
-    if prep.is_current(root / e["dataset"] / e["sequence"]):
+    if prep.is_current(root / e["dataset"] / e["sequence"], e["format"]):
         print(e["dataset"], e["sequence"])
 PY
 N=$(wc -l < "$LIST")
