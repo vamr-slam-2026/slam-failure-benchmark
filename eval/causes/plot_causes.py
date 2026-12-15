@@ -272,9 +272,10 @@ def line(ax, t, y, c, label, lw=0.9, **kw):
     return ax.plot(t, y, color=c, lw=lw, label=label, **kw)[0]
 
 
-def legend(ax, handles, loc="upper left"):
-    ax.legend(handles=handles, loc=loc, fontsize=6.5, frameon=True, framealpha=0.85, edgecolor="none",
-              ncol=len(handles), handlelength=1.4, borderaxespad=0.3)
+def legend(ax, handles):
+    """One row above the panel, outside the axes: never on top of the data."""
+    ax.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.0, 1.0), fontsize=6.5, frameon=False,
+              ncol=len(handles), handlelength=1.4, borderaxespad=0.15, columnspacing=1.2)
 
 
 def twin(ax, ylabel):
@@ -337,8 +338,8 @@ def cause_figure(path, t, frame, st, eps, sig, sup, system, smeta, run_dir, ids,
     plt = mpl()
     from eval.plots import scale_drift
     heights = [0.5] + [1.0] * 10
-    fig, axes = plt.subplots(len(heights), 1, figsize=(14, 17), sharex=True,
-                             gridspec_kw={"height_ratios": heights, "hspace": 0.12})
+    fig, axes = plt.subplots(len(heights), 1, figsize=(14, 19), sharex=True,
+                             gridspec_kw={"height_ratios": heights, "hspace": 0.32})
     e_t = edges(t)
     status_strip(axes[0], t, st, eps, e_t)
     gnote, enote = gt_note(smeta), epi_note(smeta)
@@ -369,6 +370,10 @@ def cause_figure(path, t, frame, st, eps, sig, sup, system, smeta, run_dir, ids,
         h2 = line(a2, t, S["rot_parallax_ratio"], C[1], "rotation angle / parallax angle (right)", lw=0.7)
         a2.set_yscale("log")
         a2.axhline(1, color=MUTED, lw=0.6, ls=":")
+        from matplotlib.ticker import NullFormatter
+        for a_ in (ax, a2):
+            a_.yaxis.set_major_formatter(lambda v, _: f"{v:g}")
+            a_.yaxis.set_minor_formatter(NullFormatter())
         legend(ax, [h1, h2])
     else:
         empty(ax, gnote or enote or "no parallax (no triangulated depth)")
@@ -389,6 +394,10 @@ def cause_figure(path, t, frame, st, eps, sig, sup, system, smeta, run_dir, ids,
         h1 = line(ax, t, S["sharpness_rel"], C[0], "sharpness / local running median (±1 s)", lw=0.7)
         h2 = line(ax, t, rel("sharpness"), C[1], "sharpness / sequence median", lw=0.9)
         ax.set_yscale("log")
+        from matplotlib.ticker import FixedLocator, NullFormatter
+        ax.yaxis.set_major_locator(FixedLocator([0.125, 0.25, 0.5, 1, 2, 4, 8, 16]))
+        ax.yaxis.set_major_formatter(lambda v, _: f"{v:g}")
+        ax.yaxis.set_minor_formatter(NullFormatter())
         ax.axhline(1, color=MUTED, lw=0.6, ls=":")
         legend(ax, [h1, h2])
     else:
@@ -602,7 +611,8 @@ def profile_figure(path, P: pd.DataFrame, eps, ids, metrics, ep_src):
         lim = np.nanmax(np.abs(P["median_z"].to_numpy(float))) if P["median_z"].notna().any() else 3
         ax.set_ylim(min(-1.5, -lim * 1.05), max(3.5, lim * 1.05))
         if i == 0:
-            ax.legend(fontsize=7, loc="upper right", frameon=False, ncol=2)
+            ax.legend(fontsize=7, loc="lower right", bbox_to_anchor=(1.0, 1.0), frameon=False, ncol=2,
+                      borderaxespad=0.15)
     fig.suptitle(title_text(ids, metrics) + " · cause profile (positive = worse)", fontsize=10, x=0.01, ha="left")
     fig.text(0.01, 0.0, f"episodes: {ep_src}", fontsize=6.5, color=MUTED)
     fig.tight_layout(rect=(0, 0.02, 1, 0.97))
