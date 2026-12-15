@@ -11,10 +11,17 @@ Writes into <run>/eval/plots/:
 Missing signals (no GT, epipolar gate failed, no depth, no system log) are drawn as empty panels / grey rows with
 a note: every figure has the same layout.
 
-Episodes: from the episode table <sequence dir>/episodes/episodes.csv (eval/episodes/extract_episodes.py) if it
-exists (IDs ep01, ...), otherwise detected here with the same definitions: no online pose (state OK and
-pose_valid) after the first valid pose, gaps joined while the OK phase between them is < MERGE_OK_S, episodes
-with < BLIP_S without pose that recover are dropped; the initialisation is never an episode.
+Episodes of two kinds (both in every figure and in the profile, column 'kind'):
+  tracking loss  from the episode table <sequence dir>/episodes/episodes.csv (eval/episodes/extract_episodes.py)
+                 if it exists (IDs ep01, ...), otherwise detected here with the same definitions: no online pose
+                 (state OK and pose_valid) after the first valid pose, gaps joined while the OK phase between them
+                 is < MERGE_OK_S, episodes with < BLIP_S without pose that recover are dropped; the
+                 initialisation is never an episode. IDs e1, e2, ... when detected here.
+  scale drift    from <run>/eval/scale_windows.csv (eval/plots/scale_drift.py; refined poses, else final):
+                 consecutive valid windows of one segment with |r - 1| > SCALE_BAND, at least SCALE_MIN_WINDOWS
+                 of them or one with |r - 1| > SCALE_STRONG. Start / end = first / last window centre -+ half a
+                 window step: the onset is known to about +-half a window only (windows are 4 s long). IDs s1,
+                 s2, ...; r > 1: the estimate is locally smaller than its map ("shrunk"), r < 1: larger ("grown").
 
 The signals must come from the same preparation as the run (undistortion_version of the signals meta.json ==
 the run's meta.json); --allow-version-mismatch only for local tests.
@@ -43,9 +50,10 @@ MERGE_OK_S, BLIP_S = 2.0, 0.5           # as eval/episodes/extract_episodes.py
 MATCH_TOL_S, MATCH_START_S = 0.0, 1.0   # episode table: same episode if intervals overlap or starts within 1 s
 PRE_S = 2.0                             # profile window before the episode start
 Z_MAX = 3.0
+SCALE_BAND, SCALE_STRONG, SCALE_MIN_WINDOWS = 0.10, 0.25, 2
 TRACK_MIN_INLIERS = 30
 OK_COLOUR, NOPOSE_COLOUR, INIT_COLOUR = "#59a14f", "#e15759", "#bdbdbd"
-EP_SHADE, NAN_GREY = "#e15759", "#c8c8c8"
+EP_SHADE, SCALE_SHADE, NAN_GREY = "#e15759", "#8f5fb0", "#c8c8c8"
 C = ["#4e79a7", "#f28e2b", "#59a14f", "#b07aa1", "#9c755f"]   # fixed categorical order
 
 # heatmap / profile rows: (label, z column)
@@ -140,8 +148,8 @@ def detect_episodes(st: np.ndarray, t: np.ndarray) -> list[dict]:
         no_pose = sum((t[b] if b < n else t[-1] + dt) - t[a] for a, b in gs)
         if recovered and no_pose < BLIP_S:
             continue
-        eps.append({"start": s, "end": e, "t_start": t[s], "t_end": t[e] if recovered else t[-1] + dt,
-                    "recovered": recovered})
+        eps.append({"kind": "tracking_loss", "start": s, "end": e, "t_start": t[s],
+                    "t_end": t[e] if recovered else t[-1] + dt, "recovered": recovered})
     return eps
 
 
@@ -170,6 +178,44 @@ def assign_ids(eps: list[dict], table: Path | None, run_no: int) -> str:
         if best is not None:
             e["id"] = str(best)
     return src
+
+
+def scale_episodes(run_dir: Path, t0_abs: float, t: np.ndarray, sequence: str) -> tuple[list[dict], str]:
+    """Scale-drift episodes from <run>/eval/scale_windows.csv (see the module docstring); (episodes, note)."""
+    from eval.plots import scale_drift
+    W, _ = scale_drift.read(run_dir / "eval")
+    if W is None or W.empty:
+        return [], "no scale_windows.csv"
+    est = "refined" if (W["pose_type"] == "refined").any() else "final"
+    W = W[W["pose_type"] == est].sort_values("t_center").reset_index(drop=True)
+    window, step = scale_drift.window_for(sequence)
+    r = W["r_k"].to_numpy(float)
+    drift = W["valid"].to_numpy(bool) & np.isfinite(r) & (np.abs(r - 1) > SCALE_BAND)
+    groups, cur = [], []
+    for i in range(len(W)):
+        if drift[i] and cur and W.at[i, "segment"] == W.at[cur[-1], "segment"] \
+                and W.at[i, "t_center"] - W.at[cur[-1], "t_center"] <= 1.5 * step:
+            cur.append(i)
+            continue
+        if cur:
+            groups.append(cur)
+        cur = [i] if drift[i] else []
+    if cur:
+        groups.append(cur)
+    eps = []
+    for g in groups:
+        rg = r[g]
+        if len(g) < SCALE_MIN_WINDOWS and np.max(np.abs(rg - 1)) <= SCALE_STRONG:
+            continue
+        a = max(float(W.at[g[0], "t_center"]) - t0_abs - step / 2, 0.0)
+        b = min(float(W.at[g[-1], "t_center"]) - t0_abs + step / 2, float(t[-1]))
+        rm = float(np.exp(np.median(np.log(rg))))
+        eps.append({"kind": "scale_drift", "id": f"s{len(eps) + 1}", "t_start": a, "t_end": b,
+                    "start": int(np.searchsorted(t, a)), "end": int(np.searchsorted(t, b)), "recovered": b < t[-1],
+                    "r_median": rm, "n_windows": len(g), "direction": "shrunk" if rm > 1 else "grown",
+                    "onset_tol": window / 2})
+    return eps, f"scale drift: {est} poses, |r - 1| > {SCALE_BAND:.0%} in >= {SCALE_MIN_WINDOWS} windows " \
+                f"(or > {SCALE_STRONG:.0%} in one)"
 
 
 def support_columns(run, sig: pd.DataFrame) -> pd.DataFrame:
@@ -240,14 +286,24 @@ def twin(ax, ylabel):
 
 
 def status_strip(ax, t, st, eps, e_t):
+    """Top row: online pose / no pose / initialising, tracking-loss IDs. Bottom row: scale-drift episodes."""
     cols = {0: INIT_COLOUR, 1: OK_COLOUR, 2: NOPOSE_COLOUR}
     for a, b, v in runs_of(list(st)):
-        ax.axvspan(e_t[a], e_t[b + 1], color=cols[v], lw=0)
+        ax.axvspan(e_t[a], e_t[b + 1], ymin=0.45, ymax=1.0, color=cols[v], lw=0)
+    ax.axvspan(e_t[0], e_t[-1], ymin=0.0, ymax=0.38, color="#f2f2f2", lw=0)
     for e in eps:
-        ax.text((e["t_start"] + e["t_end"]) / 2, 0.5, e["id"], ha="center", va="center", fontsize=7,
-                color="white", fontweight="bold", transform=ax.get_xaxis_transform(), clip_on=True)
-    ax.set_yticks([])
+        x = (e["t_start"] + e["t_end"]) / 2
+        if e["kind"] == "scale_drift":
+            ax.axvspan(e["t_start"], e["t_end"], ymin=0.0, ymax=0.38, color=SCALE_SHADE, lw=0)
+            ax.text(x, 0.19, e["id"], ha="center", va="center", fontsize=6.5, color="white", fontweight="bold",
+                    clip_on=True)
+        else:
+            ax.text(x, 0.725, e["id"], ha="center", va="center", fontsize=7, color="white", fontweight="bold",
+                    clip_on=True)
     ax.set_ylim(0, 1)
+    ax.set_yticks([0.19, 0.725])
+    ax.set_yticklabels(["scale", "pose"], fontsize=6.5, color=MUTED)
+    ax.tick_params(axis="y", length=0)
     for s in ("left", "right", "top"):
         ax.spines[s].set_visible(False)
 
@@ -255,7 +311,9 @@ def status_strip(ax, t, st, eps, e_t):
 def shade(axes, eps):
     for ax in axes:
         for e in eps:
-            ax.axvspan(e["t_start"], e["t_end"], color=EP_SHADE, alpha=0.13, lw=0, zorder=0)
+            scale = e["kind"] == "scale_drift"
+            ax.axvspan(e["t_start"], e["t_end"], color=SCALE_SHADE if scale else EP_SHADE,
+                       alpha=0.09 if scale else 0.13, lw=0, zorder=0)
 
 
 def frame_axis(ax, t, frame):
@@ -278,7 +336,7 @@ def title_text(ids: dict, metrics: dict) -> str:
 def cause_figure(path, t, frame, st, eps, sig, sup, system, smeta, run_dir, ids, metrics, ep_src, warn):
     plt = mpl()
     from eval.plots import scale_drift
-    heights = [0.35] + [1.0] * 10
+    heights = [0.5] + [1.0] * 10
     fig, axes = plt.subplots(len(heights), 1, figsize=(14, 17), sharex=True,
                              gridspec_kw={"height_ratios": heights, "hspace": 0.12})
     e_t = edges(t)
@@ -415,9 +473,10 @@ def cause_figure(path, t, frame, st, eps, sig, sup, system, smeta, run_dir, ids,
     frame_axis(axes[0], t, frame)
     from matplotlib.patches import Patch
     hs = [Patch(color=OK_COLOUR, label="online pose"), Patch(color=NOPOSE_COLOUR, label="no pose"),
-          Patch(color=INIT_COLOUR, label="initialising"), Patch(color=EP_SHADE, alpha=0.25, label="episode")]
+          Patch(color=INIT_COLOUR, label="initialising"), Patch(color=EP_SHADE, alpha=0.25, label="tracking loss"),
+          Patch(color=SCALE_SHADE, alpha=0.4, label=f"scale drift (|r-1| > {SCALE_BAND:.0%})")]
     fig.suptitle(title_text(ids, metrics), fontsize=10.5, x=0.125, ha="left", y=0.935)
-    fig.legend(handles=hs, loc="upper right", bbox_to_anchor=(0.9, 0.937), ncol=4, fontsize=7, frameon=False)
+    fig.legend(handles=hs, loc="upper right", bbox_to_anchor=(0.9, 0.937), ncol=5, fontsize=7, frameon=False)
     foot = f"episodes: {ep_src}. Signals: {smeta.get('code_version', '?')}, GT time offset " \
            f"{round(1e3 * (smeta.get('gt_time_offset_s') or 0)) + 0:+d} ms, epipolar check " \
            f"{(smeta.get('epipolar') or {}).get('status', '?')}." + (f" {warn}" if warn else "")
@@ -468,9 +527,10 @@ def heatmap_figure(path, t, frame, st, eps, Z: pd.DataFrame, smeta, ids, metrics
                     style="italic")
         ax.axhline(k, color="white", lw=0.6)
     for e in eps:
+        scale = e["kind"] == "scale_drift"
         for x in (e["t_start"], e["t_end"]):
             for a in axes:
-                a.axvline(x, color=INK, lw=0.8)
+                a.axvline(x, color=SCALE_SHADE if scale else INK, lw=0.8, ls="--" if scale else "-")
     ax.set_xlabel("time [s]")
     ax.set_xlim(e_t[0], e_t[-1])
     frame_axis(axes[0], t, frame)
@@ -478,8 +538,8 @@ def heatmap_figure(path, t, frame, st, eps, Z: pd.DataFrame, smeta, ids, metrics
     cb.set_label("robust z, worse side (median / MAD of the sequence)", fontsize=7)
     cb.ax.tick_params(labelsize=7)
     fig.suptitle(title_text(ids, metrics), fontsize=10, x=0.01, ha="left")
-    fig.text(0.01, 0.0, f"grey = not available; z clipped to [0, {Z_MAX:g}]; vertical lines = episode start / end "
-             f"({ep_src})", fontsize=6.5, color=MUTED)
+    fig.text(0.01, 0.0, f"grey = not available; z clipped to [0, {Z_MAX:g}]; vertical lines = episode start / end: "
+             f"tracking loss solid ({ep_src}), scale drift dashed", fontsize=6.5, color=MUTED)
     fig.savefig(path, dpi=110, bbox_inches="tight")
     plt.close(fig)
 
@@ -492,11 +552,13 @@ def profile_table(t, eps, Z: pd.DataFrame) -> pd.DataFrame:
             for lab, c in Z_ROWS:
                 v = Z[c].to_numpy(float)[sel] if c in Z else np.array([])
                 v = v[np.isfinite(v)]
-                rows.append({"episode": e["id"], "t_start_s": round(float(e["t_start"]), 3),
+                rows.append({"episode": e["id"], "kind": e["kind"], "r_median": e.get("r_median"),
+                             "t_start_s": round(float(e["t_start"]), 3),
                              "t_end_s": round(float(e["t_end"]), 3), "recovered": e["recovered"], "window": win,
                              "signal": c.removeprefix("z_"), "label": lab,
                              "median_z": float(np.median(v)) if v.size else np.nan, "n_frames": int(v.size)})
-    cols = ["episode", "t_start_s", "t_end_s", "recovered", "window", "signal", "label", "median_z", "n_frames"]
+    cols = ["episode", "kind", "r_median", "t_start_s", "t_end_s", "recovered", "window", "signal", "label",
+            "median_z", "n_frames"]
     return pd.DataFrame(rows, columns=cols)
 
 
@@ -508,7 +570,7 @@ def profile_figure(path, P: pd.DataFrame, eps, ids, metrics, ep_src):
     labels = [lab for lab, _ in Z_ROWS]
     if not eps:
         ax = axes[0, 0]
-        empty(ax, "no tracking-loss episode in this run (after initialisation)")
+        empty(ax, "no tracking-loss or scale-drift episode in this run")
         ax.set_xticks(x)
         ax.set_xticklabels(labels, rotation=30, ha="right", fontsize=7)
         style(ax, "median z")
@@ -528,8 +590,13 @@ def profile_figure(path, P: pd.DataFrame, eps, ids, metrics, ep_src):
             ax.axhline(yv, color=MUTED, lw=0.5, ls=":")
         ax.set_xticks(x)
         ax.set_xticklabels(labels if i == len(eps) - 1 else [], rotation=30, ha="right", fontsize=7)
-        rec = "recovered" if e["recovered"] else "not recovered"
-        ax.set_title(f"{e['id']}: {e['t_start']:.1f}-{e['t_end']:.1f} s ({rec})", fontsize=8.5, loc="left")
+        if e["kind"] == "scale_drift":
+            what = (f"scale drift, r median {e['r_median']:.2f} ({e['direction']}), {e['n_windows']} windows; "
+                    f"onset ±{e.get('onset_tol', 2):g} s")
+        else:
+            what = "tracking loss, " + ("recovered" if e["recovered"] else "not recovered")
+        ax.set_title(f"{e['id']}: {e['t_start']:.1f}-{e['t_end']:.1f} s ({what})", fontsize=8.5, loc="left",
+                     color=SCALE_SHADE if e["kind"] == "scale_drift" else INK)
         lim = np.nanmax(np.abs(P["median_z"].to_numpy(float))) if P["median_z"].notna().any() else 3
         ax.set_ylim(min(-1.5, -lim * 1.05), max(3.5, lim * 1.05))
         if i == 0:
@@ -563,6 +630,9 @@ def plot_run(run_dir: Path, signals_csv: Path | None = None, episodes_csv: Path 
     eps = detect_episodes(st, t)
     episodes_csv = episodes_csv or seq_dir / "episodes" / "episodes.csv"
     ep_src = assign_ids(eps, episodes_csv, n_run)
+    s_eps, s_note = scale_episodes(run_dir, float(ts[0]), t, sequence)
+    eps = sorted(eps + s_eps, key=lambda e: e["t_start"])
+    ep_src = f"tracking loss: {ep_src}; {s_note}"
     sup = support_columns(run, sig)
     Z = sig[[c for c in sig if c.startswith("z_")]].copy()
     Z["z_support"] = sup["z_support"].to_numpy()
@@ -577,7 +647,9 @@ def plot_run(run_dir: Path, signals_csv: Path | None = None, episodes_csv: Path 
     P = profile_table(t, eps, Z)
     P.to_csv(p4, index=False, float_format="%.4g")
     profile_figure(p3, P, eps, ids, metrics, ep_src)
-    print(f"[causes] {run_dir}: {len(eps)} episode(s) -> {out}/cause_*_{stem}.*")
+    n_s = sum(e["kind"] == "scale_drift" for e in eps)
+    print(f"[causes] {run_dir}: {len(eps) - n_s} tracking-loss + {n_s} scale-drift episode(s) -> "
+          f"{out}/cause_*_{stem}.*")
     return [p1, p2, p3, p4]
 
 

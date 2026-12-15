@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 from scipy.spatial.transform import Rotation
 
 from eval.causes import plot_causes as pc
@@ -65,3 +66,18 @@ def test_episodes_init_blip_merge():
     st = pc.status(_frames(v))
     eps = pc.detect_episodes(st, t)
     assert [(e["start"], e["end"], e["recovered"]) for e in eps] == [(100, 140, True), (190, 200, False)]
+
+
+def test_scale_episodes(tmp_path):
+    """Two drifting windows in a row -> one episode; a single mild one is ignored; a single strong one is kept."""
+    (tmp_path / "eval").mkdir()
+    t0, step = 1000.0, 1.6
+    r = [1.0, 1.15, 1.2, 1.0, 1.12, 1.0, 0.7, 1.0]
+    W = pd.DataFrame({"pose_type": "final", "segment": 0, "t_center": t0 + 2 + step * np.arange(len(r)),
+                      "r_k": r, "valid": 1, "reason": ""})
+    W.to_csv(tmp_path / "eval" / "scale_windows.csv", index=False)
+    t = np.arange(0, 20, 0.05)
+    eps, _ = pc.scale_episodes(tmp_path, t0, t, "x")
+    assert [e["id"] for e in eps] == ["s1", "s2"]
+    assert eps[0]["direction"] == "shrunk" and eps[0]["n_windows"] == 2 and eps[1]["direction"] == "grown"
+    assert eps[0]["t_start"] == pytest.approx(2 + step - step / 2)
