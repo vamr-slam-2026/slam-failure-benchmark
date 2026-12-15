@@ -20,8 +20,12 @@ Signals (NaN where they cannot be computed; z_<signal> = robust z-score, positiv
   image         brightness, brightness_change (|diff| to the previous frame), saturated_pct, black_pct,
                 sharpness (Laplacian variance), sharpness_rel (/ running median +-LOCAL_HALF_S)
   texture       fast_count, grad_mean, feature_coverage (share of the GRID cells with >= 1 FAST corner)
-  dynamics      dynamic_share                 share of matches farther than EPI_THRESH_PX from the epipolar
-                                              line of the GT relative pose (sampled frames, interpolated)
+  dynamics      dynamic_share                 share of matches farther than max(epi_thresh_px, epi_rel x the
+                                              pair's median distance) from the epipolar line of the GT relative
+                                              pose (sampled frames with >= min_matches_dyn matches, interpolated).
+                                              Relative to the pair's own median because on Kinect data (TUM, Bonn)
+                                              GT sync / rolling shutter puts static points several px off their
+                                              lines at fast rotation (fixed 3 px: 22 % "dynamic" on static fr1_desk)
 
 Sampled frames: every k-th frame, k = round(SAMPLE_DT_S * fps) (meta.json 'sample_step'); SIFT once per sampled
 frame, pairs (s_i, s_i+m) for m in PAIR_GAPS. Per anchor: dynamic_share on the smallest gap with a GT baseline
@@ -71,7 +75,9 @@ SETTINGS = {
     "sample_dt_s": 0.25,                  # sampled frames for matching / triangulation
     "pair_gaps": [1, 2, 4],               # in sampled frames
     "sift_features": 1500, "ratio": 0.6, "mutual": True, "max_matches": 600,   # 0.75 / no mutual: ~9 % mismatches
-    "epi_thresh_px": 3.0,                 # dynamic_share threshold
+    "epi_thresh_px": 3.0,                 # dynamic_share threshold: max(epi_thresh_px, epi_rel * pair median)
+    "epi_rel": 3.0,                       # (the pair median is the GT / sync / rolling-shutter noise of the pair)
+    "min_matches_dyn": 40,
     "min_baseline_m": 0.02,
     "min_matches": 20,
     "tri_min_angle_deg": 1.0, "tri_max_reproj_px": 2.0, "tri_min_points": 20,
@@ -523,8 +529,8 @@ def compute(prepared: Path, raw: Path | None = None, s: dict = SETTINGS, log=pri
                     continue
                 R, t = rel_pose(Tw[a], Tw[b])
                 d = epi_dist(x1, x2, K, R, t)
-                if not dyn_done:
-                    dyn[k_i] = float(np.mean(d > s["epi_thresh_px"]))
+                if not dyn_done and len(d) >= s["min_matches_dyn"]:
+                    dyn[k_i] = float(np.mean(d > max(s["epi_thresh_px"], s["epi_rel"] * float(np.median(d)))))
                     dyn_done = True
                     pair_rows.append((a, b, float(np.median(d)), max(rot_speed[a], rot_speed[b])))
                 z, good = triangulate(x1, x2, K, R, t, s)

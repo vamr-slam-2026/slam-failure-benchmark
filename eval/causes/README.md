@@ -47,7 +47,7 @@ Two steps, CPU only:
 | parallax | `scene_depth_m` (median depth of matches triangulated with the GT pose), `parallax_deg` = 2 atan(translation over 1 s / 2 depth), `rot_parallax_ratio` = rotation over 1 s / parallax | parallax low, ratio high |
 | image | `brightness`, `brightness_change` (\|Δ\|), `saturated_pct` (> 250), `black_pct` (< 5), `sharpness` (Laplacian variance), `sharpness_rel` (/ running median ±1 s) | dark, change high, saturated/black high, sharpness low |
 | texture | `fast_count` (FAST, threshold 20), `grad_mean`, `feature_coverage` (share of 8×6 cells with a corner) | low |
-| dynamics | `dynamic_share`: share of matches > 3 px from the GT epipolar line | high |
+| dynamics | `dynamic_share`: share of matches > max(3 px, 3 × the pair's median) from the GT epipolar line, pairs with ≥ 40 matches | high |
 
 z = sign · (x − median) / max(1.4826 MAD, min_scale), on log for sharpness / parallax / ratio and log1p for
 FAST counts; `min_scale` per signal (`Z_SPEC`) keeps near-constant signals (black % is 0 on most frames) from
@@ -57,7 +57,10 @@ Sampled signals (matching, triangulation, dynamic share): every k-th frame, k = 
 (EuRoC 5, TUM 8; `meta.json → sample_step`); SIFT 1500, ratio 0.6 + mutual check, pairs of 1, 2, 4 sampled
 frames; linear interpolation to every frame, never across more than 3 sampled steps. The matcher is strict on
 purpose: with ratio 0.75 and no mutual check ~9 % of the matches on static EuRoC are mismatches, all of which
-count as "dynamic"; with 0.6 + mutual 2-3 %.
+count as "dynamic"; with 0.6 + mutual 2-3 %. The threshold is relative to each pair's median epipolar distance
+because on Kinect data (TUM, Bonn) GT sync and the rolling shutter put static points several px off their lines at
+fast rotation: a fixed 3 px gave a median of 22 % "dynamic" on static fr1_desk and 21 % on fr1_360 (relative: 5-6 %,
+EuRoC unchanged at 2.5 %). On Bonn balloon the outliers of the highest pair sit on the moving person.
 
 ## Episodes
 
