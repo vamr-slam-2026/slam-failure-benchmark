@@ -35,7 +35,7 @@ while IFS=, read -r system dataset sequence _rest; do
     in_list "$dataset" "$DATASETS" || continue
 
     out="$RESULTS_ROOT/$system/$dataset/$sequence"
-    if [[ "$FORCE" != 1 && -f "$out/status.txt" ]] && grep -q '^status=ok$' "$out/status.txt"; then
+    if [[ "$FORCE" != 1 && -f "$out/out/status.txt" ]] && grep -q '^status=ok$' "$out/out/status.txt"; then   # raw output in out/
         n_skip=$((n_skip + 1))
         continue
     fi

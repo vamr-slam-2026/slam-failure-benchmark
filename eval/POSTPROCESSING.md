@@ -9,8 +9,13 @@ Code: `eval/run_format.py` (the format: columns, states, events, meta keys, writ
 
 ## Input
 
-One run folder written by `mono_tum` (vamr fork, see `systems/ORB_SLAM3/CHANGES.md`), by
-`jobs/scripts/dpvo_run.py` or by `jobs/scripts/mast3r_run.py` (forks: `systems/*/CHANGES.md`):
+One run folder `results/<system>/<dataset>/<sequence>/run_<n>/`. Its raw output, the files below
+written by `mono_tum` (vamr fork, see `systems/ORB_SLAM3/CHANGES.md`), by `jobs/scripts/dpvo_run.py`
+or by `jobs/scripts/mast3r_run.py` (forks: `systems/*/CHANGES.md`) plus `status.txt` / `stdout.log`
+from `run_one.sh`, is in `run_<n>/out/`; everything derived (`eval/`, ...) is written next to it in
+`run_<n>/`. The tools take the run folder (`run_<n>/`) and read `run_<n>/out/`
+(`eval.run_format.raw_dir`). Run folders in the old layout (raw files directly in `run_<n>/`):
+`python scripts/migrate_run_layout.py <folder>` moves them (`git mv` for tracked files).
 
 | file | content |
 |---|---|
@@ -271,21 +276,20 @@ trajectory from `dpvo_run.py` / `mast3r_run.py --reference`).
 
 `python -m eval.plot_tracking_loss_signals` regenerates
 `results/orbslam3/euroc/tracking_loss_review/metric_plots/<sequence>/filtered_metrics.png` from the
-EuRoC archives and `poses_per_image.csv`. It plots camera-image brightness and Laplacian variance,
-ORB inliers (a tracking-support proxy for texture), GT quaternion angular speed, GT angular
-acceleration, and a unitless overall-shakiness index. Motion is derived only from
-`state_groundtruth_estimate0/data.csv`; no IMU samples are read. Angular speed comes from
-successive GT orientations and is independent of translation. Angular acceleration is the
-derivative of that GT angular-velocity vector after an 11-sample Savitzky-Golay smoothing at the
-GT cadence; GT linear acceleration is derived from the smoothed GT velocity. These motion signals
-are interpolated to camera timestamps. The shakiness index combines positive, sequence-relative
-robust z-scores of the GT linear- and angular-acceleration magnitudes; it is not a physical unit.
+EuRoC archives and each run's `poses_per_image.csv` (directly in `run_<n>/` or in `run_<n>/out/`).
+It plots camera-image brightness and Laplacian variance, ORB inliers (a tracking-support proxy for
+texture), GT quaternion angular speed and acceleration, then the corresponding ORB-SLAM3 estimates
+below each GT plot. GT motion is derived only from `state_groundtruth_estimate0/data.csv`; no IMU
+samples are read. GT angular acceleration is the derivative of the angular-velocity vector after
+an 11-sample Savitzky-Golay smoothing at the GT cadence. ORB-SLAM3 motion is derived from successive
+online poses; intervals across invalid poses or map changes are omitted.
 
 Signals receive a centered five-frame median. Video windows are shaded orange and logged
 `LOST` / `RECENTLY_LOST` spans red. A star and underline mark the strongest anomaly from the ten
-frames before through the first failing frame, only when it exceeds 2.5 robust deviations from a
-pre-loss baseline. This is a temporal association, not proof that the signal caused tracking loss.
-The event index is updated with the marked signal, run, frame, value, baseline and robust score.
+frames before through the first failing frame, among image, tracking, GT-motion and ORB-SLAM3-motion
+signals, only when it exceeds 2.5 robust deviations from a pre-loss baseline. This is a temporal
+association, not proof that the signal caused tracking loss. The event index is updated with the
+marked signal, run, frame, value, baseline and robust score.
 
 ## Commands
 

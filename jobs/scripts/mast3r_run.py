@@ -70,7 +70,7 @@ def run_mast3r(prepared: Path, raw: Path, config: str, mast3r_dir: Path, subsamp
         Path(cfg).write_text(f"inherit: \"{Path(config).resolve()}\"\ndataset:\n  subsample: {subsample}\n")
     sys.argv = ["main.py", "--dataset", str(prepared), "--config", cfg, "--calib", str(prepared / "mast3r_calib.yaml"),
                 "--no-viz", "--save-as", str(raw / "mast3r_logs")] + (["--vamr-log", str(raw)] if log else [])
-    g = runpy.run_path("main.py", run_name="__main__")   # main.py's module globals after the run
+    g = runpy.run_path(str(Path(mast3r_dir).resolve() / "main.py"), run_name="__main__")   # main.py's module globals after the run
     from mast3r_slam.config import config as eff
     return eff, input_setup(g, prepared)
 

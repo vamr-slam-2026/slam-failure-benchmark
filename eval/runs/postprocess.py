@@ -19,7 +19,7 @@ import numpy as np
 
 from eval.runs import analysis, episodes as ep, plots
 from eval.run_format import read_frame_list
-from eval.runs.io import MATCH_TOL, frame_list_from_signals, load_run, needs_frame_list, read_frames_csv
+from eval.runs.io import MATCH_TOL, frame_list_from_signals, load_run, needs_frame_list, raw_dir, read_frames_csv, run_root
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -90,13 +90,15 @@ def _clean(o):
 
 def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | None = None,
                 make_plots: bool = True) -> dict:
-    meta = json.loads((run_dir / "meta.json").read_text()) if (run_dir / "meta.json").exists() else {}
+    run_dir = run_root(run_dir)
+    raw = raw_dir(run_dir)
+    meta = json.loads((raw / "meta.json").read_text()) if (raw / "meta.json").exists() else {}
     ids = run_ids(run_dir, meta)
     if signals is None and not (prepared and (prepared / "sequence_signals.csv").exists()):
         repo_copy = REPO / "signals" / ids["dataset"] / f"{ids['sequence']}.csv"
         signals = repo_copy if repo_copy.exists() else None
     frame_list = None
-    if needs_frame_list(read_frames_csv(run_dir / "poses_per_image.csv"), meta):   # stride / subsample
+    if needs_frame_list(read_frames_csv(raw / "poses_per_image.csv"), meta):   # stride / subsample
         if prepared is not None and (prepared / "rgb.txt").exists():
             frame_list = read_frame_list(prepared)
         else:

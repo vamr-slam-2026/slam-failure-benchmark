@@ -1,6 +1,6 @@
-"""Plot image, tracking and ground-truth motion signals around EuRoC tracking losses.
+"""Plot image, tracking, ground-truth and ORB-SLAM motion around EuRoC tracking losses.
 
-The motion signals use only EuRoC state_groundtruth_estimate0; IMU measurements are not read.
+Ground-truth motion uses only EuRoC orientations; IMU measurements are not read.
 """
 from __future__ import annotations
 
@@ -34,8 +34,9 @@ PANEL_INFO = {
     "brightness": ("Brightness\nmean gray [0-255]", "#34495e"),
     "inliers": ("ORB inliers\n(texture support)", "#257de0"),
     "rotation": ("Pure rotation\n(GT, deg/s)", "#e67e22"),
+    "orb_rotation": ("Pure rotation\n(ORB-SLAM3, deg/s)", "#d35400"),
     "angular_acceleration": ("Angular accel.\n(GT, rad/s^2)", "#8e44ad"),
-    "shake": ("Overall shake\n(GT index, unitless)", "#c0392c"),
+    "orb_angular_acceleration": ("Angular accel.\n(ORB-SLAM3, rad/s^2)", "#6c3483"),
     "blur": ("Sharpness\n(Laplacian; lower = blur)", "#2a9d8f"),
 }
 
@@ -88,7 +89,7 @@ def _read_camera_frames(zf: zipfile.ZipFile) -> tuple[np.ndarray, list[str], str
     return np.asarray(timestamps), filenames, csv_member.rsplit("data.csv", 1)[0] + "data/"
 
 
-def _read_ground_truth(zf: zipfile.ZipFile) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _read_ground_truth(zf: zipfile.ZipFile) -> tuple[np.ndarray, np.ndarray]:
     member = next(
         (name for name in zf.namelist() if name.endswith("state_groundtruth_estimate0/data.csv")),
         None,
@@ -96,16 +97,15 @@ def _read_ground_truth(zf: zipfile.ZipFile) -> tuple[np.ndarray, np.ndarray, np.
     if member is None:
         raise FileNotFoundError("EuRoC archive has no state_groundtruth_estimate0/data.csv")
     data = _read_numeric_csv(zf, member)
-    if data.shape[1] < 11:
-        raise ValueError(f"Ground truth needs timestamp, pose and velocity columns: {member}")
+    if data.shape[1] < 8:
+        raise ValueError(f"Ground truth needs timestamp and pose columns: {member}")
     order = np.argsort(data[:, 0], kind="stable")
     data = data[order]
     _, first = np.unique(data[:, 0], return_index=True)
     data = data[first]
     t = data[:, 0] * 1e-9
     q_xyzw = data[:, [5, 6, 7, 4]]
-    velocity_world = data[:, 8:11]
-    return t, q_xyzw, velocity_world
+    return t, q_xyzw
 
 
 def _interp(t_source: np.ndarray, values: np.ndarray, t_query: np.ndarray) -> np.ndarray:
@@ -122,26 +122,12 @@ def _smooth_vectors(values: np.ndarray, window: int = 11) -> np.ndarray:
     return savgol_filter(values, width, polyorder=2, axis=0, mode="interp")
 
 
-def _robust_z(values: np.ndarray) -> np.ndarray:
-    finite = values[np.isfinite(values)]
-    if not finite.size:
-        return np.full(values.shape, np.nan)
-    median = np.median(finite)
-    scale = 1.4826 * np.median(np.abs(finite - median))
-    if scale <= np.finfo(float).eps:
-        scale = np.std(finite)
-    if scale <= np.finfo(float).eps:
-        return np.zeros(values.shape, dtype=float)
-    return (values - median) / scale
-
-
 def gt_motion_signals(
     t_gt: np.ndarray,
     q_xyzw: np.ndarray,
-    velocity_world: np.ndarray,
     t_camera: np.ndarray,
 ) -> dict[str, np.ndarray]:
-    """Derive translation-independent rotation and GT acceleration signals at camera times."""
+    """Derive translation-independent GT rotation signals at camera times."""
     rotations = Rotation.from_quat(q_xyzw)
     dt = np.diff(t_gt)
     if not len(dt) or np.any(dt <= 0):
@@ -153,23 +139,14 @@ def gt_motion_signals(
     omega_world = _smooth_vectors(omega_world)
     angular_acceleration = np.gradient(omega_world, t_mid, axis=0)
 
-    velocity_smooth = _smooth_vectors(velocity_world)
-    linear_acceleration = np.gradient(velocity_smooth, t_gt, axis=0)
     angular_speed_dps = np.degrees(np.linalg.norm(omega_world, axis=1))
     angular_acceleration_norm = np.linalg.norm(angular_acceleration, axis=1)
-    linear_acceleration_norm = np.linalg.norm(linear_acceleration, axis=1)
 
     rotation_camera = _interp(t_mid, angular_speed_dps, t_camera)
     alpha_camera = _interp(t_mid, angular_acceleration_norm, t_camera)
-    linear_accel_camera = _interp(t_gt, linear_acceleration_norm, t_camera)
-    shake = np.hypot(
-        np.maximum(_robust_z(linear_accel_camera), 0.0),
-        np.maximum(_robust_z(alpha_camera), 0.0),
-    )
     return {
         "rotation": rotation_camera,
         "angular_acceleration": alpha_camera,
-        "shake": shake,
     }
 
 
@@ -190,10 +167,18 @@ def _image_signals(zf: zipfile.ZipFile, image_dir: str, filenames: list[str]) ->
     return {"brightness": brightness, "blur": sharpness}
 
 
+def _run_pose_files(sequence_dir: Path):
+    for run_dir in sorted(sequence_dir.glob("run_*")):
+        path = run_dir / "out" / "poses_per_image.csv"
+        if not path.is_file():
+            path = run_dir / "poses_per_image.csv"
+        if path.is_file():
+            yield run_dir.name, path
+
+
 def _load_inliers(sequence_dir: Path, n_frames: int) -> dict[str, np.ndarray]:
     result = {}
-    for path in sorted(sequence_dir.glob("run_*/poses_per_image.csv")):
-        run = path.parent.name
+    for run, path in _run_pose_files(sequence_dir):
         values = np.full(n_frames, np.nan)
         with path.open(newline="", encoding="utf-8") as file:
             reader = csv.DictReader(file)
@@ -210,6 +195,70 @@ def _load_inliers(sequence_dir: Path, n_frames: int) -> dict[str, np.ndarray]:
     return result
 
 
+def _orb_motion_signals(
+    timestamps: np.ndarray,
+    q_xyzw: np.ndarray,
+    pose_valid: np.ndarray,
+    map_ids: np.ndarray,
+) -> dict[str, np.ndarray]:
+    """Derive ORB-SLAM angular motion, omitting invalid-frame and map-change gaps."""
+    n_frames = len(timestamps)
+    omega = np.full((n_frames, 3), np.nan)
+    t_mid = np.full(n_frames, np.nan)
+    for frame in range(1, n_frames):
+        if not (pose_valid[frame - 1] and pose_valid[frame]):
+            continue
+        if map_ids[frame - 1] != map_ids[frame]:
+            continue
+        dt = timestamps[frame] - timestamps[frame - 1]
+        if not np.isfinite(dt) or dt <= 0:
+            continue
+        previous = Rotation.from_quat(q_xyzw[frame - 1])
+        current = Rotation.from_quat(q_xyzw[frame])
+        omega[frame] = ((current * previous.inv()).as_rotvec()) / dt
+        t_mid[frame] = (timestamps[frame - 1] + timestamps[frame]) * 0.5
+
+    angular_speed = np.degrees(np.linalg.norm(omega, axis=1))
+    angular_acceleration = np.full(n_frames, np.nan)
+    valid_samples = np.flatnonzero(np.isfinite(angular_speed))
+    if valid_samples.size:
+        groups = np.split(valid_samples, np.flatnonzero(np.diff(valid_samples) > 1) + 1)
+        for group in groups:
+            if len(group) >= 2:
+                alpha = np.gradient(omega[group], t_mid[group], axis=0)
+                angular_acceleration[group] = np.linalg.norm(alpha, axis=1)
+    return {
+        "orb_rotation": angular_speed,
+        "orb_angular_acceleration": angular_acceleration,
+    }
+
+
+def _load_orb_motion(sequence_dir: Path, n_frames: int) -> dict[str, dict[str, np.ndarray]]:
+    result = {}
+    for run, path in _run_pose_files(sequence_dir):
+        timestamps = np.full(n_frames, np.nan)
+        q_xyzw = np.full((n_frames, 4), np.nan)
+        pose_valid = np.zeros(n_frames, dtype=bool)
+        map_ids = np.full(n_frames, -1, dtype=int)
+        with path.open(newline="", encoding="utf-8") as file:
+            reader = csv.DictReader(file)
+            for row in reader:
+                frame = int(row["frame_idx"])
+                if not 0 <= frame < n_frames or row.get("pose_valid") != "1":
+                    continue
+                try:
+                    timestamps[frame] = float(row["timestamp"])
+                    q_xyzw[frame] = [float(row[key]) for key in ("qx", "qy", "qz", "qw")]
+                    map_ids[frame] = int(row["map_id"])
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(f"Invalid ORB-SLAM pose in {path} at frame {frame}") from exc
+                if not np.isfinite(timestamps[frame]) or not np.isfinite(q_xyzw[frame]).all():
+                    raise ValueError(f"Non-finite ORB-SLAM pose in {path} at frame {frame}")
+                pose_valid[frame] = True
+        result[run] = _orb_motion_signals(timestamps, q_xyzw, pose_valid, map_ids)
+    return result
+
+
 def _median_filter(values: np.ndarray, width: int = MEDIAN_WIDTH) -> np.ndarray:
     out = np.full(values.shape, np.nan)
     radius = width // 2
@@ -219,6 +268,17 @@ def _median_filter(values: np.ndarray, width: int = MEDIAN_WIDTH) -> np.ndarray:
         if finite.size:
             out[i] = np.median(finite)
     return out
+
+
+def _median_filter_segments(values: np.ndarray, width: int = MEDIAN_WIDTH) -> np.ndarray:
+    filtered = np.full(values.shape, np.nan)
+    valid = np.flatnonzero(np.isfinite(values))
+    if not valid.size:
+        return filtered
+    groups = np.split(valid, np.flatnonzero(np.diff(valid) > 1) + 1)
+    for group in groups:
+        filtered[group] = _median_filter(values[group], width)
+    return filtered
 
 
 def _parse_run_frames(value: str) -> dict[str, int]:
@@ -236,22 +296,33 @@ def _robust_scale(baseline: np.ndarray, floor: float) -> float:
     return max(1.4826 * mad, floor)
 
 
-def _candidate_for_event(event: dict, signals: dict, inliers: dict) -> dict:
+def _candidate_for_event(
+    event: dict,
+    signals: dict,
+    inliers: dict,
+    orb_motion: dict | None = None,
+) -> dict:
     starts = _parse_run_frames(event.get("bad_start_by_run", ""))
     candidates = []
     n = len(signals["brightness"])
+    orb_motion = orb_motion or {}
     settings = [
-        ("brightness", None, "absolute", 1.0, "Brightness"),
-        ("rotation", None, "high", 1.0, "GT pure rotation"),
-        ("angular_acceleration", None, "high", 0.1, "GT angular acceleration"),
-        ("shake", None, "high", 0.1, "GT overall shakiness"),
-        ("blur", None, "low", 1.0, "Image sharpness"),
+        ("brightness", "absolute", 1.0, "Brightness"),
+        ("rotation", "high", 1.0, "GT pure rotation"),
+        ("orb_rotation", "high", 1.0, "ORB-SLAM3 pure rotation"),
+        ("angular_acceleration", "high", 0.1, "GT angular acceleration"),
+        ("orb_angular_acceleration", "high", 0.1, "ORB-SLAM3 angular acceleration"),
+        ("blur", "low", 1.0, "Image sharpness"),
     ]
     for run, start in starts.items():
         left, right = max(0, start - 10), min(n, start + 1)
         base_left, base_right = max(0, start - 35), max(0, start - 10)
-        for metric, _, direction, floor, label in settings:
-            values = signals[metric]
+        for metric, direction, floor, label in settings:
+            values = signals.get(metric)
+            if values is None:
+                values = orb_motion.get(run, {}).get(metric)
+            if values is None:
+                continue
             baseline_values = values[base_left:base_right]
             window_values = values[left:right]
             if np.isfinite(baseline_values).sum() < 5 or not np.isfinite(window_values).any():
@@ -320,13 +391,21 @@ def _event_code(event_id: str) -> str:
     return event_id.rsplit("-", 1)[-1]
 
 
-def _plot_sequence(sequence: str, x: np.ndarray, signals: dict, inliers: dict, events: list[dict], output: Path):
+def _plot_sequence(
+    sequence: str,
+    x: np.ndarray,
+    signals: dict,
+    inliers: dict,
+    orb_motion: dict,
+    events: list[dict],
+    output: Path,
+):
     plt = _mpl()
     panels = list(PANEL_INFO)
     fig, axes = plt.subplots(
         len(panels),
         1,
-        figsize=(15, 13),
+        figsize=(15, 16),
         sharex=True,
         gridspec_kw={"hspace": 0.35},
     )
@@ -334,11 +413,16 @@ def _plot_sequence(sequence: str, x: np.ndarray, signals: dict, inliers: dict, e
     axes_by_name = dict(zip(panels, axes))
     filtered = {name: _median_filter(values) for name, values in signals.items()}
     filtered_inliers = {run: _median_filter(values) for run, values in inliers.items()}
+    filtered_orb_motion = {
+        run: {name: _median_filter_segments(values) for name, values in metrics.items()}
+        for run, metrics in orb_motion.items()
+    }
 
     for ax, name in zip(axes, panels):
         title, color = PANEL_INFO[name]
-        if name == "inliers":
-            for run, values in filtered_inliers.items():
+        if name in ("inliers", "orb_rotation", "orb_angular_acceleration"):
+            for run in sorted(inliers if name == "inliers" else orb_motion):
+                values = filtered_inliers[run] if name == "inliers" else filtered_orb_motion[run][name]
                 ax.plot(x, values, lw=0.8, alpha=0.85, label=run)
             ax.legend(loc="upper right", fontsize=7, ncol=5, frameon=False)
         else:
@@ -383,7 +467,7 @@ def _plot_sequence(sequence: str, x: np.ndarray, signals: dict, inliers: dict, e
             )
 
     fig.suptitle(
-        f"{sequence}: tracking-loss signals (GT motion, no IMU)",
+        f"{sequence}: tracking-loss signals (GT + ORB-SLAM3 motion, no IMU)",
         x=0.01,
         ha="left",
         fontsize=12,
@@ -393,9 +477,8 @@ def _plot_sequence(sequence: str, x: np.ndarray, signals: dict, inliers: dict, e
         0.01,
         0.955,
         "5-frame centered median. Orange = extracted video; red = logged LOST / RECENTLY_LOST. "
-        "Star + underline = strongest pre-loss anomaly (>2.5 robust sigma), through the first bad frame; "
-        "not proof of cause. "
-        "Shake combines positive robust z-scores of GT linear and angular acceleration.",
+        "\nStar + underline = strongest pre-loss anomaly (>2.5 robust sigma), through the first bad frame; "
+        "not proof of cause. ORB-SLAM3 motion uses consecutive valid poses within one map; gaps are omitted.",
         fontsize=8,
         color="#555555",
     )
@@ -409,13 +492,14 @@ def _plot_sequence(sequence: str, x: np.ndarray, signals: dict, inliers: dict, e
 def _sequence_data(archive: Path, sequence_dir: Path):
     with zipfile.ZipFile(archive) as zf:
         t_camera, filenames, image_dir = _read_camera_frames(zf)
-        t_gt, q_xyzw, velocity_world = _read_ground_truth(zf)
+        t_gt, q_xyzw = _read_ground_truth(zf)
         signals = _image_signals(zf, image_dir, filenames)
-    signals.update(gt_motion_signals(t_gt, q_xyzw, velocity_world, t_camera))
+    signals.update(gt_motion_signals(t_gt, q_xyzw, t_camera))
     inliers = _load_inliers(sequence_dir, len(t_camera))
     if not inliers:
         raise FileNotFoundError(f"No run */poses_per_image.csv files for {sequence_dir}")
-    return t_camera, signals, inliers
+    orb_motion = _load_orb_motion(sequence_dir, len(t_camera))
+    return t_camera, signals, inliers, orb_motion
 
 
 def _write_index(path: Path, rows: list[dict], candidates: dict[str, dict]):
@@ -471,14 +555,18 @@ def main(argv=None):
             raise FileNotFoundError(f"EuRoC archive not found: {archive}")
         sequence_dir = args.results_root / sequence
         print(f"{sequence}: reading GT and cam0 images from {archive}")
-        t_camera, raw_signals, inliers = _sequence_data(archive, sequence_dir)
-        filtered_signals = {
-            name: _median_filter(raw_signals[name]) for name in PANEL_INFO if name != "inliers"
-        }
+        t_camera, raw_signals, inliers, orb_motion = _sequence_data(archive, sequence_dir)
+        filtered_signals = {name: _median_filter(raw_signals[name]) for name in raw_signals}
         filtered_inliers = {run: _median_filter(values) for run, values in inliers.items()}
+        filtered_orb_motion = {
+            run: {name: _median_filter_segments(values) for name, values in metrics.items()}
+            for run, metrics in orb_motion.items()
+        }
         sequence_events = [row for row in rows if row["sequence"] == sequence]
         for event in sequence_events:
-            candidate = _candidate_for_event(event, filtered_signals, filtered_inliers)
+            candidate = _candidate_for_event(
+                event, filtered_signals, filtered_inliers, filtered_orb_motion
+            )
             event["_candidate"] = candidate
             candidates[event["event_id"]] = candidate
         output = (
@@ -488,7 +576,15 @@ def main(argv=None):
             / sequence
             / "filtered_metrics.png"
         )
-        _plot_sequence(sequence, np.arange(len(t_camera)), raw_signals, inliers, sequence_events, output)
+        _plot_sequence(
+            sequence,
+            np.arange(len(t_camera)),
+            raw_signals,
+            inliers,
+            orb_motion,
+            sequence_events,
+            output,
+        )
         print(f"  wrote {output}; {len(sequence_events)} event(s)")
 
     _write_index(index, rows, candidates)

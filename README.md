@@ -17,7 +17,7 @@ Forks live in `systems/` (git submodules, `vamr` branch). All trajectories use T
 | `eval/` | generic evaluation from a TUM trajectory (ATE/RPE/coverage, RPE timeline, spike frame export, aggregation) |
 | `eval/runs/`, `eval/sequence_signals.py` | ORB-SLAM3 post-processing (per-frame table, metrics, episodes, figures): see `eval/POSTPROCESSING.md` |
 | `signals/<dataset>/<sequence>.csv` | per-sequence signals (GT motion, image statistics), copies of `<prepared>/sequence_signals.csv` |
-| `results/<system>/<dataset>/<sequence>/run_<n>/` | run outputs and evaluation; `results/old/` holds the runs of the previous pipeline |
+| `results/<system>/<dataset>/<sequence>/run_<n>/` | one run: raw output of the system in `out/`, evaluation in `eval/` (and `comp/`); `results/old/` holds the runs of the previous pipeline |
 
 ## Pipeline overview
 
@@ -106,7 +106,7 @@ depends on the system:
 
 | system | what runs | outputs in the run folder |
 |---|---|---|
-| `orbslam3` | `systems/ORB_SLAM3/Examples/Monocular/mono_tum --vocab --settings <prepared>/orbslam3.yaml --sequence_dir <prepared> --output_dir <run> --no_viewer`. Frames are fed at the camera rate, so a run takes about as long as the sequence. | `poses_per_image.csv` (per image: state, map id, online pose, keyframe flag, feature/match/inlier counts, track time, events), `traj_final.txt` + `traj_final_maps.csv` (all frames, all maps, after loop closing/BA), `traj_kf.txt` + `traj_kf_maps.csv` (keyframes), `meta.json` (totals; `run_one.sh` adds dataset, commits, settings hash, run id), `stdout.log`, ORB-SLAM3's own `KeyFrameTrajectory.txt` / `FrameTrajectory_euroc.txt`. With `ORB_REFINE=1` (`mono_tum --refine`, `ORB_REFINE_ARGS` e.g. `--refine_min_inliers 30`): every frame refined against the final map after the run, `traj_refined.txt` + `traj_refined_maps.csv`, refine columns appended to `poses_per_image.csv`, `refinement` block in `meta.json` (`eval/POSTPROCESSING.md`). Details: `systems/ORB_SLAM3/CHANGES.md`. |
+| `orbslam3` | `systems/ORB_SLAM3/Examples/Monocular/mono_tum --vocab --settings <prepared>/orbslam3.yaml --sequence_dir <prepared> --output_dir <run>/out --no_viewer`. Frames are fed at the camera rate, so a run takes about as long as the sequence. | `poses_per_image.csv` (per image: state, map id, online pose, keyframe flag, feature/match/inlier counts, track time, events), `traj_final.txt` + `traj_final_maps.csv` (all frames, all maps, after loop closing/BA), `traj_kf.txt` + `traj_kf_maps.csv` (keyframes), `meta.json` (totals; `run_one.sh` adds dataset, commits, settings hash, run id), `stdout.log`, ORB-SLAM3's own `KeyFrameTrajectory.txt` / `FrameTrajectory_euroc.txt`. With `ORB_REFINE=1` (`mono_tum --refine`, `ORB_REFINE_ARGS` e.g. `--refine_min_inliers 30`): every frame refined against the final map after the run, `traj_refined.txt` + `traj_refined_maps.csv`, refine columns appended to `poses_per_image.csv`, `refinement` block in `meta.json` (`eval/POSTPROCESSING.md`). Details: `systems/ORB_SLAM3/CHANGES.md`. |
 | `droid` | `jobs/scripts/droid_run.py` (env `droidenv`): streams `rgb.txt` with `calib.txt` through DROID-SLAM (`DROID_STRIDE`, default 1) | `traj.txt` (TUM, every processed frame, dataset timestamps), `log.txt` |
 | `mast3r` | `jobs/scripts/mast3r_run.py` (env `mast3r-slam`): runs the fork's `main.py --vamr-log` with a loader for `rgb.txt` and `mast3r_calib.yaml`; config `MAST3R_CONFIG` (default `config/eval_calib.yaml`: single thread, subsample 2), `MAST3R_SUBSAMPLE` | same files as `orbslam3` plus `traj_online.txt`, `T_CkCf.csv`, `loop_closures.csv`; `stdout.log`. Mapping: `eval/POSTPROCESSING.md` |
 | `dpvo` | `jobs/scripts/dpvo_run.py` (env `dpvo`): DPVO's `demo.run` loop with the fork's logging hooks; `DPVO_OPTS` (default `LOOP_CLOSURE True`, DPV-SLAM), `DPVO_STRIDE` (default 1), seed `RUN_ID - 1` | same files as `orbslam3` plus `traj_online.txt`, `loop_closures.csv`; `stdout.log` |
@@ -182,11 +182,12 @@ results/
   orbslam3/
     summary.csv  summary.md  summary_runs.csv  episode_labels.csv
     <dataset>/<sequence>/run_<n>/
-      status.txt  meta.json  stdout.log  poses_per_image.csv  traj_final.txt ...
+      out/   raw output of the run: status.txt  meta.json  stdout.log  poses_per_image.csv  traj_final.txt ...
       eval/  frames_eval.csv  metrics.json  episodes.csv  timeline.png  trajectory.png  ate.png
   <droid|mast3r|dpvo>/<dataset>/<sequence>/run_<n>/
-      status.txt  log.txt  traj.txt  results.json  timeline.csv ...
-  old/   runs of the previous pipeline (eval.evaluate + eval.run_summary)
+      out/   status.txt  log.txt  traj.txt ...
+      results.json  timeline.csv ...   (eval.evaluate, not instrumented systems)
+  old/   runs of the previous pipeline (eval.evaluate + eval.run_summary), same layout (raw files in out/)
 signals/<dataset>/<sequence>.csv
 ```
 
