@@ -318,9 +318,9 @@ def cause_figure(path, t, frame, st, eps, sig, sup, system, smeta, run_dir, ids,
     ax = axes[3]
     style(ax, "angular accel.\n[rad/s²]")
     if has(S, ["gt_alpha_radps2"]):
-        h1 = line(ax, t, S["gt_alpha_radps2"], C[3], "GT angular acceleration [rad/s²]")
+        h1 = line(ax, t, S["gt_alpha_radps2"], C[0], "GT angular acceleration [rad/s²]", lw=0.7)
         a2 = twin(ax, "shake index")
-        h2 = line(a2, t, S["shake_index"], C[4], "shake index (right)", lw=0.7)
+        h2 = line(a2, t, S["shake_index"], C[1], "shake index (right)", lw=0.9)
         legend(ax, [h1, h2])
     else:
         empty(ax, gnote or "no GT at the image times")
@@ -416,12 +416,12 @@ def cause_figure(path, t, frame, st, eps, sig, sup, system, smeta, run_dir, ids,
     from matplotlib.patches import Patch
     hs = [Patch(color=OK_COLOUR, label="online pose"), Patch(color=NOPOSE_COLOUR, label="no pose"),
           Patch(color=INIT_COLOUR, label="initialising"), Patch(color=EP_SHADE, alpha=0.25, label="episode")]
-    axes[0].legend(handles=hs, loc="lower right", bbox_to_anchor=(1.0, 1.9), ncol=4, fontsize=7, frameon=False)
-    fig.suptitle(title_text(ids, metrics), fontsize=10.5, x=0.01, ha="left", y=0.995)
+    fig.suptitle(title_text(ids, metrics), fontsize=10.5, x=0.125, ha="left", y=0.935)
+    fig.legend(handles=hs, loc="upper right", bbox_to_anchor=(0.9, 0.937), ncol=4, fontsize=7, frameon=False)
     foot = f"episodes: {ep_src}. Signals: {smeta.get('code_version', '?')}, GT time offset " \
-           f"{1e3 * (smeta.get('gt_time_offset_s') or 0):+.0f} ms, epipolar check " \
+           f"{round(1e3 * (smeta.get('gt_time_offset_s') or 0)) + 0:+d} ms, epipolar check " \
            f"{(smeta.get('epipolar') or {}).get('status', '?')}." + (f" {warn}" if warn else "")
-    fig.text(0.01, 0.003, foot, fontsize=6.5, color=MUTED)
+    fig.text(0.125, 0.085, foot, fontsize=6.5, color=MUTED)
     fig.savefig(path, dpi=110, bbox_inches="tight")
     plt.close(fig)
 
