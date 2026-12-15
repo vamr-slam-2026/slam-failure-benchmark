@@ -108,3 +108,5 @@ def test_episodes_runs_has_group_id(tmp_path):
     assert er[["run", "start", "episode", "blip"]].values.tolist() == [[1, 100, "ep01", False], [1, 240, "", True],
                                                                        [2, 102, "ep01", False]]
     assert [r["episode"] for r in res["rows"]] == ["ep01"]
+    assert er[["t_start", "duration"]].values.tolist()[0] == [5.0, 2.0]
+    assert (er[["t_start", "t_end", "duration", "no_pose"]].map(lambda v: round(v, 3) == v)).all().all()

@@ -339,6 +339,7 @@ def write_sequence(res: dict, out_dir: Path) -> None:
     cols = ["run", "episode", "undistortion_version", "start", "end", "t_start", "t_end", "duration", "no_pose", "n_gaps",
             "recovered", "outcome", "last_valid", "gaps", "blip"]
     er = pd.DataFrame(rows).reindex(columns=cols)
+    er[["t_start", "t_end", "duration", "no_pose"]] = er[["t_start", "t_end", "duration", "no_pose"]].round(3)
     er["warning"] = res["warning"]
     er.to_csv(out_dir / "episodes_runs.csv", index=False)
     (out_dir / "clips.json").write_text(json.dumps({"clips": res["clips"], "warning": res["warning"]}, indent=1))
