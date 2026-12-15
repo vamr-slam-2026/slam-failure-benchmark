@@ -1,0 +1,2288 @@
+{
+  "date": "2026-12-15",
+  "args": {
+    "static_only": true,
+    "data_root": "/tmp/claude-1002/s/165591925180/scratchpad/vdata",
+    "sequences": [
+      "euroc/V2_02_medium",
+      "euroc/MH_01_easy",
+      "euroc/V1_01_easy",
+      "tum/fr1_desk",
+      "tum/fr1_floor",
+      "tum/fr1_room"
+    ],
+    "out": "results/checks",
+    "work": null,
+    "skip_prepare": false,
+    "skip_orb": false,
+    "orb_runs": 5,
+    "orb_sequences": [
+      "tum/fr1_desk",
+      "tum/fr1_floor",
+      "euroc/V2_02_medium"
+    ],
+    "pixel_frames": null,
+    "jobs": 8
+  },
+  "sequences": [
+    "euroc/V2_02_medium",
+    "euroc/MH_01_easy",
+    "euroc/V1_01_easy",
+    "tum/fr1_desk",
+    "tum/fr1_floor",
+    "tum/fr1_room"
+  ],
+  "missing": [
+    "tum fr2 (any)",
+    "tum fr3 (any)",
+    "uzhfpv (fisheye)",
+    "eth3d",
+    "lamaria",
+    "bonn"
+  ],
+  "rows": [
+    {
+      "check": "data available",
+      "system": "-",
+      "sequence": "tum fr2 (any)",
+      "expected": "raw sequence on the data disk",
+      "measured": "missing",
+      "status": "SKIPPED",
+      "note": "dataset not on the SSD"
+    },
+    {
+      "check": "data available",
+      "system": "-",
+      "sequence": "tum fr3 (any)",
+      "expected": "raw sequence on the data disk",
+      "measured": "missing",
+      "status": "SKIPPED",
+      "note": "dataset not on the SSD"
+    },
+    {
+      "check": "data available",
+      "system": "-",
+      "sequence": "uzhfpv (fisheye)",
+      "expected": "raw sequence on the data disk",
+      "measured": "missing",
+      "status": "SKIPPED",
+      "note": "dataset not on the SSD"
+    },
+    {
+      "check": "data available",
+      "system": "-",
+      "sequence": "eth3d",
+      "expected": "raw sequence on the data disk",
+      "measured": "missing",
+      "status": "SKIPPED",
+      "note": "dataset not on the SSD"
+    },
+    {
+      "check": "data available",
+      "system": "-",
+      "sequence": "lamaria",
+      "expected": "raw sequence on the data disk",
+      "measured": "missing",
+      "status": "SKIPPED",
+      "note": "dataset not on the SSD"
+    },
+    {
+      "check": "data available",
+      "system": "-",
+      "sequence": "bonn",
+      "expected": "raw sequence on the data disk",
+      "measured": "missing",
+      "status": "SKIPPED",
+      "note": "dataset not on the SSD"
+    },
+    {
+      "check": "1 K vs expected (0.5 %)",
+      "system": "all",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "[458.654, 457.296, 367.215, 248.375]",
+      "measured": "[458.654, 457.296, 367.215, 248.375]",
+      "status": "PASS",
+      "note": "max rel. dev 0.00e+00"
+    },
+    {
+      "check": "1 fx/fy preserved",
+      "system": "all",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "1.00297",
+      "measured": "1.00297",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 same K for all systems",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "identical",
+      "measured": "identical",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 zero distortion",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "ORB k1..p2 = 0, PinHole; calib.txt 4 values; mast3r 4 values",
+      "measured": "ORB [0.0, 0.0, 0.0, 0.0] PinHole; calib.txt 4; mast3r 4",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 no crop / resize (size everywhere = raw size)",
+      "system": "all",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "752x480",
+      "measured": "752x480",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 prepare runtime / size",
+      "system": "prepare",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "-",
+      "measured": "195 s, 389 MB, 2348 frames",
+      "status": "INFO",
+      "note": ""
+    },
+    {
+      "check": "1 K vs expected (0.5 %)",
+      "system": "all",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "[458.654, 457.296, 367.215, 248.375]",
+      "measured": "[458.654, 457.296, 367.215, 248.375]",
+      "status": "PASS",
+      "note": "max rel. dev 0.00e+00"
+    },
+    {
+      "check": "1 fx/fy preserved",
+      "system": "all",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "1.00297",
+      "measured": "1.00297",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 same K for all systems",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "identical",
+      "measured": "identical",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 zero distortion",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "ORB k1..p2 = 0, PinHole; calib.txt 4 values; mast3r 4 values",
+      "measured": "ORB [0.0, 0.0, 0.0, 0.0] PinHole; calib.txt 4; mast3r 4",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 no crop / resize (size everywhere = raw size)",
+      "system": "all",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "752x480",
+      "measured": "752x480",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 prepare runtime / size",
+      "system": "prepare",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "-",
+      "measured": "397 s, 719 MB, 3682 frames",
+      "status": "INFO",
+      "note": ""
+    },
+    {
+      "check": "1 K vs expected (0.5 %)",
+      "system": "all",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "[458.654, 457.296, 367.215, 248.375]",
+      "measured": "[458.654, 457.296, 367.215, 248.375]",
+      "status": "PASS",
+      "note": "max rel. dev 0.00e+00"
+    },
+    {
+      "check": "1 fx/fy preserved",
+      "system": "all",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "1.00297",
+      "measured": "1.00297",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 same K for all systems",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "identical",
+      "measured": "identical",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 zero distortion",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "ORB k1..p2 = 0, PinHole; calib.txt 4 values; mast3r 4 values",
+      "measured": "ORB [0.0, 0.0, 0.0, 0.0] PinHole; calib.txt 4; mast3r 4",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 no crop / resize (size everywhere = raw size)",
+      "system": "all",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "752x480",
+      "measured": "752x480",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 prepare runtime / size",
+      "system": "prepare",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "-",
+      "measured": "277 s, 510 MB, 2912 frames",
+      "status": "INFO",
+      "note": ""
+    },
+    {
+      "check": "1 K vs expected (0.5 %)",
+      "system": "all",
+      "sequence": "tum/fr1_desk",
+      "expected": "[517.300, 516.500, 318.600, 255.300]",
+      "measured": "[517.306, 516.469, 318.643, 255.314]",
+      "status": "PASS",
+      "note": "max rel. dev 1.35e-04"
+    },
+    {
+      "check": "1 fx/fy preserved",
+      "system": "all",
+      "sequence": "tum/fr1_desk",
+      "expected": "1.00162",
+      "measured": "1.00162",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 same K for all systems",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "tum/fr1_desk",
+      "expected": "identical",
+      "measured": "identical",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 zero distortion",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "tum/fr1_desk",
+      "expected": "ORB k1..p2 = 0, PinHole; calib.txt 4 values; mast3r 4 values",
+      "measured": "ORB [0.0, 0.0, 0.0, 0.0] PinHole; calib.txt 4; mast3r 4",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 no crop / resize (size everywhere = raw size)",
+      "system": "all",
+      "sequence": "tum/fr1_desk",
+      "expected": "640x480",
+      "measured": "640x480",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 prepare runtime / size",
+      "system": "prepare",
+      "sequence": "tum/fr1_desk",
+      "expected": "-",
+      "measured": "76 s, 275 MB, 613 frames",
+      "status": "INFO",
+      "note": ""
+    },
+    {
+      "check": "1 K vs expected (0.5 %)",
+      "system": "all",
+      "sequence": "tum/fr1_floor",
+      "expected": "[517.300, 516.500, 318.600, 255.300]",
+      "measured": "[517.306, 516.469, 318.643, 255.314]",
+      "status": "PASS",
+      "note": "max rel. dev 1.35e-04"
+    },
+    {
+      "check": "1 fx/fy preserved",
+      "system": "all",
+      "sequence": "tum/fr1_floor",
+      "expected": "1.00162",
+      "measured": "1.00162",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 same K for all systems",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "tum/fr1_floor",
+      "expected": "identical",
+      "measured": "identical",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 zero distortion",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "tum/fr1_floor",
+      "expected": "ORB k1..p2 = 0, PinHole; calib.txt 4 values; mast3r 4 values",
+      "measured": "ORB [0.0, 0.0, 0.0, 0.0] PinHole; calib.txt 4; mast3r 4",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 no crop / resize (size everywhere = raw size)",
+      "system": "all",
+      "sequence": "tum/fr1_floor",
+      "expected": "640x480",
+      "measured": "640x480",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 prepare runtime / size",
+      "system": "prepare",
+      "sequence": "tum/fr1_floor",
+      "expected": "-",
+      "measured": "164 s, 589 MB, 1242 frames",
+      "status": "INFO",
+      "note": ""
+    },
+    {
+      "check": "1 K vs expected (0.5 %)",
+      "system": "all",
+      "sequence": "tum/fr1_room",
+      "expected": "[517.300, 516.500, 318.600, 255.300]",
+      "measured": "[517.306, 516.469, 318.643, 255.314]",
+      "status": "PASS",
+      "note": "max rel. dev 1.35e-04"
+    },
+    {
+      "check": "1 fx/fy preserved",
+      "system": "all",
+      "sequence": "tum/fr1_room",
+      "expected": "1.00162",
+      "measured": "1.00162",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 same K for all systems",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "tum/fr1_room",
+      "expected": "identical",
+      "measured": "identical",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 zero distortion",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "tum/fr1_room",
+      "expected": "ORB k1..p2 = 0, PinHole; calib.txt 4 values; mast3r 4 values",
+      "measured": "ORB [0.0, 0.0, 0.0, 0.0] PinHole; calib.txt 4; mast3r 4",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 no crop / resize (size everywhere = raw size)",
+      "system": "all",
+      "sequence": "tum/fr1_room",
+      "expected": "640x480",
+      "measured": "640x480",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 prepare runtime / size",
+      "system": "prepare",
+      "sequence": "tum/fr1_room",
+      "expected": "-",
+      "measured": "202 s, 608 MB, 1362 frames",
+      "status": "INFO",
+      "note": ""
+    },
+    {
+      "check": "1 old alpha=0 K absent from code/configs",
+      "system": "all",
+      "sequence": "-",
+      "expected": "no match for 356.35, 418.19, 543.05, 546.75",
+      "measured": "0 files",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 old alpha=0 K absent from new prepared files",
+      "system": "all",
+      "sequence": "-",
+      "expected": "no match",
+      "measured": "0 files",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "1 old alpha=0 K in existing run meta.json",
+      "system": "all",
+      "sequence": "-",
+      "expected": "only in runs made before the fix",
+      "measured": "153 files {'orbslam3': 98, 'dpvo': 55}",
+      "status": "INFO",
+      "note": "old runs (undistortion version 1): to be redone after re-preparing; not a defect of the new preparation"
+    },
+    {
+      "check": "1 square-pixel assert fires",
+      "system": "prepare",
+      "sequence": "synthetic K fx/fy=1.136 / 1.25",
+      "expected": "ValueError, nothing written",
+      "measured": "check_square_pixels: raised; prepare(): raised; output dir not written",
+      "status": "PASS",
+      "note": "synthetic: fx/fy = 1.1364 (fx 500.000, fy 440.000); the systems need square pixels, |fx/fy - 1| < 0.01"
+    },
+    {
+      "check": "2 same image files for all systems",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "rgb.txt list (ORB, MASt3R) == sorted rgb/*.png (DPVO)",
+      "measured": "2348 vs 2348 files, identical order; sha256 of 10 sampled frames recorded (one file per frame, read by all three)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "2 pixels vs upstream cv2.undistort (every frame)",
+      "system": "dpvo",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "MAD < 1 grey level, shift < 0.5 px",
+      "measured": "2348 frames: MAD mean 0.049 / max 0.111; shift median 0.003 / max 0.012 px",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "2 image size = meta",
+      "system": "all",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "752x480 (meta.yaml calibration_in, mast3r_calib.yaml)",
+      "measured": "752x480",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 epipolar error vs GT (prepared, prepared K)",
+      "system": "all",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "median < ~1 px",
+      "measured": "median 0.38 px, p90 2.00 px (99 pairs, 30037 matches; GT time offset -0 ms, without it 0.38 px)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 prepared vs reference (raw + undistortPoints)",
+      "system": "all",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "prepared <= reference (+10 %)",
+      "measured": "0.38 vs 0.41 px (ratio 0.92)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 sensitivity: fx*0.85",
+      "system": "all",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "error clearly larger: worse in >= 80 % of the pairs",
+      "measured": "median 1.45 px (3.85x); worse in 99% of 99 pairs",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 sensitivity: old alpha=0 K",
+      "system": "all",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "error clearly larger: worse in >= 80 % of the pairs",
+      "measured": "median 2.07 px (5.49x); worse in 99% of 99 pairs",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "4 straightness (LSD chains >= 150 px, edge pixels)",
+      "system": "all",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "prepared clearly straighter than raw",
+      "measured": "frame 1662: length-weighted sagitta raw 2.67 px (12 chains) vs prepared 0.60 px (15 chains)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "5 DPVO image_stream dry run (50 frames)",
+      "system": "dpvo",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "K [458.654, 457.296, 367.215, 248.375], image (480, 752, 3) (crop to /16: 0, 0 px), pixels = prepared",
+      "measured": "K [458.654, 457.296, 367.215, 248.375]; shapes [(480, 752, 3)]; pixels identical",
+      "status": "PASS",
+      "note": "real dpvo/stream.py image_stream on CPU (no network); cx, cy unchanged because the crop is at the bottom/right only"
+    },
+    {
+      "check": "7 mast3r_calib.yaml",
+      "system": "mast3r",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "4 values = prepared K [458.654, 457.296, 367.215, 248.375]",
+      "measured": "[458.654, 457.296, 367.215, 248.375]",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "7 MASt3R K_frame fx/fy",
+      "system": "mast3r",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "|fx/fy - fx_in/fy_in| < 0.5 %; ~324.29/323.52",
+      "measured": "K_frame [324.29, 323.52, 255.66, 159.66], fx/fy 1.0024, image 512x320",
+      "status": "PASS",
+      "note": "reproduced in numpy/PIL (dataloader imports torch, pyrealsense2); fx/fy of K_frame = fx/fy of the dataset K"
+    },
+    {
+      "check": "7 MASt3R internal remap (getOptimalNewCameraMatrix alpha=0, centred pp)",
+      "system": "mast3r",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "info",
+      "measured": "K_opt [476.30, 474.89, 375.50, 239.50]: zoom 1.0385 (same for x and y), pp moved by (+8.3, -8.9) px",
+      "status": "INFO",
+      "note": "upstream behaviour with zero distortion: centres the principal point and zooms to avoid black borders; K_frame accounts for it, pixels stay square"
+    },
+    {
+      "check": "2 same image files for all systems",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "rgb.txt list (ORB, MASt3R) == sorted rgb/*.png (DPVO)",
+      "measured": "3682 vs 3682 files, identical order; sha256 of 10 sampled frames recorded (one file per frame, read by all three)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "2 pixels vs upstream cv2.undistort (every frame)",
+      "system": "dpvo",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "MAD < 1 grey level, shift < 0.5 px",
+      "measured": "3682 frames: MAD mean 0.082 / max 0.120; shift median 0.002 / max 0.008 px",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "2 image size = meta",
+      "system": "all",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "752x480 (meta.yaml calibration_in, mast3r_calib.yaml)",
+      "measured": "752x480",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 epipolar error vs GT (prepared, prepared K)",
+      "system": "all",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "median < ~1 px",
+      "measured": "median 0.24 px, p90 0.94 px (100 pairs, 83037 matches; GT time offset -0 ms, without it 0.24 px)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 prepared vs reference (raw + undistortPoints)",
+      "system": "all",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "prepared <= reference (+10 %)",
+      "measured": "0.24 vs 0.26 px (ratio 0.91)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 sensitivity: fx*0.85",
+      "system": "all",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "error clearly larger: worse in >= 80 % of the pairs",
+      "measured": "median 0.52 px (2.20x); worse in 87% of 100 pairs",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 sensitivity: old alpha=0 K",
+      "system": "all",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "error clearly larger: worse in >= 80 % of the pairs",
+      "measured": "median 0.78 px (3.31x); worse in 98% of 100 pairs",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "4 straightness (LSD chains >= 150 px, edge pixels)",
+      "system": "all",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "prepared clearly straighter than raw",
+      "measured": "frame 1687: length-weighted sagitta raw 3.13 px (19 chains) vs prepared 0.56 px (26 chains)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "5 DPVO image_stream dry run (50 frames)",
+      "system": "dpvo",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "K [458.654, 457.296, 367.215, 248.375], image (480, 752, 3) (crop to /16: 0, 0 px), pixels = prepared",
+      "measured": "K [458.654, 457.296, 367.215, 248.375]; shapes [(480, 752, 3)]; pixels identical",
+      "status": "PASS",
+      "note": "real dpvo/stream.py image_stream on CPU (no network); cx, cy unchanged because the crop is at the bottom/right only"
+    },
+    {
+      "check": "7 mast3r_calib.yaml",
+      "system": "mast3r",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "4 values = prepared K [458.654, 457.296, 367.215, 248.375]",
+      "measured": "[458.654, 457.296, 367.215, 248.375]",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "7 MASt3R K_frame fx/fy",
+      "system": "mast3r",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "|fx/fy - fx_in/fy_in| < 0.5 %; ~324.29/323.52",
+      "measured": "K_frame [324.29, 323.52, 255.66, 159.66], fx/fy 1.0024, image 512x320",
+      "status": "PASS",
+      "note": "reproduced in numpy/PIL (dataloader imports torch, pyrealsense2); fx/fy of K_frame = fx/fy of the dataset K"
+    },
+    {
+      "check": "7 MASt3R internal remap (getOptimalNewCameraMatrix alpha=0, centred pp)",
+      "system": "mast3r",
+      "sequence": "euroc/MH_01_easy",
+      "expected": "info",
+      "measured": "K_opt [476.30, 474.89, 375.50, 239.50]: zoom 1.0385 (same for x and y), pp moved by (+8.3, -8.9) px",
+      "status": "INFO",
+      "note": "upstream behaviour with zero distortion: centres the principal point and zooms to avoid black borders; K_frame accounts for it, pixels stay square"
+    },
+    {
+      "check": "2 same image files for all systems",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "rgb.txt list (ORB, MASt3R) == sorted rgb/*.png (DPVO)",
+      "measured": "2912 vs 2912 files, identical order; sha256 of 10 sampled frames recorded (one file per frame, read by all three)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "2 pixels vs upstream cv2.undistort (every frame)",
+      "system": "dpvo",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "MAD < 1 grey level, shift < 0.5 px",
+      "measured": "2912 frames: MAD mean 0.057 / max 0.094; shift median 0.003 / max 0.011 px",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "2 image size = meta",
+      "system": "all",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "752x480 (meta.yaml calibration_in, mast3r_calib.yaml)",
+      "measured": "752x480",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 epipolar error vs GT (prepared, prepared K)",
+      "system": "all",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "median < ~1 px",
+      "measured": "median 1.08 px, p90 3.46 px (100 pairs, 69219 matches; GT time offset -6 ms, without it 1.10 px)",
+      "status": "WARN",
+      "note": "GT-limited: the reference (raw images, original K + distortion) gives 1.20 px"
+    },
+    {
+      "check": "3 prepared vs reference (raw + undistortPoints)",
+      "system": "all",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "prepared <= reference (+10 %)",
+      "measured": "1.08 vs 1.20 px (ratio 0.90)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 sensitivity: fx*0.85",
+      "system": "all",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "error clearly larger: worse in >= 80 % of the pairs",
+      "measured": "median 1.42 px (1.32x); worse in 64% of 100 pairs",
+      "status": "WEAK",
+      "note": "test too weak to detect this K error on this sequence"
+    },
+    {
+      "check": "3 sensitivity: old alpha=0 K",
+      "system": "all",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "error clearly larger: worse in >= 80 % of the pairs",
+      "measured": "median 1.81 px (1.67x); worse in 71% of 100 pairs",
+      "status": "WEAK",
+      "note": "test too weak to detect this K error on this sequence"
+    },
+    {
+      "check": "4 straightness (LSD chains >= 150 px, edge pixels)",
+      "system": "all",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "prepared clearly straighter than raw",
+      "measured": "frame 2668: length-weighted sagitta raw 4.52 px (7 chains) vs prepared 0.98 px (9 chains)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "5 DPVO image_stream dry run (50 frames)",
+      "system": "dpvo",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "K [458.654, 457.296, 367.215, 248.375], image (480, 752, 3) (crop to /16: 0, 0 px), pixels = prepared",
+      "measured": "K [458.654, 457.296, 367.215, 248.375]; shapes [(480, 752, 3)]; pixels identical",
+      "status": "PASS",
+      "note": "real dpvo/stream.py image_stream on CPU (no network); cx, cy unchanged because the crop is at the bottom/right only"
+    },
+    {
+      "check": "7 mast3r_calib.yaml",
+      "system": "mast3r",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "4 values = prepared K [458.654, 457.296, 367.215, 248.375]",
+      "measured": "[458.654, 457.296, 367.215, 248.375]",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "7 MASt3R K_frame fx/fy",
+      "system": "mast3r",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "|fx/fy - fx_in/fy_in| < 0.5 %; ~324.29/323.52",
+      "measured": "K_frame [324.29, 323.52, 255.66, 159.66], fx/fy 1.0024, image 512x320",
+      "status": "PASS",
+      "note": "reproduced in numpy/PIL (dataloader imports torch, pyrealsense2); fx/fy of K_frame = fx/fy of the dataset K"
+    },
+    {
+      "check": "7 MASt3R internal remap (getOptimalNewCameraMatrix alpha=0, centred pp)",
+      "system": "mast3r",
+      "sequence": "euroc/V1_01_easy",
+      "expected": "info",
+      "measured": "K_opt [476.30, 474.89, 375.50, 239.50]: zoom 1.0385 (same for x and y), pp moved by (+8.3, -8.9) px",
+      "status": "INFO",
+      "note": "upstream behaviour with zero distortion: centres the principal point and zooms to avoid black borders; K_frame accounts for it, pixels stay square"
+    },
+    {
+      "check": "2 same image files for all systems",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "tum/fr1_desk",
+      "expected": "rgb.txt list (ORB, MASt3R) == sorted rgb/*.png (DPVO)",
+      "measured": "613 vs 613 files, identical order; sha256 of 10 sampled frames recorded (one file per frame, read by all three)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "2 pixels vs upstream cv2.undistort (every frame)",
+      "system": "dpvo",
+      "sequence": "tum/fr1_desk",
+      "expected": "MAD < 1 grey level, shift < 0.5 px",
+      "measured": "613 frames: MAD mean 0.057 / max 0.100; shift median 0.003 / max 0.013 px",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "2 image size = meta",
+      "system": "all",
+      "sequence": "tum/fr1_desk",
+      "expected": "640x480 (meta.yaml calibration_in, mast3r_calib.yaml)",
+      "measured": "640x480",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 epipolar error vs GT (prepared, prepared K)",
+      "system": "all",
+      "sequence": "tum/fr1_desk",
+      "expected": "median < ~1 px",
+      "measured": "median 1.28 px, p90 4.84 px (95 pairs, 31918 matches; GT time offset -6 ms, without it 1.64 px)",
+      "status": "WARN",
+      "note": "GT-limited: the reference (raw images, original K + distortion) gives 1.26 px"
+    },
+    {
+      "check": "3 prepared vs reference (raw + undistortPoints)",
+      "system": "all",
+      "sequence": "tum/fr1_desk",
+      "expected": "prepared <= reference (+10 %)",
+      "measured": "1.28 vs 1.26 px (ratio 1.02)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 sensitivity: fx*0.85",
+      "system": "all",
+      "sequence": "tum/fr1_desk",
+      "expected": "error clearly larger: worse in >= 80 % of the pairs",
+      "measured": "median 1.81 px (1.41x); worse in 73% of 95 pairs",
+      "status": "WEAK",
+      "note": "test too weak to detect this K error on this sequence"
+    },
+    {
+      "check": "3 sensitivity: old alpha=0 K",
+      "system": "all",
+      "sequence": "tum/fr1_desk",
+      "expected": "error clearly larger: worse in >= 80 % of the pairs",
+      "measured": "median 1.41 px (1.11x); worse in 68% of 95 pairs",
+      "status": "WEAK",
+      "note": "test too weak to detect this K error on this sequence"
+    },
+    {
+      "check": "4 straightness (LSD chains >= 150 px, edge pixels)",
+      "system": "all",
+      "sequence": "tum/fr1_desk",
+      "expected": "prepared clearly straighter than raw",
+      "measured": "frame 535: length-weighted sagitta raw 1.48 px (4 chains) vs prepared 0.64 px (5 chains)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "5 DPVO image_stream dry run (50 frames)",
+      "system": "dpvo",
+      "sequence": "tum/fr1_desk",
+      "expected": "K [517.306, 516.469, 318.643, 255.314], image (480, 640, 3) (crop to /16: 0, 0 px), pixels = prepared",
+      "measured": "K [517.306, 516.469, 318.643, 255.314]; shapes [(480, 640, 3)]; pixels identical",
+      "status": "PASS",
+      "note": "real dpvo/stream.py image_stream on CPU (no network); cx, cy unchanged because the crop is at the bottom/right only"
+    },
+    {
+      "check": "7 mast3r_calib.yaml",
+      "system": "mast3r",
+      "sequence": "tum/fr1_desk",
+      "expected": "4 values = prepared K [517.306, 516.469, 318.643, 255.314]",
+      "measured": "[517.306, 516.469, 318.643, 255.314]",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "7 MASt3R K_frame fx/fy",
+      "system": "mast3r",
+      "sequence": "tum/fr1_desk",
+      "expected": "|fx/fy - fx_in/fy_in| < 0.5 %; ~443.1/442.39",
+      "measured": "K_frame [443.10, 442.39, 255.60, 191.60], fx/fy 1.0016, image 512x384",
+      "status": "PASS",
+      "note": "reproduced in numpy/PIL (dataloader imports torch, pyrealsense2); fx/fy of K_frame = fx/fy of the dataset K"
+    },
+    {
+      "check": "7 MASt3R internal remap (getOptimalNewCameraMatrix alpha=0, centred pp)",
+      "system": "mast3r",
+      "sequence": "tum/fr1_desk",
+      "expected": "info",
+      "measured": "K_opt [553.88, 552.98, 319.50, 239.50]: zoom 1.0707 (same for x and y), pp moved by (+0.9, -15.8) px",
+      "status": "INFO",
+      "note": "upstream behaviour with zero distortion: centres the principal point and zooms to avoid black borders; K_frame accounts for it, pixels stay square"
+    },
+    {
+      "check": "2 same image files for all systems",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "tum/fr1_floor",
+      "expected": "rgb.txt list (ORB, MASt3R) == sorted rgb/*.png (DPVO)",
+      "measured": "1242 vs 1242 files, identical order; sha256 of 10 sampled frames recorded (one file per frame, read by all three)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "2 pixels vs upstream cv2.undistort (every frame)",
+      "system": "dpvo",
+      "sequence": "tum/fr1_floor",
+      "expected": "MAD < 1 grey level, shift < 0.5 px",
+      "measured": "1242 frames: MAD mean 0.049 / max 0.071; shift median 0.003 / max 0.012 px",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "2 image size = meta",
+      "system": "all",
+      "sequence": "tum/fr1_floor",
+      "expected": "640x480 (meta.yaml calibration_in, mast3r_calib.yaml)",
+      "measured": "640x480",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 epipolar error vs GT (prepared, prepared K)",
+      "system": "all",
+      "sequence": "tum/fr1_floor",
+      "expected": "median < ~1 px",
+      "measured": "median 0.69 px, p90 3.05 px (100 pairs, 37477 matches; GT time offset -10 ms, without it 0.72 px)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 prepared vs reference (raw + undistortPoints)",
+      "system": "all",
+      "sequence": "tum/fr1_floor",
+      "expected": "prepared <= reference (+10 %)",
+      "measured": "0.69 vs 0.66 px (ratio 1.03)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 sensitivity: fx*0.85",
+      "system": "all",
+      "sequence": "tum/fr1_floor",
+      "expected": "error clearly larger: worse in >= 80 % of the pairs",
+      "measured": "median 1.40 px (2.04x); worse in 83% of 100 pairs",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 sensitivity: old alpha=0 K",
+      "system": "all",
+      "sequence": "tum/fr1_floor",
+      "expected": "error clearly larger: worse in >= 80 % of the pairs",
+      "measured": "median 0.82 px (1.20x); worse in 58% of 100 pairs",
+      "status": "WEAK",
+      "note": "test too weak to detect this K error on this sequence"
+    },
+    {
+      "check": "4 straightness (LSD chains >= 150 px, edge pixels)",
+      "system": "all",
+      "sequence": "tum/fr1_floor",
+      "expected": "prepared clearly straighter than raw",
+      "measured": "frame 827: length-weighted sagitta raw 0.63 px (9 chains) vs prepared 0.40 px (7 chains)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "5 DPVO image_stream dry run (50 frames)",
+      "system": "dpvo",
+      "sequence": "tum/fr1_floor",
+      "expected": "K [517.306, 516.469, 318.643, 255.314], image (480, 640, 3) (crop to /16: 0, 0 px), pixels = prepared",
+      "measured": "K [517.306, 516.469, 318.643, 255.314]; shapes [(480, 640, 3)]; pixels identical",
+      "status": "PASS",
+      "note": "real dpvo/stream.py image_stream on CPU (no network); cx, cy unchanged because the crop is at the bottom/right only"
+    },
+    {
+      "check": "7 mast3r_calib.yaml",
+      "system": "mast3r",
+      "sequence": "tum/fr1_floor",
+      "expected": "4 values = prepared K [517.306, 516.469, 318.643, 255.314]",
+      "measured": "[517.306, 516.469, 318.643, 255.314]",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "7 MASt3R K_frame fx/fy",
+      "system": "mast3r",
+      "sequence": "tum/fr1_floor",
+      "expected": "|fx/fy - fx_in/fy_in| < 0.5 %; ~443.1/442.39",
+      "measured": "K_frame [443.10, 442.39, 255.60, 191.60], fx/fy 1.0016, image 512x384",
+      "status": "PASS",
+      "note": "reproduced in numpy/PIL (dataloader imports torch, pyrealsense2); fx/fy of K_frame = fx/fy of the dataset K"
+    },
+    {
+      "check": "7 MASt3R internal remap (getOptimalNewCameraMatrix alpha=0, centred pp)",
+      "system": "mast3r",
+      "sequence": "tum/fr1_floor",
+      "expected": "info",
+      "measured": "K_opt [553.88, 552.98, 319.50, 239.50]: zoom 1.0707 (same for x and y), pp moved by (+0.9, -15.8) px",
+      "status": "INFO",
+      "note": "upstream behaviour with zero distortion: centres the principal point and zooms to avoid black borders; K_frame accounts for it, pixels stay square"
+    },
+    {
+      "check": "2 same image files for all systems",
+      "system": "orb/dpvo/mast3r",
+      "sequence": "tum/fr1_room",
+      "expected": "rgb.txt list (ORB, MASt3R) == sorted rgb/*.png (DPVO)",
+      "measured": "1362 vs 1362 files, identical order; sha256 of 10 sampled frames recorded (one file per frame, read by all three)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "2 pixels vs upstream cv2.undistort (every frame)",
+      "system": "dpvo",
+      "sequence": "tum/fr1_room",
+      "expected": "MAD < 1 grey level, shift < 0.5 px",
+      "measured": "1362 frames: MAD mean 0.054 / max 0.084; shift median 0.003 / max 0.012 px",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "2 image size = meta",
+      "system": "all",
+      "sequence": "tum/fr1_room",
+      "expected": "640x480 (meta.yaml calibration_in, mast3r_calib.yaml)",
+      "measured": "640x480",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 epipolar error vs GT (prepared, prepared K)",
+      "system": "all",
+      "sequence": "tum/fr1_room",
+      "expected": "median < ~1 px",
+      "measured": "median 1.30 px, p90 8.48 px (100 pairs, 27679 matches; GT time offset -7 ms, without it 1.40 px)",
+      "status": "WARN",
+      "note": "GT-limited: the reference (raw images, original K + distortion) gives 1.25 px"
+    },
+    {
+      "check": "3 prepared vs reference (raw + undistortPoints)",
+      "system": "all",
+      "sequence": "tum/fr1_room",
+      "expected": "prepared <= reference (+10 %)",
+      "measured": "1.30 vs 1.25 px (ratio 1.04)",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "3 sensitivity: fx*0.85",
+      "system": "all",
+      "sequence": "tum/fr1_room",
+      "expected": "error clearly larger: worse in >= 80 % of the pairs",
+      "measured": "median 2.15 px (1.66x); worse in 78% of 100 pairs",
+      "status": "WEAK",
+      "note": "test too weak to detect this K error on this sequence"
+    },
+    {
+      "check": "3 sensitivity: old alpha=0 K",
+      "system": "all",
+      "sequence": "tum/fr1_room",
+      "expected": "error clearly larger: worse in >= 80 % of the pairs",
+      "measured": "median 1.63 px (1.26x); worse in 70% of 100 pairs",
+      "status": "WEAK",
+      "note": "test too weak to detect this K error on this sequence"
+    },
+    {
+      "check": "4 straightness (LSD chains >= 150 px, edge pixels)",
+      "system": "all",
+      "sequence": "tum/fr1_room",
+      "expected": "prepared clearly straighter than raw",
+      "measured": "frame 1190: length-weighted sagitta raw 1.24 px (12 chains) vs prepared 1.12 px (12 chains)",
+      "status": "WEAK",
+      "note": ""
+    },
+    {
+      "check": "5 DPVO image_stream dry run (50 frames)",
+      "system": "dpvo",
+      "sequence": "tum/fr1_room",
+      "expected": "K [517.306, 516.469, 318.643, 255.314], image (480, 640, 3) (crop to /16: 0, 0 px), pixels = prepared",
+      "measured": "K [517.306, 516.469, 318.643, 255.314]; shapes [(480, 640, 3)]; pixels identical",
+      "status": "PASS",
+      "note": "real dpvo/stream.py image_stream on CPU (no network); cx, cy unchanged because the crop is at the bottom/right only"
+    },
+    {
+      "check": "7 mast3r_calib.yaml",
+      "system": "mast3r",
+      "sequence": "tum/fr1_room",
+      "expected": "4 values = prepared K [517.306, 516.469, 318.643, 255.314]",
+      "measured": "[517.306, 516.469, 318.643, 255.314]",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "7 MASt3R K_frame fx/fy",
+      "system": "mast3r",
+      "sequence": "tum/fr1_room",
+      "expected": "|fx/fy - fx_in/fy_in| < 0.5 %; ~443.1/442.39",
+      "measured": "K_frame [443.10, 442.39, 255.60, 191.60], fx/fy 1.0016, image 512x384",
+      "status": "PASS",
+      "note": "reproduced in numpy/PIL (dataloader imports torch, pyrealsense2); fx/fy of K_frame = fx/fy of the dataset K"
+    },
+    {
+      "check": "7 MASt3R internal remap (getOptimalNewCameraMatrix alpha=0, centred pp)",
+      "system": "mast3r",
+      "sequence": "tum/fr1_room",
+      "expected": "info",
+      "measured": "K_opt [553.88, 552.98, 319.50, 239.50]: zoom 1.0707 (same for x and y), pp moved by (+0.9, -15.8) px",
+      "status": "INFO",
+      "note": "upstream behaviour with zero distortion: centres the principal point and zooms to avoid black borders; K_frame accounts for it, pixels stay square"
+    },
+    {
+      "check": "5 DPVO config",
+      "system": "dpvo",
+      "sequence": "-",
+      "expected": "stride 1, LOOP_CLOSURE True, CLASSIC_LOOP_CLOSURE False, seed = RUN_ID - 1",
+      "measured": "stride default 1: True; LOOP_CLOSURE True: True; CLASSIC_LOOP_CLOSURE: False; seed: True",
+      "status": "PASS",
+      "note": "seeds 0-4 come from RUN_ID 1-5 (jobs submit 5 runs)"
+    },
+    {
+      "check": "5 DPVO code path",
+      "system": "dpvo",
+      "sequence": "-",
+      "expected": "run_one.sh -> dpvo_run.py --prepared -> image_stream(calib.txt); 4-value calib -> no cv2.undistort",
+      "measured": "found",
+      "status": "PASS",
+      "note": "dpvo_run.py refuses calib.txt with != 4 values or fx/fy off by >= 1 %"
+    },
+    {
+      "check": "5 weights_sha256 in meta.json",
+      "system": "dpvo",
+      "sequence": "-",
+      "expected": "written",
+      "measured": "not written (meta.json system_specific.weights holds the path only)",
+      "status": "FAIL",
+      "note": "fix: dpvo_run.py specific['weights_sha256'] = hashlib.sha256(Path(weights).read_bytes()).hexdigest() (same for MASt3R checkpoints)"
+    },
+    {
+      "check": "5 pre-init frames NaN, pose_valid 0",
+      "system": "dpvo",
+      "sequence": "-",
+      "expected": "code + existing runs",
+      "measured": "code: pose None until initialised; 5/5 run_1 files have NOT_INITIALIZED rows all NaN / pose_valid 0",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "6 fork records every normalize()",
+      "system": "dpvo",
+      "sequence": "-",
+      "expected": "k, frame, n, scale, anchor A (after scaling, before re-anchoring); all callers",
+      "measured": "record: True; A read before re-anchor: True; callers via PatchGraph.normalize: ['self.pg.normalize()', 'self.pg.normalize()']; DPVO.vamr_log forwarded to the patch graph: True",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "6 runner writes gauge_log.csv, gauge_id, meta",
+      "system": "dpvo",
+      "sequence": "-",
+      "expected": "gauge_log.csv + gauge_id column + meta.json gauge block (update and terminate)",
+      "measured": "found",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "6 eval maps online poses into the final gauge",
+      "system": "dpvo",
+      "sequence": "-",
+      "expected": "load_run -> dpvo_gauge.correct_online (online ATE, online-final diff, scale drift, plots)",
+      "measured": "found",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "6 synthetic gauge test (exact, noise, format, load_run)",
+      "system": "dpvo",
+      "sequence": "-",
+      "expected": "position error < 1e-6 m, step ratio 1.0; noise not amplified",
+      "measured": "7 passed in 1.35s",
+      "status": "PASS",
+      "note": "eval/tests/test_dpvo_gauge.py; normalize() reimplemented in numpy (lietorch SE3 is a CUDA extension): t *= s, then T_cw <- T_cw * A^-1"
+    },
+    {
+      "check": "6 gauge records in existing DPV-SLAM runs",
+      "system": "dpvo",
+      "sequence": "e.g. euroc/V2_02_medium run_1",
+      "expected": "gauge_log.csv present",
+      "measured": "0/105 runs",
+      "status": "SKIPPED",
+      "note": "runs predate the fix: verifying the gauge on real data needs a GPU rerun"
+    },
+    {
+      "check": "7 MASt3R config",
+      "system": "mast3r",
+      "sequence": "-",
+      "expected": "eval_calib.yaml: use_calib True, single_thread True, subsample 2 (default)",
+      "measured": "use_calib True, single_thread True, subsample 2, center_principle_point True; default config: True",
+      "status": "PASS",
+      "note": "main.py --calib sets use_calib True as well"
+    },
+    {
+      "check": "8 ORB-SLAM3 ATE kf (CPU, new preparation)",
+      "system": "orbslam3",
+      "sequence": "tum/fr1_desk",
+      "expected": "old median 0.0470 m (cov 0.94), paper 0.017 m",
+      "measured": "median 0.0150 m over 5/5 runs (each 0.0150, 0.0148, 0.0146, 0.0157, 0.0158), cov 0.99",
+      "status": "FLAG",
+      "note": "vs old -68% (> +-30 %)"
+    },
+    {
+      "check": "8 ORB-SLAM3 ATE kf (CPU, new preparation)",
+      "system": "orbslam3",
+      "sequence": "tum/fr1_floor",
+      "expected": "old median 0.0154 m (cov 0.93), paper n/a",
+      "measured": "median 0.0182 m over 5/5 runs (each 0.0186, 0.0182, 0.0172, 0.0709, 0.0173), cov 0.94",
+      "status": "PASS",
+      "note": ""
+    },
+    {
+      "check": "8 ORB-SLAM3 ATE kf (CPU, new preparation)",
+      "system": "orbslam3",
+      "sequence": "euroc/V2_02_medium",
+      "expected": "old median 0.0558 m (cov 0.94), paper 0.029 m",
+      "measured": "median 0.1085 m over 5/5 runs (each 0.9468, 0.0270, 0.0994, 0.4413, 0.1085), cov 0.94",
+      "status": "FLAG",
+      "note": "vs old +95%; vs paper +274% (> +-30 %)"
+    }
+  ],
+  "detail": {
+    "euroc/V2_02_medium": {
+      "intrinsics": {
+        "source": [
+          458.654,
+          457.296,
+          367.215,
+          248.375
+        ],
+        "orbslam3": [
+          458.654,
+          457.296,
+          367.215,
+          248.375
+        ],
+        "dpvo_calib": [
+          458.654,
+          457.296,
+          367.215,
+          248.375
+        ],
+        "mast3r": [
+          458.654,
+          457.296,
+          367.215,
+          248.375
+        ],
+        "meta_K_out": [
+          458.654,
+          457.296,
+          367.215,
+          248.375
+        ],
+        "model_in": "radtan",
+        "D_in": [
+          -0.28340811,
+          0.07395907,
+          0.00019359,
+          1.76187114e-05
+        ]
+      },
+      "prepare": {
+        "runtime_s": 194.75902557373047,
+        "size_bytes": 389419450,
+        "n_frames": 2348
+      },
+      "sha256_sample": {
+        "000000.png": "0a7308f638a31ec6",
+        "000260.png": "670b9e6bc55f5ebd",
+        "000521.png": "525ccb91fb3c4b4b",
+        "000782.png": "78e9ddf53c330884",
+        "001043.png": "c5b2aecabc721caf",
+        "001303.png": "74312d54184137ac",
+        "001564.png": "600cc34541b43bf2",
+        "001825.png": "5ee5fcf844154897",
+        "002086.png": "d2b14a542fc6ec86",
+        "002347.png": "abc40474b1503478"
+      },
+      "pixel_check": {
+        "n": 2348,
+        "mad_mean": 0.04884530894467813,
+        "mad_max": 0.11109264194965363,
+        "shift_max_px": 0.012030212869999826,
+        "shift_median_px": 0.002730477465740979,
+        "seconds": 59.82914733886719
+      },
+      "epipolar": {
+        "time_offset_s": -2.7755575615628914e-17,
+        "prepared_at_offset_0": {
+          "median_px": 0.37680073859716234
+        },
+        "prepared": {
+          "pairs": 99,
+          "matches": 30037,
+          "median_px": 0.37680073859716234,
+          "p90_px": 2.0005560077612996
+        },
+        "fx*0.85": {
+          "pairs": 99,
+          "matches": 30037,
+          "median_px": 1.451861765280587,
+          "p90_px": 5.983162900563775,
+          "share_pairs_worse": 0.98989898989899
+        },
+        "raw+undistortPoints": {
+          "pairs": 99,
+          "matches": 39147,
+          "median_px": 0.4115302708388103,
+          "p90_px": 2.356811180318558
+        },
+        "old alpha=0 K": {
+          "pairs": 99,
+          "matches": 30037,
+          "median_px": 2.0672639686981436,
+          "p90_px": 8.079717534725013,
+          "share_pairs_worse": 0.98989898989899
+        }
+      },
+      "straightness": {
+        "frame": 1662,
+        "raw_chains": 12,
+        "prepared_chains": 15,
+        "raw_mean_dev_px": 2.6696630217787405,
+        "prepared_mean_dev_px": 0.6033234401006113
+      },
+      "dpvo_dry_run": {
+        "n": 50,
+        "intrinsics": [
+          [
+            458.654,
+            457.296,
+            367.215,
+            248.375
+          ]
+        ],
+        "shapes": [
+          [
+            480,
+            752,
+            3
+          ]
+        ]
+      },
+      "mast3r": {
+        "K_opt": [
+          476.3040997289973,
+          474.8938406504065,
+          375.5,
+          239.5
+        ],
+        "K_frame": [
+          324.2921530069769,
+          323.5214289430894,
+          255.6595744680851,
+          159.65937499999998
+        ],
+        "image": [
+          512,
+          320
+        ],
+        "resized": [
+          512,
+          327
+        ],
+        "input": [
+          752,
+          480
+        ]
+      },
+      "orbslam3": [
+        {
+          "run": 1,
+          "ok": true,
+          "ate_kf": 0.946829730281596,
+          "coverage_final": 0.9701873935264055,
+          "coverage_largest": 0.9701873935264055,
+          "seconds": 231.60061478614807
+        },
+        {
+          "run": 2,
+          "ok": true,
+          "ate_kf": 0.02695611776612117,
+          "coverage_final": 0.9463373083475298,
+          "coverage_largest": 0.9463373083475298,
+          "seconds": 186.65210556983948
+        },
+        {
+          "run": 3,
+          "ok": true,
+          "ate_kf": 0.09942497862678377,
+          "coverage_final": 0.9182282793867121,
+          "coverage_largest": 0.9182282793867121,
+          "seconds": 178.20952606201172
+        },
+        {
+          "run": 4,
+          "ok": true,
+          "ate_kf": 0.4412576581536195,
+          "coverage_final": 0.9152470187393527,
+          "coverage_largest": 0.9152470187393527,
+          "seconds": 183.7219958305359
+        },
+        {
+          "run": 5,
+          "ok": true,
+          "ate_kf": 0.10850240264692303,
+          "coverage_final": 0.9420783645655877,
+          "coverage_largest": 0.9420783645655877,
+          "seconds": 191.16526222229004
+        }
+      ]
+    },
+    "euroc/MH_01_easy": {
+      "intrinsics": {
+        "source": [
+          458.654,
+          457.296,
+          367.215,
+          248.375
+        ],
+        "orbslam3": [
+          458.654,
+          457.296,
+          367.215,
+          248.375
+        ],
+        "dpvo_calib": [
+          458.654,
+          457.296,
+          367.215,
+          248.375
+        ],
+        "mast3r": [
+          458.654,
+          457.296,
+          367.215,
+          248.375
+        ],
+        "meta_K_out": [
+          458.654,
+          457.296,
+          367.215,
+          248.375
+        ],
+        "model_in": "radtan",
+        "D_in": [
+          -0.28340811,
+          0.07395907,
+          0.00019359,
+          1.76187114e-05
+        ]
+      },
+      "prepare": {
+        "runtime_s": 397.0409095287323,
+        "size_bytes": 718810515,
+        "n_frames": 3682
+      },
+      "sha256_sample": {
+        "000000.png": "8305ef2c6f39f8b8",
+        "000409.png": "3f78322722aa13f1",
+        "000818.png": "582d940959166b32",
+        "001227.png": "dfbccf00a416e51d",
+        "001636.png": "820cbef22962b9f7",
+        "002045.png": "505df69705b6ea15",
+        "002454.png": "4d3546429b20aa5b",
+        "002863.png": "09987cc9436cd755",
+        "003272.png": "b50ca68480c9b0a1",
+        "003681.png": "04d72dc43116ac1f"
+      },
+      "pixel_check": {
+        "n": 3682,
+        "mad_mean": 0.08181195352317554,
+        "mad_max": 0.11963929235935211,
+        "shift_max_px": 0.008190121641641316,
+        "shift_median_px": 0.0019502155818297623,
+        "seconds": 105.29667067527771
+      },
+      "epipolar": {
+        "time_offset_s": -2.7755575615628914e-17,
+        "prepared_at_offset_0": {
+          "median_px": 0.23656360295769788
+        },
+        "prepared": {
+          "pairs": 100,
+          "matches": 83037,
+          "median_px": 0.23656360295769788,
+          "p90_px": 0.9429109106105147
+        },
+        "fx*0.85": {
+          "pairs": 100,
+          "matches": 83037,
+          "median_px": 0.5199911314292738,
+          "p90_px": 1.983465448174425,
+          "share_pairs_worse": 0.87
+        },
+        "raw+undistortPoints": {
+          "pairs": 100,
+          "matches": 92681,
+          "median_px": 0.25975134337961336,
+          "p90_px": 1.1603065824619745
+        },
+        "old alpha=0 K": {
+          "pairs": 100,
+          "matches": 83037,
+          "median_px": 0.7839811981356641,
+          "p90_px": 2.5707416841987545,
+          "share_pairs_worse": 0.98
+        }
+      },
+      "straightness": {
+        "frame": 1687,
+        "raw_chains": 19,
+        "prepared_chains": 26,
+        "raw_mean_dev_px": 3.1266858714170582,
+        "prepared_mean_dev_px": 0.5591524839823357
+      },
+      "dpvo_dry_run": {
+        "n": 50,
+        "intrinsics": [
+          [
+            458.654,
+            457.296,
+            367.215,
+            248.375
+          ]
+        ],
+        "shapes": [
+          [
+            480,
+            752,
+            3
+          ]
+        ]
+      },
+      "mast3r": {
+        "K_opt": [
+          476.3040997289973,
+          474.8938406504065,
+          375.5,
+          239.5
+        ],
+        "K_frame": [
+          324.2921530069769,
+          323.5214289430894,
+          255.6595744680851,
+          159.65937499999998
+        ],
+        "image": [
+          512,
+          320
+        ],
+        "resized": [
+          512,
+          327
+        ],
+        "input": [
+          752,
+          480
+        ]
+      }
+    },
+    "euroc/V1_01_easy": {
+      "intrinsics": {
+        "source": [
+          458.654,
+          457.296,
+          367.215,
+          248.375
+        ],
+        "orbslam3": [
+          458.654,
+          457.296,
+          367.215,
+          248.375
+        ],
+        "dpvo_calib": [
+          458.654,
+          457.296,
+          367.215,
+          248.375
+        ],
+        "mast3r": [
+          458.654,
+          457.296,
+          367.215,
+          248.375
+        ],
+        "meta_K_out": [
+          458.654,
+          457.296,
+          367.215,
+          248.375
+        ],
+        "model_in": "radtan",
+        "D_in": [
+          -0.28340811,
+          0.07395907,
+          0.00019359,
+          1.76187114e-05
+        ]
+      },
+      "prepare": {
+        "runtime_s": 277.00983929634094,
+        "size_bytes": 510180158,
+        "n_frames": 2912
+      },
+      "sha256_sample": {
+        "000000.png": "b82b1d663c1bd86f",
+        "000323.png": "650b769efdef29d2",
+        "000646.png": "7cb93edd0285e829",
+        "000970.png": "26214d7c2f7bc932",
+        "001293.png": "c022b7fda19ac91a",
+        "001617.png": "e2b10f97b4b67c42",
+        "001940.png": "d13fe609c74358fb",
+        "002264.png": "e1c881a41a29d05c",
+        "002587.png": "f04be945df3c3e45",
+        "002911.png": "ae4106d97be1671c"
+      },
+      "pixel_check": {
+        "n": 2912,
+        "mad_mean": 0.05653959137750892,
+        "mad_max": 0.09371121227741241,
+        "shift_max_px": 0.011379169762722307,
+        "shift_median_px": 0.002557318351048953,
+        "seconds": 85.48516464233398
+      },
+      "epipolar": {
+        "time_offset_s": -0.006000000000000023,
+        "prepared_at_offset_0": {
+          "median_px": 1.0951412482735092
+        },
+        "prepared": {
+          "pairs": 100,
+          "matches": 69219,
+          "median_px": 1.082830280105489,
+          "p90_px": 3.4571611325677334
+        },
+        "fx*0.85": {
+          "pairs": 100,
+          "matches": 69219,
+          "median_px": 1.4247114457951082,
+          "p90_px": 4.440071287066429,
+          "share_pairs_worse": 0.64
+        },
+        "raw+undistortPoints": {
+          "pairs": 100,
+          "matches": 83988,
+          "median_px": 1.1986120942351484,
+          "p90_px": 3.8761884097897448
+        },
+        "old alpha=0 K": {
+          "pairs": 100,
+          "matches": 69219,
+          "median_px": 1.8087494619718476,
+          "p90_px": 5.170106084844134,
+          "share_pairs_worse": 0.71
+        }
+      },
+      "straightness": {
+        "frame": 2668,
+        "raw_chains": 7,
+        "prepared_chains": 9,
+        "raw_mean_dev_px": 4.515610374735834,
+        "prepared_mean_dev_px": 0.983849521427149
+      },
+      "dpvo_dry_run": {
+        "n": 50,
+        "intrinsics": [
+          [
+            458.654,
+            457.296,
+            367.215,
+            248.375
+          ]
+        ],
+        "shapes": [
+          [
+            480,
+            752,
+            3
+          ]
+        ]
+      },
+      "mast3r": {
+        "K_opt": [
+          476.3040997289973,
+          474.8938406504065,
+          375.5,
+          239.5
+        ],
+        "K_frame": [
+          324.2921530069769,
+          323.5214289430894,
+          255.6595744680851,
+          159.65937499999998
+        ],
+        "image": [
+          512,
+          320
+        ],
+        "resized": [
+          512,
+          327
+        ],
+        "input": [
+          752,
+          480
+        ]
+      }
+    },
+    "tum/fr1_desk": {
+      "intrinsics": {
+        "source": [
+          517.306408,
+          516.469215,
+          318.64304,
+          255.313989
+        ],
+        "orbslam3": [
+          517.306408,
+          516.469215,
+          318.64304,
+          255.313989
+        ],
+        "dpvo_calib": [
+          517.306408,
+          516.469215,
+          318.64304,
+          255.313989
+        ],
+        "mast3r": [
+          517.306408,
+          516.469215,
+          318.64304,
+          255.313989
+        ],
+        "meta_K_out": [
+          517.306408,
+          516.469215,
+          318.64304,
+          255.313989
+        ],
+        "model_in": "radtan",
+        "D_in": [
+          0.262383,
+          -0.953104,
+          -0.005358,
+          0.002628,
+          1.163314
+        ]
+      },
+      "prepare": {
+        "runtime_s": 76.20707631111145,
+        "size_bytes": 274999792,
+        "n_frames": 613
+      },
+      "sha256_sample": {
+        "000000.png": "34036efa9153fdb1",
+        "000068.png": "9506b2fbeb76c73c",
+        "000136.png": "df556d222baefc50",
+        "000204.png": "3a9907272dc80540",
+        "000272.png": "4f1d220280b27fca",
+        "000340.png": "1482cf3e28c52315",
+        "000408.png": "0c9a1f651daf1445",
+        "000476.png": "d511f6cb263e8320",
+        "000544.png": "bdb3762be7133421",
+        "000612.png": "ba95cf50fad6cb7c"
+      },
+      "pixel_check": {
+        "n": 613,
+        "mad_mean": 0.05742352652146221,
+        "mad_max": 0.09971354156732559,
+        "shift_max_px": 0.01347807650969902,
+        "shift_median_px": 0.003207478622297448,
+        "seconds": 18.957753896713257
+      },
+      "epipolar": {
+        "time_offset_s": -0.006000000000000023,
+        "prepared_at_offset_0": {
+          "median_px": 1.638030246026096
+        },
+        "prepared": {
+          "pairs": 95,
+          "matches": 31918,
+          "median_px": 1.2801667509628643,
+          "p90_px": 4.842102310504231
+        },
+        "fx*0.85": {
+          "pairs": 95,
+          "matches": 31918,
+          "median_px": 1.8113687095796984,
+          "p90_px": 5.983973411927712,
+          "share_pairs_worse": 0.7263157894736842
+        },
+        "raw+undistortPoints": {
+          "pairs": 95,
+          "matches": 31977,
+          "median_px": 1.2610734840403661,
+          "p90_px": 4.2978457283257
+        },
+        "old alpha=0 K": {
+          "pairs": 95,
+          "matches": 31918,
+          "median_px": 1.414953918510113,
+          "p90_px": 5.316487025426467,
+          "share_pairs_worse": 0.6842105263157895
+        }
+      },
+      "straightness": {
+        "frame": 535,
+        "raw_chains": 4,
+        "prepared_chains": 5,
+        "raw_mean_dev_px": 1.476453943348186,
+        "prepared_mean_dev_px": 0.6366919588442311
+      },
+      "dpvo_dry_run": {
+        "n": 50,
+        "intrinsics": [
+          [
+            517.306408,
+            516.469215,
+            318.64304,
+            255.313989
+          ]
+        ],
+        "shapes": [
+          [
+            480,
+            640,
+            3
+          ]
+        ]
+      },
+      "mast3r": {
+        "K_opt": [
+          553.878555758232,
+          552.98217550359,
+          319.5,
+          239.5
+        ],
+        "K_frame": [
+          443.10284460658556,
+          442.38574040287205,
+          255.6,
+          191.6
+        ],
+        "image": [
+          512,
+          384
+        ],
+        "resized": [
+          512,
+          384
+        ],
+        "input": [
+          640,
+          480
+        ]
+      },
+      "orbslam3": [
+        {
+          "run": 1,
+          "ok": true,
+          "ate_kf": 0.014950215110134961,
+          "coverage_final": 0.9902120717781403,
+          "coverage_largest": 0.9902120717781403,
+          "seconds": 71.85086345672607
+        },
+        {
+          "run": 2,
+          "ok": true,
+          "ate_kf": 0.014791019335132436,
+          "coverage_final": 0.9902120717781403,
+          "coverage_largest": 0.9902120717781403,
+          "seconds": 77.77882814407349
+        },
+        {
+          "run": 3,
+          "ok": true,
+          "ate_kf": 0.014634909850044231,
+          "coverage_final": 0.9902120717781403,
+          "coverage_largest": 0.9902120717781403,
+          "seconds": 100.60555386543274
+        },
+        {
+          "run": 4,
+          "ok": true,
+          "ate_kf": 0.015733277179337875,
+          "coverage_final": 0.9902120717781403,
+          "coverage_largest": 0.9902120717781403,
+          "seconds": 70.5105607509613
+        },
+        {
+          "run": 5,
+          "ok": true,
+          "ate_kf": 0.0158281915922181,
+          "coverage_final": 0.9902120717781403,
+          "coverage_largest": 0.9902120717781403,
+          "seconds": 78.14567446708679
+        }
+      ]
+    },
+    "tum/fr1_floor": {
+      "intrinsics": {
+        "source": [
+          517.306408,
+          516.469215,
+          318.64304,
+          255.313989
+        ],
+        "orbslam3": [
+          517.306408,
+          516.469215,
+          318.64304,
+          255.313989
+        ],
+        "dpvo_calib": [
+          517.306408,
+          516.469215,
+          318.64304,
+          255.313989
+        ],
+        "mast3r": [
+          517.306408,
+          516.469215,
+          318.64304,
+          255.313989
+        ],
+        "meta_K_out": [
+          517.306408,
+          516.469215,
+          318.64304,
+          255.313989
+        ],
+        "model_in": "radtan",
+        "D_in": [
+          0.262383,
+          -0.953104,
+          -0.005358,
+          0.002628,
+          1.163314
+        ]
+      },
+      "prepare": {
+        "runtime_s": 163.59314346313477,
+        "size_bytes": 589440322,
+        "n_frames": 1242
+      },
+      "sha256_sample": {
+        "000000.png": "fc14e4701659c3de",
+        "000137.png": "aa12bcae3b38848e",
+        "000275.png": "e4b69cbc25a2dc87",
+        "000413.png": "7a7e584d99d3f8a9",
+        "000551.png": "885c377ee68c2344",
+        "000689.png": "9b91b64150c6ab6e",
+        "000827.png": "d781d119fe15cf1f",
+        "000965.png": "d48873b12c176d81",
+        "001103.png": "8b65af2c3272006d",
+        "001241.png": "62628a1faa2e851f"
+      },
+      "pixel_check": {
+        "n": 1242,
+        "mad_mean": 0.04944781240393766,
+        "mad_max": 0.07078450173139572,
+        "shift_max_px": 0.012204178739256591,
+        "shift_median_px": 0.003087712255697485,
+        "seconds": 55.50120997428894
+      },
+      "epipolar": {
+        "time_offset_s": -0.01000000000000002,
+        "prepared_at_offset_0": {
+          "median_px": 0.7249592325996017
+        },
+        "prepared": {
+          "pairs": 100,
+          "matches": 37477,
+          "median_px": 0.6853769316003131,
+          "p90_px": 3.0461993482510117
+        },
+        "fx*0.85": {
+          "pairs": 100,
+          "matches": 37477,
+          "median_px": 1.396993543604311,
+          "p90_px": 3.537073321620396,
+          "share_pairs_worse": 0.83
+        },
+        "raw+undistortPoints": {
+          "pairs": 100,
+          "matches": 38074,
+          "median_px": 0.6642819136008296,
+          "p90_px": 2.3114291420473156
+        },
+        "old alpha=0 K": {
+          "pairs": 100,
+          "matches": 37477,
+          "median_px": 0.8198018572162005,
+          "p90_px": 3.2727846374431695,
+          "share_pairs_worse": 0.58
+        }
+      },
+      "straightness": {
+        "frame": 827,
+        "raw_chains": 9,
+        "prepared_chains": 7,
+        "raw_mean_dev_px": 0.6264766239151544,
+        "prepared_mean_dev_px": 0.40377489809018235
+      },
+      "dpvo_dry_run": {
+        "n": 50,
+        "intrinsics": [
+          [
+            517.306408,
+            516.469215,
+            318.64304,
+            255.313989
+          ]
+        ],
+        "shapes": [
+          [
+            480,
+            640,
+            3
+          ]
+        ]
+      },
+      "mast3r": {
+        "K_opt": [
+          553.878555758232,
+          552.98217550359,
+          319.5,
+          239.5
+        ],
+        "K_frame": [
+          443.10284460658556,
+          442.38574040287205,
+          255.6,
+          191.6
+        ],
+        "image": [
+          512,
+          384
+        ],
+        "resized": [
+          512,
+          384
+        ],
+        "input": [
+          640,
+          480
+        ]
+      },
+      "orbslam3": [
+        {
+          "run": 1,
+          "ok": true,
+          "ate_kf": 0.01861669816304908,
+          "coverage_final": 0.9363929146537843,
+          "coverage_largest": 0.9363929146537843,
+          "seconds": 124.92964434623718
+        },
+        {
+          "run": 2,
+          "ok": true,
+          "ate_kf": 0.018225148584230716,
+          "coverage_final": 0.9371980676328503,
+          "coverage_largest": 0.9371980676328503,
+          "seconds": 106.77522468566895
+        },
+        {
+          "run": 3,
+          "ok": true,
+          "ate_kf": 0.01717646639389679,
+          "coverage_final": 0.9347826086956522,
+          "coverage_largest": 0.9347826086956522,
+          "seconds": 103.79222130775452
+        },
+        {
+          "run": 4,
+          "ok": true,
+          "ate_kf": 0.07092081496222388,
+          "coverage_final": 0.9871175523349437,
+          "coverage_largest": 0.9871175523349437,
+          "seconds": 104.46584582328796
+        },
+        {
+          "run": 5,
+          "ok": true,
+          "ate_kf": 0.01732126403619954,
+          "coverage_final": 0.9355877616747182,
+          "coverage_largest": 0.9355877616747182,
+          "seconds": 105.35358881950378
+        }
+      ]
+    },
+    "tum/fr1_room": {
+      "intrinsics": {
+        "source": [
+          517.306408,
+          516.469215,
+          318.64304,
+          255.313989
+        ],
+        "orbslam3": [
+          517.306408,
+          516.469215,
+          318.64304,
+          255.313989
+        ],
+        "dpvo_calib": [
+          517.306408,
+          516.469215,
+          318.64304,
+          255.313989
+        ],
+        "mast3r": [
+          517.306408,
+          516.469215,
+          318.64304,
+          255.313989
+        ],
+        "meta_K_out": [
+          517.306408,
+          516.469215,
+          318.64304,
+          255.313989
+        ],
+        "model_in": "radtan",
+        "D_in": [
+          0.262383,
+          -0.953104,
+          -0.005358,
+          0.002628,
+          1.163314
+        ]
+      },
+      "prepare": {
+        "runtime_s": 201.80434107780457,
+        "size_bytes": 608016756,
+        "n_frames": 1362
+      },
+      "sha256_sample": {
+        "000000.png": "bae1bdd3fa7602c0",
+        "000151.png": "e2b617c4953a581c",
+        "000302.png": "963db032bfe145bb",
+        "000453.png": "807ab502894eadf0",
+        "000604.png": "46ffc2e7bbc19b80",
+        "000756.png": "1c11015a06e55a2d",
+        "000907.png": "7e6ca13c216f16af",
+        "001058.png": "05bfdd9005a40ddd",
+        "001209.png": "728b4db5a683f881",
+        "001361.png": "014c7ce1171c29be"
+      },
+      "pixel_check": {
+        "n": 1362,
+        "mad_mean": 0.05420232099506911,
+        "mad_max": 0.0837630182504654,
+        "shift_max_px": 0.01193584816985484,
+        "shift_median_px": 0.003260988477107404,
+        "seconds": 45.658649921417236
+      },
+      "epipolar": {
+        "time_offset_s": -0.0070000000000000236,
+        "prepared_at_offset_0": {
+          "median_px": 1.4029121620629812
+        },
+        "prepared": {
+          "pairs": 100,
+          "matches": 27679,
+          "median_px": 1.295712877706576,
+          "p90_px": 8.48440745574244
+        },
+        "fx*0.85": {
+          "pairs": 100,
+          "matches": 27679,
+          "median_px": 2.1463763798860476,
+          "p90_px": 9.391130437737171,
+          "share_pairs_worse": 0.78
+        },
+        "raw+undistortPoints": {
+          "pairs": 100,
+          "matches": 27661,
+          "median_px": 1.245843821046602,
+          "p90_px": 5.151184949781735
+        },
+        "old alpha=0 K": {
+          "pairs": 100,
+          "matches": 27679,
+          "median_px": 1.6319443164166239,
+          "p90_px": 8.825275610277899,
+          "share_pairs_worse": 0.7
+        }
+      },
+      "straightness": {
+        "frame": 1190,
+        "raw_chains": 12,
+        "prepared_chains": 12,
+        "raw_mean_dev_px": 1.2380732623579862,
+        "prepared_mean_dev_px": 1.1237595601332404
+      },
+      "dpvo_dry_run": {
+        "n": 50,
+        "intrinsics": [
+          [
+            517.306408,
+            516.469215,
+            318.64304,
+            255.313989
+          ]
+        ],
+        "shapes": [
+          [
+            480,
+            640,
+            3
+          ]
+        ]
+      },
+      "mast3r": {
+        "K_opt": [
+          553.878555758232,
+          552.98217550359,
+          319.5,
+          239.5
+        ],
+        "K_frame": [
+          443.10284460658556,
+          442.38574040287205,
+          255.6,
+          191.6
+        ],
+        "image": [
+          512,
+          384
+        ],
+        "resized": [
+          512,
+          384
+        ],
+        "input": [
+          640,
+          480
+        ]
+      }
+    },
+    "old_alpha0_K": {
+      "euroc/V2_02_medium": [
+        356.3484714963602,
+        418.1912226072655,
+        363.004276584249,
+        250.27129706076096
+      ],
+      "euroc/MH_01_easy": [
+        356.3484714963602,
+        418.1912226072655,
+        363.004276584249,
+        250.27129706076096
+      ],
+      "euroc/V1_01_easy": [
+        356.3484714963602,
+        418.1912226072655,
+        363.004276584249,
+        250.27129706076096
+      ],
+      "tum/fr1_desk": [
+        546.7498550972869,
+        543.054587108014,
+        320.13582066891126,
+        251.88600291265143
+      ],
+      "tum/fr1_floor": [
+        546.7498550972869,
+        543.054587108014,
+        320.13582066891126,
+        251.88600291265143
+      ],
+      "tum/fr1_room": [
+        546.7498550972869,
+        543.054587108014,
+        320.13582066891126,
+        251.88600291265143
+      ]
+    }
+  },
+  "runtime_s": 4462.854151964188
+}
