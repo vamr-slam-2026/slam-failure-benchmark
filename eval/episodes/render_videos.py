@@ -202,7 +202,8 @@ def render_sequence(results_root: Path, prepared_root: Path, dataset: str, seque
                      "t_first_s": round(float(t[idx[0]]), 3), "t_last_s": round(float(t[idx[-1]]), 3),
                      "size_MB": round(path.stat().st_size / 1e6, 3), "encoder": wr.encoder,
                      "truncated": r["truncated"], "warning": warning})
-        sheet.append((f"{ep}  {r['occurrence']}  {float(r['duration_s']):.1f} s", thumbs))
+        sheet.append(([f"{ep}  {r['occurrence']}  {float(r['duration_s']):.1f} s", f"representative: run {run}"],
+                      thumbs))
         print(f"[render_videos] {path.name}: {len(idx)} frames @ {fps:g} fps, {rows[-1]['size_MB']} MB")
     R = pd.DataFrame(rows)
     if len(R):
@@ -215,10 +216,11 @@ def render_sequence(results_root: Path, prepared_root: Path, dataset: str, seque
 
 
 def contact_sheet(rows, path: Path, title: str, warning: str = "") -> None:
-    """One row per episode: label, then N_THUMBS frames evenly over the clip, each with the pose dot."""
+    """One row per episode: label (ID, occurrence, duration; representative run below), then N_THUMBS frames
+    evenly over the clip of the representative run, each with its pose dot."""
     th_h = None
     label_w, pad, cap = 230, 8, 18
-    f_lab, f_cap, f_title = _font(16), _font(12, mono=True), _font(18)
+    f_lab, f_sub, f_cap, f_title = _font(16), _font(13), _font(12, mono=True), _font(18)
     imgs = []
     for _, thumbs in rows:
         r = []
@@ -241,8 +243,9 @@ def contact_sheet(rows, path: Path, title: str, warning: str = "") -> None:
     if warning:
         d.text((pad, 32), warning, font=f_cap, fill=(200, 0, 0))
     y = head
-    for (label, _), r in zip(rows, imgs):
-        d.text((pad, y + th_h // 2), label, font=f_lab, fill=(20, 20, 20), anchor="lm")
+    for ((label, sub), _), r in zip(rows, imgs):           # two lines: 'epXX  x/N runs  d s', representative run
+        d.text((pad, y + th_h // 2 - 2), label, font=f_lab, fill=(20, 20, 20), anchor="ls")
+        d.text((pad, y + th_h // 2 + 6), sub, font=f_sub, fill=(90, 90, 90), anchor="lt")
         x = label_w
         for im, t in r:
             sheet.paste(im, (x, y))
