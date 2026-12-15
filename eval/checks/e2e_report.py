@@ -828,9 +828,8 @@ def build(rep: Report):
 STATIC_MISMATCH = [
     "Prepared sequences carry meta.yaml (not meta.json); undistortion_version 2 is in meta.yaml and, per run, in "
     "out/meta.json (jobs/scripts/meta_setup.py).",
-    "scripts/convert/prepare_sequence.py has no frame limit and no output-root option: it always writes "
-    "<data-root>/prepared and ignores $PREPARED_ROOT. The 100-frame subsets (C) use a mirrored raw tree under "
-    "results_smoke/data/raw whose frame list is cut to 100 rows.",
+    "scripts/convert/prepare_sequence.py has no frame limit: the 100-frame subsets (C) use a mirrored raw tree "
+    "under results_smoke/data/raw whose frame list is cut to 100 rows.",
     "eval/checks/verify_pipeline.py has no 'every 10th frame' option: --pixel-frames N checks the first N frames "
     "(used: 60); the epipolar check always uses N_PAIRS = 100 pairs spread over the sequence. It re-prepares every "
     "sequence (--force) unless --skip-prepare and runs ORB-SLAM3 5x on CPU unless --skip-orb (both set here). It "
@@ -853,11 +852,8 @@ STATIC_MISMATCH = [
 ]
 
 STATIC_NOTICED = [
-    "jobs/scripts/run_one.sh writes into the repo's signals/<dataset>/<sequence>.csv (--copy-to) whenever "
-    "<prepared>/sequence_signals.csv is missing: a side effect outside RESULTS_ROOT (the smoke test avoids it by "
-    "writing that file first).",
-    "jobs/run_dataset.sh checks that each submodule is at the recorded commit and that the ORB-SLAM3 build is newer "
-    "than its sources; run_one.sh (and run.sbatch / submit_all.sh) does not.",
+    "jobs/run_dataset.sh checks that each submodule is at the recorded commit; run_one.sh (and run.sbatch / "
+    "submit_all.sh) checks only that the ORB-SLAM3 build is newer than its sources.",
     "Hard-coded paths: SNAGA_STORAGE=/data/storage/vamr_2026_1 (jobs/common.sh); verify_pipeline.py reads "
     "<repo>/results/** directly (old-K search, DPV-SLAM gauge section, orbslam3/summary_runs.csv) whatever "
     "RESULTS_ROOT is, and its EXPECTED_K / MAST3R_EXPECTED cover EuRoC and TUM only.",

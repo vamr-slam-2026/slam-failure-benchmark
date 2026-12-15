@@ -69,6 +69,24 @@ if ! grep -qx 'undistortion_version: 2' "$IN/meta.yaml" 2>/dev/null; then
     printf 'status=failed\nreason=stale_input\n' > "$STATUS"
     exit 1
 fi
+# ORB-SLAM3: the build must be newer than every source file (a checkout or submodule update after the last build
+# would otherwise run old code, e.g. without --refine / --dump_keypoints). ORB_ALLOW_STALE=1 skips the check.
+if [[ "$SYSTEM" == orbslam3 && "${ORB_ALLOW_STALE:-0}" != 1 ]]; then
+    ORB_DIR="$SYSTEMS_DIR/ORB_SLAM3"
+    ORB_LIB="${ORB_LIB:-$ORB_DIR/lib/libORB_SLAM3.so}"
+    for bin in "$ORB_MONO_BIN" "$ORB_LIB"; do
+        [[ -e "$bin" ]] || { echo "[run_one] $bin missing: build ORB-SLAM3 (cd $ORB_DIR && ./build.sh)" >&2
+                             printf 'status=failed\nreason=missing_build\n' > "$STATUS"; exit 1; }
+        newer=$(find "$ORB_DIR/src" "$ORB_DIR/include" "$ORB_DIR/Examples/Monocular" \
+                     \( -name '*.cc' -o -name '*.cpp' -o -name '*.h' \) -newer "$bin" -print -quit 2>/dev/null)
+        if [[ -n "$newer" ]]; then
+            echo "[run_one] ORB-SLAM3 build is older than its sources ($newer newer than $bin): rebuild" \
+                 "(cd $ORB_DIR && ./build.sh), or ORB_ALLOW_STALE=1" >&2
+            printf 'status=failed\nreason=stale_build\n' > "$STATUS"
+            exit 1
+        fi
+    done
+fi
 
 sys_commit() { git -C "$1" rev-parse --short HEAD 2>/dev/null || echo unknown; }
 
@@ -167,10 +185,19 @@ if [[ "$SYSTEM" == droid && -s "$OUT/traj.txt" ]] && eval_activate; then
     fi
 fi
 if [[ $INSTRUMENTED == 1 && -f "$OUT/poses_per_image.csv" ]] && eval_activate; then
-    # sequence signals once per sequence, next to the data, copied into the repo (signals/)
+    # sequence signals once per sequence, next to the data only ($IN/sequence_signals.csv; never into the repo's
+    # signals/, which jobs/run_dataset.sh fills explicitly). Runs of one sequence started together: the first one
+    # computes the file under a lock, the others wait and reuse it; the file is written via temp file + rename.
     if [[ ! -f "$IN/sequence_signals.csv" ]]; then
-        (cd "$REPO_ROOT" && python -m eval.sequence_signals --prepared "$IN" \
-            --copy-to "$REPO_ROOT/signals/$DATASET/$SEQ.csv") || echo "[run_one] sequence signals failed" >&2
+        signals_once() {
+            [[ -f "$IN/sequence_signals.csv" ]] || (cd "$REPO_ROOT" && python -m eval.sequence_signals --prepared "$IN")
+        }
+        if command -v flock >/dev/null 2>&1; then
+            ( flock -w 3600 9 || { echo "[run_one] no lock on $IN/.sequence_signals.lock after 1 h" >&2; exit 1; }
+              signals_once ) 9>"$IN/.sequence_signals.lock"
+        else
+            signals_once
+        fi || echo "[run_one] sequence signals failed" >&2
     fi
     if [[ "$SYSTEM" == orbslam3 ]]; then   # mono_tum has the online poses only in poses_per_image.csv
         (cd "$REPO_ROOT" && python -m eval.runs.derive_online "$RUN_DIR") || echo "[run_one] traj_online failed" >&2

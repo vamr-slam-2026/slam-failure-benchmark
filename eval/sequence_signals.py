@@ -4,11 +4,13 @@ image statistics of the prepared (undistorted) images. See eval/POSTPROCESSING.m
 CLI:
     python -m eval.sequence_signals --prepared $PREPARED_ROOT/euroc/MH_04_difficult \
         [--copy-to signals/euroc/MH_04_difficult.csv] [--gt-max-gap 0.1] [--no-images]
-Writes <prepared>/sequence_signals.csv (and the copy).
+Writes <prepared>/sequence_signals.csv (and the copy), each through a temp file + rename: a reader never sees a
+half-written file, and two writers of the same sequence leave one complete file.
 """
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 from pathlib import Path
 
@@ -144,10 +146,14 @@ def main(argv=None):
     a = ap.parse_args(argv)
     df = compute(a.prepared, a.gt_max_gap, not a.no_images)
     out = a.out or a.prepared / "sequence_signals.csv"
-    df.to_csv(out, index=False, float_format="%.7g")
+    tmp = out.with_name(f".{out.name}.{os.getpid()}.tmp")
+    df.to_csv(tmp, index=False, float_format="%.7g")
+    os.replace(tmp, out)
     if a.copy_to:
         a.copy_to.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(out, a.copy_to)
+        tmp = a.copy_to.with_name(f".{a.copy_to.name}.{os.getpid()}.tmp")
+        shutil.copyfile(out, tmp)
+        os.replace(tmp, a.copy_to)
     print(f"[sequence_signals] {len(df)} frames, GT at {int(df['gt_valid'].sum())} -> {out}")
 
 

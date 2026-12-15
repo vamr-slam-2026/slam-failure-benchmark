@@ -68,13 +68,15 @@ DROID-SLAM, MASt3R-SLAM and DPVO need their own conda environments (names in `jo
 ## 1. Prepare a sequence (undistortion)
 
 ```bash
-.venv/bin/python scripts/convert/prepare_sequence.py --data-root $DATA_ROOT \
+.venv/bin/python scripts/convert/prepare_sequence.py --data-root $DATA_ROOT --prepared-root $PREPARED_ROOT \
     --dataset euroc --sequence MH_04_difficult      # or --all; --force to overwrite
 ```
 
 Reads `$DATA_ROOT/raw/<path>` as described by the sequence's entry in `configs/sequences.yaml`
 (format, frame list, GT file, calibration, `T_body_cam`, fps; the file's header explains every
-field). To add a sequence, add an entry there. Writes `$DATA_ROOT/prepared/<dataset>/<sequence>/`:
+field). To add a sequence, add an entry there. Writes `<prepared root>/<dataset>/<sequence>/`, the folder
+`run_one.sh` reads: `--prepared-root`, else `$PREPARED_ROOT`, else `$DATA_ROOT/prepared`. Re-preparing an
+older version overwrites it in place, so point `PREPARED_ROOT` elsewhere to keep the old version:
 
 | file | content | used by |
 |---|---|---|
@@ -95,7 +97,9 @@ internally (it centres the principal point, isotropically); `mast3r_calib.yaml` 
 
 Sequences prepared by an older undistortion (no or an older `undistortion_version` in `meta.yaml`;
 version 1 made non-square pixels on EuRoC and zoomed ~5 % on TUM) are prepared again automatically,
-their `sequence_signals.csv` is dropped, and `run_one.sh` refuses to run on them.
+their `sequence_signals.csv` is dropped, and `run_one.sh` refuses to run on them. `run_one.sh` also refuses an
+ORB-SLAM3 build (`mono_tum` or `lib/libORB_SLAM3.so`) older than any of its sources (`reason=stale_build`;
+`ORB_ALLOW_STALE=1` skips the check).
 
 ## 2. Run a system
 
@@ -134,7 +138,8 @@ of step 3 itself. Without conda (no `$CONDA_ROOT/etc/profile.d/conda.sh`) it pri
 ### ORB-SLAM3, DPV-SLAM, MASt3R-SLAM
 
 Spec of every column, metric and figure: `eval/POSTPROCESSING.md`. The same commands work for
-`results/dpvo` and `results/mast3r`; `run_one.sh` runs a) and b) itself.
+`results/dpvo` and `results/mast3r`; `run_one.sh` runs a) and b) itself, a) without the copy into the repo
+(only `jobs/run_dataset.sh` and the manual command below write `signals/`).
 
 ```bash
 SEQ=euroc/MH_04_difficult

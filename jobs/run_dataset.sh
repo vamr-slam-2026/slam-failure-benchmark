@@ -65,10 +65,13 @@ fi
 if [[ "$SYSTEM" == orbslam3 && "$PREPARE_ONLY" != 1 ]]; then
     [[ -x "$ORB_MONO_BIN" ]] || die "$ORB_MONO_BIN missing: build ORB-SLAM3 first"
     [[ -f "$ORB_VOCAB" ]] || die "$ORB_VOCAB missing (build.sh extracts it)"
-    # a source file newer than the binary = checkout changed after the last build
-    newer=$(find "$SYS_DIR/src" "$SYS_DIR/include" "$SYS_DIR/Examples/Monocular" \
-                 \( -name '*.cc' -o -name '*.cpp' -o -name '*.h' \) -newer "$ORB_MONO_BIN" -print -quit)
-    [[ -z "$newer" ]] || die "ORB-SLAM3 sources are newer than the build ($newer): rebuild (cd $SYS_DIR && ./build.sh)"
+    # a source file newer than the binary or the library = checkout changed after the last build
+    for bin in "$ORB_MONO_BIN" "$SYS_DIR/lib/libORB_SLAM3.so"; do
+        [[ -e "$bin" ]] || die "$bin missing: build ORB-SLAM3 first (cd $SYS_DIR && ./build.sh)"
+        newer=$(find "$SYS_DIR/src" "$SYS_DIR/include" "$SYS_DIR/Examples/Monocular" \
+                     \( -name '*.cc' -o -name '*.cpp' -o -name '*.h' \) -newer "$bin" -print -quit)
+        [[ -z "$newer" ]] || die "ORB-SLAM3 sources are newer than $bin ($newer): rebuild (cd $SYS_DIR && ./build.sh)"
+    done
 fi
 say "$SYSTEM @ ${have:0:7} | dataset $DATASET | $RUNS runs/sequence | $JOBS in parallel ($NPROC cores) | ORB_REFINE=$ORB_REFINE"
 say "data $DATA_ROOT | results $RESULTS_ROOT | logs $RUN_LOGS"
@@ -98,7 +101,7 @@ prepare_one() {   # prepare_one SEQ  (exported for xargs)
     local seq="$1" p="$PREPARED_ROOT/$DATASET/$1" log="$RUN_LOGS/prepare_$1.log"
     (
         python "$REPO_ROOT/scripts/convert/prepare_sequence.py" --config "$CONFIG" --data-root "$DATA_ROOT" \
-            --dataset "$DATASET" --sequence "$seq" || exit 1
+            --prepared-root "$PREPARED_ROOT" --dataset "$DATASET" --sequence "$seq" || exit 1
         if [[ ! -f "$p/sequence_signals.csv" ]]; then   # once per sequence, before the parallel runs
             cd "$REPO_ROOT" && python -m eval.sequence_signals --prepared "$p" \
                 --copy-to "$REPO_ROOT/signals/$DATASET/$seq.csv" || exit 1

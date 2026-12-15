@@ -151,7 +151,8 @@ done
 if [[ "${PREPARE:-1}" == 1 ]]; then
     echo "=== prepare"
     if conda_activate "$CONDA_ENV_EVAL"; then
-        python "$REPO_ROOT/scripts/convert/prepare_sequence.py" --all --data-root "$DATA_ROOT" || FAILED+=("prepare")
+        python "$REPO_ROOT/scripts/convert/prepare_sequence.py" --all --data-root "$DATA_ROOT" \
+            --prepared-root "$PREPARED_ROOT" || FAILED+=("prepare")
     else
         FAILED+=("prepare(no eval env)")
     fi

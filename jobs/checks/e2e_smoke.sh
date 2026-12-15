@@ -114,6 +114,7 @@ T_ALL=$(date +%s)
 # available RAM every 5 s (the report gives the minimum)
 ( while :; do printf '%s\t%s\n' "$(date +%s)" "$(mem_avail_mb)"; sleep 5; done ) >"$SMOKE_ROOT/mem.tsv" &
 MEM_PID=$!
+disown "$MEM_PID"        # never waited for by the bare `wait`s below
 trap 'kill $MEM_PID 2>/dev/null' EXIT
 
 # ---------------------------------------------------------------- 0. commits, environment, snapshots
@@ -170,9 +171,9 @@ RUN_AB="$RUN_A $RUN_B"
 say "sequences: ${ALL_SEQS[*]} | runs on: $RUN_AB"
 
 # ---------------------------------------------------------------- 1+2. prepare (images, calibrations, GT) in parallel
-prepare_one() {   # images + GT (step 1/2); A/B also the per-sequence signals of frames_eval.csv, written into the
-    local id="$1" ds="${1%%/*}" seq="${1#*/}"   # prepared folder so that run_one.sh never writes the repo's signals/
-    timed 1 - "$id" py scripts/convert/prepare_sequence.py --data-root "$DATA_ROOT" --dataset "$ds" --sequence "$seq" \
+prepare_one() {   # images + GT (step 1/2); A/B also the per-sequence signals of frames_eval.csv (prepared folder
+    local id="$1" ds="${1%%/*}" seq="${1#*/}"   # only), before the parallel runs as jobs/run_dataset.sh does
+    timed 1 - "$id" py scripts/convert/prepare_sequence.py --data-root "$DATA_ROOT" --prepared-root "$PREPARED_ROOT" --dataset "$ds" --sequence "$seq" \
         || return 1
     if [[ " $RUN_AB " == *" $id "* ]]; then
         timed 1sig - "$id" py -m eval.sequence_signals --prepared "$PREPARED_ROOT/$id"

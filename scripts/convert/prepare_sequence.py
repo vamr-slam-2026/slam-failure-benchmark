@@ -1,6 +1,6 @@
 """Turn a raw dataset sequence into the common input layout used by every system.
 
-    $DATA_ROOT/prepared/<dataset>/<sequence>/
+    <prepared root>/<dataset>/<sequence>/   (--prepared-root, else $PREPARED_ROOT, else $DATA_ROOT/prepared)
         rgb/000000.png ...   undistorted pinhole images (symlinks if already pinhole); the
                              undistorted images keep the original K (square pixels, no zoom)
         rgb.txt              'timestamp[s] rgb/000000.png'  (TUM style; read by all runners)
@@ -13,6 +13,9 @@
 CLI:
     python scripts/convert/prepare_sequence.py --all
     python scripts/convert/prepare_sequence.py --dataset euroc --sequence MH_04_difficult
+        [--data-root $DATA_ROOT] [--prepared-root $PREPARED_ROOT]
+Raw input from <data-root>/raw/<path>. Output to --prepared-root, else $PREPARED_ROOT (jobs/common.sh), else
+<data-root>/prepared: the folder run_one.sh reads.
 
 A sequence prepared by an older undistortion (meta.yaml without the current UNDISTORTION_VERSION)
 is prepared again, and its sequence_signals.csv (image statistics of the old images) is removed.
@@ -259,9 +262,10 @@ def redo_gt(entry: dict, raw: Path, out: Path) -> Path:
     return out
 
 
-def prepare(entry: dict, data_root: Path, force: bool = False) -> Path:
+def prepare(entry: dict, data_root: Path, force: bool = False, prepared_root: Path | None = None) -> Path:
+    """Prepare one sequence into <prepared_root>/<dataset>/<sequence> (default <data_root>/prepared)."""
     raw = data_root / "raw" / entry["path"]
-    out = data_root / "prepared" / entry["dataset"] / entry["sequence"]
+    out = Path(prepared_root or data_root / "prepared") / entry["dataset"] / entry["sequence"]
     if is_current(out, entry["format"]) and not force:
         print(f"[skip] {out} exists (use --force)")
         return out
@@ -329,12 +333,16 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", default=str(REPO / "configs" / "sequences.yaml"))
     ap.add_argument("--data-root", default=os.environ.get("DATA_ROOT"))
+    ap.add_argument("--prepared-root", default=os.environ.get("PREPARED_ROOT") or None,
+                    help="output root (default: $PREPARED_ROOT, else <data-root>/prepared)")
     ap.add_argument("--dataset"), ap.add_argument("--sequence")
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--force", action="store_true")
     a = ap.parse_args(argv)
     if not a.data_root:
         ap.error("--data-root or $DATA_ROOT required")
+    print(f"[prepare] raw {Path(a.data_root) / 'raw'} -> prepared "
+          f"{a.prepared_root or Path(a.data_root) / 'prepared'}")
     entries = load_config(a.config)
     if a.all:
         todo = entries
@@ -347,7 +355,7 @@ def main(argv=None):
     failed = []
     for e in todo:
         try:
-            prepare(e, Path(a.data_root), a.force)
+            prepare(e, Path(a.data_root), a.force, Path(a.prepared_root) if a.prepared_root else None)
         except Exception as ex:  # noqa: BLE001 - keep going over the other sequences
             print(f"[fail] {e['dataset']}/{e['sequence']}: {ex}")
             failed.append(e["sequence"])

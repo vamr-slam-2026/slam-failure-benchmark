@@ -139,3 +139,33 @@ def test_config_matches_download_lists():
     spec.loader.exec_module(gen)
     assert (Path(prep.REPO) / "configs" / "sequences.yaml").read_text() == gen.render(gen.download_lists()), \
         "re-run scripts/convert/make_sequences_config.py"
+
+
+def test_prepared_root(tmp_path, monkeypatch):
+    """Output goes to --prepared-root / $PREPARED_ROOT (the folder run_one.sh reads), never to <data-root>/prepared."""
+    ta = tmp_path / "data" / "raw" / "tartanair" / "mono" / "MH004"
+    for i in range(3):
+        _img(ta / f"{i:06d}.png")
+    (tmp_path / "data" / "raw" / "tartanair" / "mono_gt").mkdir(parents=True)
+    (tmp_path / "data" / "raw" / "tartanair" / "mono_gt" / "MH004.txt").write_text("0 0 0 0 0 0 1\n" * 3)
+    e = dict(dataset="tartanair", sequence="MH004", path="tartanair/mono/MH004", format="tartanair",
+             images="*.png", gt="../../mono_gt/MH004.txt", fps=10,
+             calibration=dict(source="inline", model="pinhole", width=64, height=48, intrinsics=[32, 32, 32, 24]))
+    cfg = tmp_path / "seqs.yaml"
+    cfg.write_text(yaml.safe_dump({"sequences": [e]}))
+    data = tmp_path / "data"
+    # function: explicit root
+    out = prep.prepare(e, data, prepared_root=tmp_path / "p_arg")
+    assert out == tmp_path / "p_arg" / "tartanair" / "MH004" and (out / "meta.yaml").exists()
+    # CLI: $PREPARED_ROOT, then --prepared-root over it
+    monkeypatch.setenv("PREPARED_ROOT", str(tmp_path / "p_env"))
+    prep.main(["--config", str(cfg), "--data-root", str(data), "--dataset", "tartanair", "--sequence", "MH004"])
+    assert (tmp_path / "p_env" / "tartanair" / "MH004" / "meta.yaml").exists()
+    prep.main(["--config", str(cfg), "--data-root", str(data), "--prepared-root", str(tmp_path / "p_cli"),
+               "--dataset", "tartanair", "--sequence", "MH004"])
+    assert (tmp_path / "p_cli" / "tartanair" / "MH004" / "meta.yaml").exists()
+    assert not (data / "prepared").exists()
+    # neither: <data-root>/prepared (unchanged default)
+    monkeypatch.delenv("PREPARED_ROOT")
+    prep.main(["--config", str(cfg), "--data-root", str(data), "--dataset", "tartanair", "--sequence", "MH004"])
+    assert (data / "prepared" / "tartanair" / "MH004" / "meta.yaml").exists()
