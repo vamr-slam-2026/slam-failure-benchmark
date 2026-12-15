@@ -108,10 +108,10 @@ GT_FRAME = {
               "(T_body_cam: auto)",
     "lamaria": "cam0 (left): pseudo-GT is world_from_body with body = left SLAM camera (LaMAria documentation); "
                "no transform",
-    "bonn": "NOT the camera: groundtruth.txt is the pose of the mocap markers (dataset page: camera pose "
-            "T_g = T_ROS^-1 T_0 T_ROS T_m, with the calibrated marker-to-sensor T_m); gt_tum.txt is that file "
-            "unchanged. |omega| is frame-invariant, the lever arm changes v slightly; epipolar signals only if "
-            "the epipolar gate passes",
+    "bonn": "RGB camera: groundtruth.txt is the pose of the mocap markers; converted at preparation with "
+            "T_W_C = T_ROS T_gt T_ROS T_m (dataset page / compute_global_transformation.py, T_m projected to the "
+            "nearest rotation; eval/gt_convert.read_bonn, meta.yaml gt_version 2). Older preparations (gt_version 1) "
+            "are the marker poses: the epipolar gate fails on them",
 }
 
 

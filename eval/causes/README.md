@@ -24,13 +24,14 @@ Two steps, CPU only:
   | eth3d | RGB (left) camera | none |
   | uzhfpv | cam0 (left) | IMU GT × inv(`cam0.T_cam_imu`) of the Kalibr camchain-imucam |
   | lamaria | cam0 (left) | none (pseudo-GT is world_from_body, body = left SLAM camera) |
-  | bonn | **mocap markers, not the camera** | none applied yet: camera = `T_ROS⁻¹ T_0 T_ROS T_m` (dataset page) |
+  | bonn | RGB camera | marker GT → `T_ROS · T · T_ROS · T_m` (dataset page, `compute_global_transformation.py`; `T_m` projected to the nearest rotation), `eval/gt_convert.read_bonn`, `meta.yaml gt_version: 2` |
 
   Every sequence is also checked empirically: median symmetric epipolar distance of SIFT matches under the
   GT relative pose and the prepared K (pairs with the slower half of the rotation speeds). Above
   `epi_gate_px` (3 px) the GT is not the camera pose of the images: the epipolar signals (dynamic share,
-  scene depth, parallax) are set to NaN and `meta.json → epipolar.status = FAIL`. Bonn is expected to fail
-  this gate until its GT is converted; |ω| is frame-invariant and stays valid.
+  scene depth, parallax) are set to NaN and `meta.json → epipolar.status = FAIL`. Bonn balloon: 1.4 px with
+  the conversion, 15.9 px with the raw marker poses (older preparations, `gt_version` 1, rewritten by
+  `prepare_sequence.py` without touching the images).
 - A GT-camera time offset is estimated once per sequence (grid search ±50 ms on the median epipolar error)
   and applied to every GT query (`meta.json → gt_time_offset_s`).
 - No `gt_tum.txt` (test splits): image signals only, GT signals NaN, `gt_available: false`.

@@ -52,7 +52,8 @@ HEADER = """\
 # same undistorted input and a distortion-free calibration.
 # Left camera everywhere: EuRoC cam0, UZH-FPV Snapdragon cam0 (left), LaMAria cam0 (camera-slam-left).
 # LaMAria: the pseudo-GT is world_from_body with body = left camera (LaMAria SLAM documentation),
-# so no T_body_cam. ETH3D and TUM GT is already the camera pose.
+# so no T_body_cam. ETH3D and TUM GT is already the camera pose. Bonn GT is the pose of the mocap markers:
+# eval/gt_convert.read_bonn converts it to the RGB camera (T_ROS T T_ROS T_m from the dataset page), no T_body_cam.
 """
 
 
