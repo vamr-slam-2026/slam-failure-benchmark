@@ -1,4 +1,4 @@
-DPV-SLAM, median over runs (ATE/RPE/scale over successful runs only). ATE: largest final map, Sim(3), traj_final / traj_kf.
+DPV-SLAM, median over runs (ATE/RPE/scale over successful runs only). ATE: largest final map, Sim(3), traj_final / traj_kf. Online metrics (ate_online_rmse, anch_online_*): DPV-SLAM gauge not corrected for all runs; not comparable with corrected runs.
 
 | dataset | sequence | successful | ate_final_rmse | ate_kf_rmse | coverage_final | coverage_largest_map | maps_final | tracking_lost | loop_closures |
 |---|---|---|---|---|---|---|---|---|---|
