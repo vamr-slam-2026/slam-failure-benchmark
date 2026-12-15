@@ -2,7 +2,9 @@
 
 Supported formats:
     euroc      mav0/state_groundtruth_estimate0/data.csv  (ns timestamps, qw first, body=IMU frame)
-    tum, bonn  groundtruth.txt, already TUM (copied / re-written)
+    tum        groundtruth.txt, already TUM and the RGB camera pose (copied / re-written)
+    bonn       groundtruth.txt, TUM format but the pose of the mocap markers: converted to the RGB camera
+               (T_W_C = T_ROS T_gt T_ROS T_m, dataset page / compute_global_transformation.py)
     tartanair  pose_left.txt or <SEQ>.txt (no timestamps, NED, "tx ty tz qx qy qz qw" per frame)
     uzhfpv     groundtruth.txt ("# id timestamp tx ty tz qx qy qz qw", body=IMU frame)
     lamaria    pGT txt (whitespace/comma separated, timestamp in ns, TUM column order)
@@ -30,6 +32,41 @@ _NED_TO_CAM = np.array(
      [0, 0, 1, 0],
      [1, 0, 0, 0],
      [0, 0, 0, 1]], dtype=float)
+
+
+# Bonn RGB-D Dynamic (www.ipb.uni-bonn.de/data/rgbd-dynamic-dataset): groundtruth.txt is the pose of the mocap
+# markers, written with an axis bug of the ROS mocap node. The dataset's compute_global_transformation.py gives the
+# camera pose of a groundtruth pose T_0 as T_g = T_ROS T_0 T_ROS T_m (T_ROS = T_ROS^-1). T_m, the calibrated
+# marker -> RGB-D sensor transform, is published as a scaled rotation (|rows| ~ 1.059): its nearest rotation (SVD)
+# is used, translation unchanged. GT_VERSION tells prepare_sequence.py which preparations carry the conversion.
+BONN_T_ROS = np.array([[-1, 0, 0, 0],
+                       [0, 0, 1, 0],
+                       [0, 1, 0, 0],
+                       [0, 0, 0, 1]], dtype=float)
+BONN_T_M_PUBLISHED = np.array([[1.0157, 0.1828, -0.2389, 0.0113],
+                               [0.0009, -0.8431, -0.6413, -0.0098],
+                               [-0.3009, 0.6147, -0.8085, 0.0111],
+                               [0, 0, 0, 1.0000]], dtype=float)
+GT_VERSION = {"bonn": 2}      # per format; 1 (default): the GT conversion of the first preparations
+
+
+def gt_version(fmt: str) -> int:
+    return GT_VERSION.get(str(fmt).lower(), 1)
+
+
+def nearest_rigid(T: np.ndarray) -> tuple[np.ndarray, float]:
+    """(rigid 4x4 with the nearest rotation of T[:3, :3] (SVD), mean singular value = the scale removed)."""
+    U, S, Vt = np.linalg.svd(T[:3, :3])
+    R = U @ Vt
+    if np.linalg.det(R) < 0:
+        U[:, -1] *= -1
+        R = U @ Vt
+    out = np.eye(4)
+    out[:3, :3], out[:3, 3] = R, T[:3, 3]
+    return out, float(S.mean())
+
+
+BONN_T_M, BONN_T_M_SCALE = nearest_rigid(BONN_T_M_PUBLISHED)
 
 
 # --------------------------------------------------------------------------- helpers
@@ -126,6 +163,14 @@ def read_tum(path, T_body_cam=None) -> PoseTrajectory3D:
     return apply_body_to_cam(traj, T_body_cam)
 
 
+def read_bonn(path) -> PoseTrajectory3D:
+    """Bonn RGB-D Dynamic groundtruth.txt (marker poses, TUM format) -> RGB camera poses:
+    T_W_C = T_ROS T_marker T_ROS T_m (the world is T_ROS-rotated as well, as in the dataset's script)."""
+    traj = read_tum(path)
+    poses = [BONN_T_ROS @ T @ BONN_T_ROS @ BONN_T_M for T in traj.poses_se3]
+    return PoseTrajectory3D(poses_se3=poses, timestamps=traj.timestamps)
+
+
 def read_tartanair(path, fps: float = 10.0, t0: float = 0.0, ned_to_cam: bool = True) -> PoseTrajectory3D:
     """TartanAir pose file: one 'tx ty tz qx qy qz qw' per image, no timestamps, NED.
 
@@ -180,8 +225,12 @@ def convert(fmt: str, input_path, T_body_cam=None, fps: float = 10.0, qw_first: 
     fmt = fmt.lower()
     if fmt == "euroc":
         return read_euroc(input_path, T_body_cam)
-    if fmt in ("tum", "bonn"):
+    if fmt == "tum":
         return read_tum(input_path, T_body_cam)
+    if fmt == "bonn":
+        if T_body_cam is not None:
+            raise ValueError("bonn: the marker -> camera transform is built in (BONN_T_M), no T_body_cam")
+        return read_bonn(input_path)
     if fmt == "tartanair":
         return read_tartanair(input_path, fps=fps)
     if fmt == "uzhfpv":
