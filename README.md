@@ -84,9 +84,18 @@ field). To add a sequence, add an entry there. Writes `$DATA_ROOT/prepared/<data
 | `calib.txt` | `fx fy cx cy` | DROID-SLAM, DPVO |
 | `mast3r_calib.yaml` | width, height, calibration | MASt3R-SLAM |
 | `gt_tum.txt` | ground truth in TUM format, moved to the camera frame where an extrinsic is known (`eval/gt_convert.py`) | evaluation |
-| `meta.yaml` | config entry, raw path, input calibration, output `K_out`, frame and GT counts | reference |
+| `meta.yaml` | config entry, raw path, input calibration, output `K_out`, `undistortion_version`, frame and GT counts | reference, `run_one.sh` |
 
-Every system gets the same undistorted images and a distortion-free calibration.
+Every system gets the same undistorted images and a distortion-free calibration. The undistorted
+images keep the original K (`newCameraMatrix = K`): same focal lengths and principal point, square
+pixels (prepare fails if |fx/fy − 1| ≥ 1 %); with barrel distortion (EuRoC) nothing is cropped, with
+pincushion distortion (TUM fr1/fr2) the corners stay black. MASt3R-SLAM still remaps once more
+internally (it centres the principal point, isotropically); `mast3r_calib.yaml` and `calib.txt` hold
+4 values only, so no system undistorts a second time.
+
+Sequences prepared by an older undistortion (no or an older `undistortion_version` in `meta.yaml`;
+version 1 made non-square pixels on EuRoC and zoomed ~5 % on TUM) are prepared again automatically,
+their `sequence_signals.csv` is dropped, and `run_one.sh` refuses to run on them.
 
 ## 2. Run a system
 

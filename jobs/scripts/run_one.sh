@@ -61,6 +61,12 @@ if [[ ! -f "$IN/rgb.txt" ]]; then
     printf 'status=failed\nreason=missing_input\n' > "$STATUS"
     exit 1
 fi
+# prepared with the current undistortion (original K kept): = UNDISTORTION_VERSION of prepare_sequence.py
+if ! grep -qx 'undistortion_version: 2' "$IN/meta.yaml" 2>/dev/null; then
+    echo "[run_one] $IN was prepared with an older undistortion: run scripts/convert/prepare_sequence.py again" >&2
+    printf 'status=failed\nreason=stale_input\n' > "$STATUS"
+    exit 1
+fi
 
 sys_commit() { git -C "$1" rev-parse --short HEAD 2>/dev/null || echo unknown; }
 

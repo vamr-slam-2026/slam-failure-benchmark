@@ -92,6 +92,9 @@ def main(argv=None):
     set_seed(a.seed)
     torch.cuda.reset_peak_memory_stats()
 
+    calib = np.loadtxt(prepared / "calib.txt", ndmin=1)   # 4 values: image_stream would undistort again
+    if len(calib) != 4 or abs(calib[0] / calib[1] - 1) >= 0.01:
+        raise SystemExit(f"{prepared / 'calib.txt'}: expected 'fx fy cx cy' with square pixels, got {calib.tolist()}")
     frames = read_frame_list(prepared)
     if a.reference is not None:
         import demo  # <dpvo-dir>/demo.py

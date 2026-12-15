@@ -45,10 +45,26 @@ def test_prepare_euroc(tmp_path):
     np.testing.assert_allclose(times, np.array(ts) * 1e-9)
     assert not (out / "rgb" / "000000.png").is_symlink()  # undistorted copy
     assert cv2.imread(str(out / "rgb" / "000002.png"), cv2.IMREAD_UNCHANGED).shape == (48, 64)
-    assert len(np.loadtxt(out / "calib.txt")) == 4
+    np.testing.assert_allclose(np.loadtxt(out / "calib.txt"), [40.0, 40.0, 32.0, 24.0], atol=1e-6)  # original K kept
+    assert yaml.safe_load((out / "mast3r_calib.yaml").read_text())["calibration"] == [40.0, 40.0, 32.0, 24.0]
+    assert "Camera1.fx: 40.000000" in (out / "orbslam3.yaml").read_text()
     assert "Camera1.k1: 0.0" in (out / "orbslam3.yaml").read_text()
     gt = load_tum(out / "gt_tum.txt")
     np.testing.assert_allclose(gt.positions_xyz[1], [1.1, 0, 0])  # body->cam lever arm applied
+    # prepared by an older undistortion: prepared again, its image signals dropped
+    meta = yaml.safe_load((out / "meta.yaml").read_text())
+    assert meta["undistortion_version"] == prep.UNDISTORTION_VERSION
+    meta.pop("undistortion_version")
+    (out / "meta.yaml").write_text(yaml.safe_dump(meta))
+    (out / "sequence_signals.csv").write_text("stale\n")
+    prep.prepare(entry, tmp_path)
+    assert prep.is_current(out) and not (out / "sequence_signals.csv").exists()
+
+
+def test_prepare_rejects_non_square_pixels():
+    with pytest.raises(ValueError, match="square"):
+        prep.check_square_pixels(np.diag([356.35, 418.19, 1.0]), "euroc/V2_02_medium")
+    prep.check_square_pixels(np.diag([535.4, 539.2, 1.0]), "tum/fr3")      # 0.7 %: accepted
 
 
 def test_prepare_tartanair_and_fpv(tmp_path):

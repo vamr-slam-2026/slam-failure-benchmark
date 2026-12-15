@@ -63,6 +63,11 @@ def run_mast3r(prepared: Path, raw: Path, config: str, mast3r_dir: Path, subsamp
 
     dl.load_dataset = lambda path: RGBListDataset(path)  # main.py imports it by name at run time
 
+    import yaml
+    calib = yaml.safe_load((prepared / "mast3r_calib.yaml").read_text())["calibration"]
+    # 4 values only: with distortion MASt3R-SLAM would undistort the prepared images a second time
+    if len(calib) != 4 or abs(calib[0] / calib[1] - 1) >= 0.01:
+        raise SystemExit(f"{prepared / 'mast3r_calib.yaml'}: expected [fx, fy, cx, cy] with square pixels, got {calib}")
     raw.mkdir(parents=True, exist_ok=True)
     cfg = str(Path(config).resolve())
     if subsample is not None:                # same config, only the subsample overridden
