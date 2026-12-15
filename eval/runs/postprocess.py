@@ -4,6 +4,8 @@ CLI:
     python -m eval.runs.postprocess --run-dir results/orbslam3/euroc/MH_04_difficult/run_1 \
         --prepared $PREPARED_ROOT/euroc/MH_04_difficult [--signals signals/euroc/MH_04_difficult.csv] [--no-plots]
         [--plots-only]
+    python -m eval.runs.postprocess --refined-eval-only results/orbslam3 [--prepared $PREPARED_ROOT]
+        (only adds/refreshes the refined_eval block of metrics.json in every evaluated run)
 Writes <run-dir>/eval/: frames_eval.csv, metrics.json, scale_windows.csv, scale_drift.json; figures in
 eval/plots/ (trajectory_<sequence>_run<n>.png, timeline_<sequence>_run<n>.png, eval.plots).
 Sequence signals: --signals, else <prepared>/sequence_signals.csv, else signals/<dataset>/<sequence>.csv
@@ -91,9 +93,8 @@ def _clean(o):
     return o
 
 
-def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | None = None,
-                make_plots: bool = True, write_tables: bool = True) -> dict:
-    """write_tables=False (--plots-only): figures only; frames_eval.csv and metrics.json stay as they are."""
+def _load(run_dir: Path, prepared: Path | None, signals: Path | None):
+    """Run, sequence signals, ids and the signals path actually used."""
     run_dir = run_root(run_dir)
     raw = raw_dir(run_dir)
     meta = json.loads((raw / "meta.json").read_text()) if (raw / "meta.json").exists() else {}
@@ -110,6 +111,30 @@ def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | Non
     run = load_run(run_dir, frame_list)
     ids = run_ids(run_dir, meta, run.system)
     sig = analysis.load_signals(prepared, signals, len(run.frames))
+    return run, sig, ids, signals
+
+
+def update_refined_eval(run_dir: Path, prepared: Path | None = None, signals: Path | None = None) -> bool:
+    """Recompute only the refined_eval block of an evaluated run and insert it into its eval/metrics.json;
+    every other file and value stays as it is. False if the run has no refined poses or no metrics."""
+    mp = run_dir / "eval" / "metrics.json"
+    if not mp.exists() or not (raw_dir(run_dir) / "traj_refined.txt").exists():
+        return False
+    run, sig, _, _ = _load(run_dir, prepared, signals)
+    _, metrics = analysis.build(run, sig)
+    if "refined_eval" not in metrics:
+        return False
+    m = json.loads(mp.read_text())
+    m["refined_eval"] = metrics["refined_eval"]
+    mp.write_text(json.dumps(_clean(m), indent=2))
+    return True
+
+
+def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | None = None,
+                make_plots: bool = True, write_tables: bool = True) -> dict:
+    """write_tables=False (--plots-only): figures only; frames_eval.csv and metrics.json stay as they are."""
+    run_dir = run_root(run_dir)
+    run, sig, ids, signals = _load(run_dir, prepared, signals)
     T, metrics = analysis.build(run, sig)
     metrics = ids | metrics
     metrics["run_info"] = run_block(run, metrics)
@@ -128,13 +153,26 @@ def postprocess(run_dir: Path, prepared: Path | None = None, signals: Path | Non
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--run-dir", required=True, type=Path)
+    ap.add_argument("--run-dir", type=Path, help="one run")
+    ap.add_argument("--refined-eval-only", type=Path, metavar="RESULTS_ROOT",
+                    help="instead: add/refresh only the refined_eval block of every evaluated run with refined "
+                         "poses under RESULTS_ROOT (signals: --signals is ignored, per-run lookup as above)")
     ap.add_argument("--prepared", type=Path, default=None)
     ap.add_argument("--signals", type=Path, default=None)
     ap.add_argument("--no-plots", action="store_true")
     ap.add_argument("--plots-only", action="store_true",
                     help="redraw the figures (eval/plots/) without rewriting frames_eval.csv and metrics.json")
     a = ap.parse_args(argv)
+    if a.refined_eval_only:
+        n = 0
+        for mp in sorted(a.refined_eval_only.glob("**/eval/metrics.json")):
+            prep = a.prepared / mp.parent.parent.parent.parent.name / mp.parent.parent.parent.name \
+                if a.prepared else None          # <prepared root>/<dataset>/<sequence>
+            n += update_refined_eval(mp.parent.parent, prep)
+        print(f"[postprocess] refined_eval updated in {n} runs under {a.refined_eval_only}")
+        return
+    if a.run_dir is None:
+        ap.error("--run-dir or --refined-eval-only is required")
     m = postprocess(a.run_dir, a.prepared, a.signals, not a.no_plots, write_tables=not a.plots_only)
     lm = m["ate"]["final"]["largest_map"] or {}
     print(f"[postprocess] {a.run_dir}: ATE final {lm.get('rmse')} (map {lm.get('map_id')}, "

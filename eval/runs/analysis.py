@@ -8,6 +8,7 @@ import pandas as pd
 
 from eval.align import apply_sim3, path_length, relative_error, rotate_quat, running_median, umeyama
 from eval.runs.io import Run, Traj, split_events
+from eval.runs.refined_eval import refined_eval
 
 MIN_ALIGN = 10            # poses with GT needed to align a map
 MED_HALF_WINDOW = 1.0     # s, running median of the per-frame RPE
@@ -205,6 +206,9 @@ def build(run: Run, signals: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 
     metrics = run_metrics(run, T, a_fx, fm, gt_xyz, gt_q, a_fq, gt_valid, info_f, info_k, info_o, km, om,
                           info_r, rm)
+    if run.refined is not None:     # like-for-like comparison of refined poses and keyframes
+        metrics["refined_eval"] = refined_eval(t, gt_xyz, gt_q, gt_valid, (kx, kq, km), (fx, fq, fm), (rx, rq, rm),
+                                               (ox, oq, om), info_k, info_f, info_o)
     return T, metrics
 
 

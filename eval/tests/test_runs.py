@@ -228,3 +228,71 @@ def test_verify_refinement_checksums(run):
     assert r["checksums_ok"], r["checksums"]
     (d / "out" / "traj_final.txt").write_text((d / "out" / "traj_final.txt").read_text() + "\n")   # touched -> detected
     assert not vr.verify(d)["checksums_ok"]
+
+
+def _sim3(xyz, q, R, t, s):
+    from eval.align import apply_sim3, rotate_quat
+    return apply_sim3(R, t, s, xyz), rotate_quat(R, q)
+
+
+def test_refined_eval_known_errors():
+    from eval.runs.refined_eval import refined_eval
+    rng = np.random.default_rng(0)
+    n = 400
+    t = np.arange(n) * 0.05
+    gt = np.c_[np.cos(t / 3), np.sin(t / 3), 0.1 * t]
+    gq = Rotation.from_euler("z", (t / 3)[:, None]).as_quat()
+    valid = np.ones(n, bool)
+    R = Rotation.from_euler("xyz", [0.3, -0.2, 1.0]).as_matrix()
+    ex, eq = _sim3(gt, gq, R, np.array([1.0, 2.0, 3.0]), 0.5)         # exact estimate in another frame
+    kfm = np.where(np.arange(n) % 10 == 0, 0, -1)                     # every 10th frame a keyframe
+    allm = np.zeros(n, int)
+    noise = np.where((kfm < 0)[:, None], rng.normal(0, 0.01, (n, 3)), 0) * 0.5   # 1 cm (GT units) on non-KFs
+    ox, oq = _sim3(gt, gq, R.T, np.zeros(3), 2.0)                       # online: exact, other frame and scale
+    info = [{"map_id": 0, "n_poses": n, "aligned": True, "scale": 0.5}]
+    info_o = [{"map_id": 0, "n_poses": n, "aligned": True, "scale": 0.5}]
+    out = refined_eval(t, gt, gq, valid, (np.where(kfm[:, None] >= 0, ex, np.nan), eq, kfm), (ex, eq, allm),
+                       (ex + noise, eq, allm), (ox, oq, allm), info, info, info_o)
+    assert out["aligned"] and out["scale"] == pytest.approx(2.0) and not out["kf_map_differs"]
+    assert out["ate_at_kf"]["kf"]["rmse"] < 1e-9 and out["ate_at_kf"]["refined"]["rmse"] < 1e-9
+    assert out["ate_nonkf"]["final"]["rmse"] < 1e-9
+    assert out["ate_nonkf"]["refined"]["rmse"] == pytest.approx(0.01 * np.sqrt(3), rel=0.15)
+    assert out["anchored_nonkf"]["refined"]["trans_m"]["rmse"] == pytest.approx(0.01 * np.sqrt(3), rel=0.15)
+    assert out["anchored_nonkf"]["final"]["trans_m"]["rmse"] < 1e-9
+    assert out["anchored_nonkf"]["online"]["trans_m"]["rmse"] < 1e-9 and out["anchored_nonkf"]["online"]["rot_deg"]["rmse"] < 1e-6
+    assert out["anchored_nonkf"]["interp"]["trans_m"]["rmse"] > 1e-4     # curved path: interpolation is not exact
+    n_common = out["coverage"]["nonkf_common"]
+    assert all(out["ate_nonkf"][k]["n"] == n_common for k in ("refined", "final", "interp"))
+    assert n_common == 39 * 9                                          # non-KFs strictly between the 40 KFs
+
+
+def test_refined_eval_in_pipeline_and_backfill(run, tmp_path):
+    d, prepared = run
+    _add_refinement(d)
+    m = postprocess.postprocess(d, prepared, make_plots=False)
+    re_ = m["refined_eval"]
+    assert re_["aligned"] and re_["map_id"] == m["ate"]["final"]["largest_map"]["map_id"]
+    assert re_["coverage"]["nonkf_common"] > 0
+    # backfill: only refined_eval changes in metrics.json, nothing else is rewritten
+    mp = d / "eval" / "metrics.json"
+    frames_before = (d / "eval" / "frames_eval.csv").read_bytes()
+    old = json.loads(mp.read_text())
+    del old["refined_eval"]
+    mp.write_text(json.dumps(old))
+    postprocess.main(["--refined-eval-only", str(tmp_path / "results"), "--prepared", str(prepared.parent.parent)])
+    new = json.loads(mp.read_text())
+    assert new["refined_eval"] == json.loads(json.dumps(postprocess._clean(re_)))
+    assert {k: v for k, v in new.items() if k != "refined_eval"} == old
+    assert (d / "eval" / "frames_eval.csv").read_bytes() == frames_before
+    aggregate.main(["--results-root", str(tmp_path / "results" / "orbslam3")])
+    R = pd.read_csv(tmp_path / "results" / "orbslam3" / "summary_runs.csv")
+    assert R.loc[0, "sa_ate_refined_nonkf_rmse"] == pytest.approx(re_["ate_nonkf"]["refined"]["rmse"], rel=1e-5)
+    assert R.loc[0, "anch_refined_trans_rmse"] == pytest.approx(
+        re_["anchored_nonkf"]["refined"]["trans_m"]["rmse"], rel=1e-5)
+
+
+def test_no_refinement_no_refined_eval(run):
+    d, prepared = run
+    m = postprocess.postprocess(d, prepared, make_plots=False)
+    assert "refined_eval" not in m
+    assert not postprocess.update_refined_eval(d, prepared)
