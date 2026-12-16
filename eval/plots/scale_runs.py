@@ -4,7 +4,8 @@ written by eval.runs.postprocess). Same run order, time origin and width as stat
 One panel per run: r = s_window / s_map of the refined windows (thick) and online windows (thin), log y-axis with
 the same limits for every run, symmetric around 1 (the larger of the 1st / 99th percentile of |log2 r| over all
 runs; values beyond are drawn at the edge with a triangle), +-10 % band and event lines. Right of each panel:
-ATE_kf (largest map, eval/metrics.json, as in statusRuns.png) and the share of valid refined windows. The other
+the ATE of statusRuns.png (largest map, eval/metrics.json: ATE_final for DPV-SLAM, ATE_kf otherwise; ATE_SHOWN)
+and the share of valid refined windows. The other
 per-run scalars (S_run, max |log2 r|, ...) are in scale_summary.csv.
 
     python -m eval.plots.scale_runs --results-root results/orbslam3 [--dataset tum] [--sequence fr2_desk]
@@ -21,7 +22,7 @@ import pandas as pd
 
 from eval.plots import scale_drift as sd
 from eval.plots.common import EVENTS, INK, MUTED, alignment_text, fmt_m, merge_label, mpl, stack_level
-from eval.plots.status_runs import _run_no, _status, sequences
+from eval.plots.status_runs import ATE_SHOWN, _run_no, _status, sequences
 from eval.runs.io import raw_dir, read_frames_csv, split_events
 
 NAME, CSV = "scaleRuns.png", "scale_summary.csv"
@@ -29,10 +30,11 @@ W_IN, ROW_H, DPI = 14.0, 1.05, 110
 SUMMARY_COLS = ["n_windows", "n_valid", "valid_share", "S_run", "max_abs_log2_r", "drift_share"]
 
 
-def _run(run_dir: Path) -> dict:
+def _run(run_dir: Path, system: str | None = None) -> dict:
     W, info = sd.read(run_dir / "eval")
     d = {"name": run_dir.name, "W": W, "info": info, "t": None, "frame": None, "events": [], "status": "",
-         "ate_kf": _ate_kf(run_dir)}
+         "ate_kf": _ate(run_dir, "kf"), "ate_key": ATE_SHOWN.get(system or "", "kf")}
+    d["ate"] = _ate(run_dir, d["ate_key"])
     try:
         raw = raw_dir(run_dir)
     except FileNotFoundError:
@@ -53,13 +55,13 @@ def _run(run_dir: Path) -> dict:
     return d
 
 
-def _ate_kf(run_dir: Path) -> float | None:
-    """ATE_kf of the largest map (eval/metrics.json), as in statusRuns.png."""
+def _ate(run_dir: Path, key: str = "kf") -> float | None:
+    """ATE_<key> (metrics.json ate.<key>) of the largest map, as in statusRuns.png."""
     p = run_dir / "eval" / "metrics.json"
     if not p.exists():
         return None
     m = json.loads(p.read_text())
-    return (((m.get("ate") or {}).get("kf") or {}).get("largest_map") or {}).get("rmse")
+    return (((m.get("ate") or {}).get(key) or {}).get("largest_map") or {}).get("rmse")
 
 
 def _text(info: dict | None, W: pd.DataFrame | None) -> str:
@@ -97,7 +99,8 @@ def scale_runs(seq_dir: Path, system: str | None = None, version: int | None = N
     undistortion version only (`version`, default the newest present; eval.runs.io.one_version)."""
     from eval.runs.io import one_version
     dirs, _ = one_version(sorted((p for p in seq_dir.glob("run_*") if p.is_dir()), key=_run_no), version)
-    runs = [_run(r) for r in dirs]
+    system = system or seq_dir.parent.parent.name
+    runs = [_run(r, system) for r in dirs]
     if not any(d["W"] is not None for d in runs):
         return None
     S = summary(runs)
@@ -124,7 +127,7 @@ def scale_runs(seq_dir: Path, system: str | None = None, version: int | None = N
     for ax, d in zip(axes, runs):
         sd.r_axis(ax, lim, label=False)
         ax.set_ylabel(d["name"], rotation=0, ha="right", va="center")
-        ate = f"ATE_kf {fmt_m(d['ate_kf'])}" if d["ate_kf"] is not None else ""
+        ate = f"ATE_{d['ate_key']} {fmt_m(d['ate'])}" if d["ate"] is not None else ""
         ax.text(1.01, 0.5, " · ".join(x for x in (d["status"], ate, _text(d["info"], d["W"])) if x),
                 transform=ax.transAxes, va="center", ha="left", fontsize=7.5, color=INK)
         placed, tol = [], 0.006 * max(xmax_all, 1e-9)
@@ -157,7 +160,6 @@ def scale_runs(seq_dir: Path, system: str | None = None, version: int | None = N
     h = sd.legend_handles(clipped, est, seen, window)
     fig.legend(handles=h, loc="upper left", bbox_to_anchor=(0.06, 1 - 0.42 / H), ncol=min(len(h), 11),
                frameon=False, fontsize=7, columnspacing=1.2, handlelength=1.6)
-    system = system or seq_dir.parent.parent.name
     has_kf = any(d["ate_kf"] is not None for d in runs)          # ATE_kf exists only with aligned keyframes
     maps = "; online poses use the final map their frames end up in" if system == "orbslam3" else ""
     fig.text(0.06, 1 - 0.30 / H, f"r = s_window / s_map ({sd.window_text(*window)}; s_map: scale of the "
