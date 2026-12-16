@@ -2,7 +2,7 @@
 DPV-SLAM and MASt3R-SLAM, and that the DPV-SLAM gauge fix is in place.
 
     python -m eval.checks.verify_pipeline --static-only --data-root <root> [--sequences euroc/V2_02_medium ...]
-        [--orb-runs 5] [--skip-orb] [--skip-prepare] [--out results/checks]
+        [--orb-runs 5] [--skip-orb] [--skip-prepare] [--out results/checks] [--results-root DIR]
 
 <root>/raw/<sequences.yaml path> must hold the raw sequences (read only) and <root>/prepared/ is where
 prepare_sequence.py writes (may be a link to a scratch disk). Nothing starts DPV-SLAM or MASt3R-SLAM and
@@ -67,6 +67,8 @@ MAX_PIX_FRAMES = None             # all frames in the pixel check
 
 ROWS: list[dict] = []
 DETAIL: dict = {}
+# results of earlier runs read by sections 1, 5, 6, 8: --results-root, else $RESULTS_ROOT, else <repo>/results
+RESULTS = Path(os.environ.get("RESULTS_ROOT") or REPO / "results")
 
 
 def row(check, system, seq, expected, measured, status, note=""):
@@ -202,14 +204,14 @@ def old_values_search(seqs: list[Seq]):
         for f in ("meta.yaml", "calib.txt", "mast3r_calib.yaml", "orbslam3.yaml"):
             if pat.search((S.prep / f).read_text()):
                 prep_hits.append(f"{S.id}/{f}")
-    for f in (REPO / "results").glob("*/*/*/run_*/out/meta.json"):
+    for f in RESULTS.glob("*/*/*/run_*/out/meta.json"):
         if pat.search(f.read_text(errors="ignore")):
-            run_hits.append(str(f.relative_to(REPO)))
+            run_hits.append(str(f.relative_to(RESULTS)))
     row("1 old alpha=0 K absent from code/configs", "all", "-", "no match for " + ", ".join(needles),
         f"{len(code_hits)} files" + (f": {code_hits[:5]}" if code_hits else ""), "PASS" if not code_hits else "FAIL")
     row("1 old alpha=0 K absent from new prepared files", "all", "-", "no match", f"{len(prep_hits)} files",
         "PASS" if not prep_hits else "FAIL", ", ".join(prep_hits[:5]))
-    by_sys = pd.Series([Path(h).parts[1] for h in run_hits]).value_counts().to_dict() if run_hits else {}
+    by_sys = pd.Series([Path(h).parts[0] for h in run_hits]).value_counts().to_dict() if run_hits else {}
     row("1 old alpha=0 K in existing run meta.json", "all", "-", "only in runs made before the fix",
         f"{len(run_hits)} files {by_sys}", "INFO",
         "old runs (undistortion version 1): to be redone after re-preparing; not a defect of the new preparation")
@@ -678,12 +680,12 @@ def section5_static():
     # real runs on version-2 input (cluster): the field must be there
     metas = []
     for sysname in ("dpvo", "mast3r"):
-        for f in (REPO / "results").glob(f"**/{sysname}/*/*/run_*/out/meta.json"):
+        for f in RESULTS.glob(f"**/{sysname}/*/*/run_*/out/meta.json"):
             m = json.loads(f.read_text())
             if m.get("undistortion_version") == prep.UNDISTORTION_VERSION:
                 metas.append((sysname, f, bool((m.get("system_specific") or {}).get("weights_sha256"))))
     if metas:
-        bad = [str(f.relative_to(REPO)) for _, f, ok in metas if not ok]
+        bad = [str(f.relative_to(RESULTS)) for _, f, ok in metas if not ok]
         row("5 weights_sha256 in meta.json of version-2 runs", "dpvo/mast3r", "-", "present in every run",
             f"{len(metas) - len(bad)}/{len(metas)} runs", "PASS" if not bad else "FAIL", ", ".join(bad[:5]))
     else:
@@ -694,13 +696,18 @@ def section5_static():
         "meta.yaml; summaries keep versions apart", f"meta_setup.py: {ver}", "PASS" if ver else "FAIL")
     nan_code = "pose, cm, cmean, ne = None" in dr and "pose is not None, pose" in dr
     hits = []
-    for f in sorted((REPO / "results" / "dpvo").glob("*/*/run_1/out/poses_per_image.csv"))[:5]:
+    for f in sorted((RESULTS / "dpvo").glob("*/*/run_1/out/poses_per_image.csv"))[:5]:
         T = pd.read_csv(f)
         pre = T[T["state"] == "NOT_INITIALIZED"]
         hits.append(bool(len(pre)) and bool((pre["pose_valid"] == 0).all()) and bool(pre[["tx", "qw"]].isna().all().all()))
-    row("5 pre-init frames NaN, pose_valid 0", "dpvo", "-", "code + existing runs",
-        f"code: {'pose None until initialised' if nan_code else 'not found'}; {sum(hits)}/{len(hits)} run_1 files "
-        "have NOT_INITIALIZED rows all NaN / pose_valid 0", "PASS" if nan_code and hits and all(hits) else "FAIL")
+    if not hits:      # no DPV-SLAM runs under RESULTS yet: only the code can be checked
+        row("5 pre-init frames NaN, pose_valid 0", "dpvo", "-", "code + existing runs",
+            f"code: {'pose None until initialised' if nan_code else 'not found'}; no DPV-SLAM run_1 under {RESULTS}",
+            "SKIPPED" if nan_code else "FAIL", "needs a DPV-SLAM run (--results-root / $RESULTS_ROOT)")
+    else:
+        row("5 pre-init frames NaN, pose_valid 0", "dpvo", "-", "code + existing runs",
+            f"code: {'pose None until initialised' if nan_code else 'not found'}; {sum(hits)}/{len(hits)} run_1 files "
+            "have NOT_INITIALIZED rows all NaN / pose_valid 0", "PASS" if nan_code and all(hits) else "FAIL")
 
 
 # --------------------------------------------------------------------------- 6. DPV-SLAM gauge
@@ -733,7 +740,7 @@ def section6():
         "position error < 1e-6 m, step ratio 1.0; noise not amplified", last, "PASS" if r.returncode == 0 else "FAIL",
         "eval/tests/test_dpvo_gauge.py; normalize() reimplemented in numpy (lietorch SE3 is a CUDA extension): "
         "t *= s, then T_cw <- T_cw * A^-1")
-    old = sorted((REPO / "results" / "dpvo").glob("*/*/run_*/out"))
+    old = sorted((RESULTS / "dpvo").glob("*/*/run_*/out"))
     with_log = [p for p in old if (p / "gauge_log.csv").exists()]
     row("6 gauge records in existing DPV-SLAM runs", "dpvo", "e.g. euroc/V2_02_medium run_1",
         "gauge_log.csv present", f"{len(with_log)}/{len(old)} runs", "SKIPPED" if not with_log else "PASS",
@@ -839,7 +846,9 @@ def section8(S: Seq, runs: int, work: Path):
     DETAIL.setdefault(s, {})["orbslam3"] = res
     ate = [x["ate_kf"] for x in res if x.get("ate_kf") is not None]
     cov = [x["coverage_final"] for x in res if "coverage_final" in x]
-    old = pd.read_csv(REPO / "results" / "orbslam3" / "summary_runs.csv")
+    sr = RESULTS / "orbslam3" / "summary_runs.csv"
+    old = pd.read_csv(sr) if sr.exists() else pd.DataFrame(columns=["dataset", "sequence", "ok", "ate_kf_rmse",
+                                                                     "coverage_final"])
     old = old[(old["dataset"] == S.ds) & (old["sequence"] == S.name)]
     o_ate = float(old.loc[old["ok"], "ate_kf_rmse"].median()) if len(old) else np.nan
     o_cov = float(old["coverage_final"].median()) if len(old) else np.nan
@@ -890,7 +899,7 @@ def write_report(out: Path, args, seqs, missing, t_total):
 
 
 def main(argv=None):
-    global MAX_PIX_FRAMES
+    global MAX_PIX_FRAMES, RESULTS
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--static-only", action="store_true", help="no GPU: every section here is static (required)")
     ap.add_argument("--data-root", type=Path, required=True)
@@ -903,10 +912,15 @@ def main(argv=None):
     ap.add_argument("--orb-sequences", nargs="*", default=["tum/fr1_desk", "tum/fr1_floor", "euroc/V2_02_medium"])
     ap.add_argument("--pixel-frames", type=int, default=None, help="limit the pixel check (default: all frames)")
     ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument("--results-root", type=Path, default=None,
+                    help="earlier runs to inspect (default: $RESULTS_ROOT, else <repo>/results)")
     a = ap.parse_args(argv)
     if not a.static_only:
         ap.error("only --static-only is implemented (no GPU)")
     MAX_PIX_FRAMES = a.pixel_frames
+    if a.results_root:
+        RESULTS = a.results_root
+    print(f"[verify] earlier runs read from {RESULTS}", flush=True)
     t_start = time.time()
     a.out.mkdir(parents=True, exist_ok=True)
     work = a.work or (a.data_root / "work")

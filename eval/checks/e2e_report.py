@@ -345,6 +345,18 @@ class Report:
                 "; FAIL: " + "; ".join(f"{r['check']} [{r['system']}] exp {r['expected']} got {r['measured']}" for r in bad[:6])
                 if bad else ""), fix="see checks/verify_static_*.md")
 
+    def step1_verify_global(self, sid):
+        """verify_pipeline rows not tied to one sequence (code checks, DPV-SLAM / MASt3R-SLAM input path, gauge
+        fix), reported once, on the A sequence."""
+        c = self.cell(sid, "-", 1)
+        rows = [r for r in self.verify_rows() if r.get("sequence") in ("-", "", None)]
+        st = pd.Series([r["status"] for r in rows]).value_counts().to_dict() if rows else {}
+        bad = [r for r in rows if r["status"] == "FAIL"]
+        c.add(not bad, f"verify_pipeline global rows (not per sequence): {st}" + (
+            "; FAIL: " + "; ".join(f"{r['check']} [{r['system']}]: {r['measured']}" for r in bad[:4]) if bad else ""),
+            fix="verify_pipeline.py reads <repo>/results/** for these rows, not the data root: with no runs there a "
+                "'0/0 files' row should be SKIPPED, not FAIL")
+
     def verify_rows(self):
         if not hasattr(self, "_vrows"):
             js = sorted((self.S / "checks").glob("verify_static_*.json"))
@@ -568,7 +580,7 @@ class Report:
               f"{tag}: refined_eval (shared alignment sa_* / anch_*) {'present' if 'refined_eval' in M else 'absent'}")
         cov = M.get("coverage", {})
         c.add(bool(cov), f"{tag}: coverage final={cov.get('final')} init_frame={cov.get('init_frame')}; "
-              f"maps={ate.get('final', {}).get('n_maps')}; events={json.dumps(find_key(M, 'events'))[:160]}")
+              f"maps={ate.get('final', {}).get('n_maps')}; event counts={json.dumps(M.get('counts'))[:200]}")
         sd = rd / "eval" / "scale_drift.json"
         srun = find_key(json.loads(sd.read_text()), "S_run") if sd.exists() else None
         c.add(sd.exists(), f"{tag}: S_run = {srun} (eval/scale_drift.json; not in metrics.json)")
@@ -797,6 +809,7 @@ def build(rep: Report):
         rep.guard(sid, "-", 1, rep.step1, s)
         if s["group"] == "A":
             rep.guard(sid, "-", 1, rep.step1_same_input, s)
+            rep.guard(sid, "-", 1, rep.step1_verify_global, sid)
         rep.guard(sid, "-", 2, rep.step2, s)
         rep.guard(sid, "-", 8, rep.step8, s)
         P = rep.prepared / sid
@@ -817,6 +830,11 @@ def build(rep: Report):
                 rep.guard(sid, sysn, 5, rep.step5, sysn, sid, r)
                 if sysn == "orbslam3":
                     rep.guard(sid, sysn, 6, rep.step6, sid, r)
+            if not any(rep.run_dir(sysn, sid, r).exists() for r in runs):
+                for st in (5, 9):
+                    rep.cell(sid, sysn, st).add("SKIPPED", "no run of this system (sequence figures / aggregation "
+                                                           "not applicable)")
+                continue
             rep.guard(sid, sysn, 5, rep.step5_sequence, sysn, sid)
             if sysn == "orbslam3":
                 if s["group"] == "A":

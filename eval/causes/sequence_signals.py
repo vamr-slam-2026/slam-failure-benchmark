@@ -675,8 +675,14 @@ def run(prepared: Path, out_root: Path, raw: Path | None = None, force: bool = F
     df, meta = compute(prepared, raw)
     meta["wall_time_s"] = round(time.perf_counter() - t, 1)
     csv.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(csv, index=False, float_format="%.6g")
-    mj.write_text(json.dumps(meta, indent=2, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
+    # temp file in the same folder + atomic rename: a reader (cause figures of a run being post-processed) never
+    # sees a half-written file. meta.json last: it carries the fingerprint up_to_date() trusts.
+    tmp = csv.with_name(f".{csv.name}.{os.getpid()}.tmp")
+    df.to_csv(tmp, index=False, float_format="%.6g")
+    os.replace(tmp, csv)
+    tmp = mj.with_name(f".{mj.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(meta, indent=2, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
+    os.replace(tmp, mj)
     ep = meta["epipolar"]
     print(f"[causes] {ds}/{seq}: {len(df)} frames, epipolar {ep.get('status')} "
           f"({ep.get('median_px_slow_half', float('nan')):.2f} px), offset {round(meta.get('gt_time_offset_s', 0) * 1e3) + 0:+d} ms, "
