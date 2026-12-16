@@ -7,7 +7,7 @@ CLI:
     python -m eval.runs.postprocess --refined-eval-only results/orbslam3 [--prepared $PREPARED_ROOT]
         (only adds/refreshes the refined_eval block of metrics.json in every evaluated run)
 Writes <run-dir>/eval/: frames_eval.csv, metrics.json, scale_windows.csv, scale_drift.json; figures in
-eval/plots/ (trajectory_<sequence>_run<n>.png, timeline_<sequence>_run<n>.png, eval.plots).
+eval/plots/ (trajectory_trans_ / trajectory_rot_ / timeline_<sequence>_run<n>.png, eval.plots).
 Cause figures (eval/causes/plot_causes.py, eval/plots/cause_*): from the cached cause signals, --cause-signals or
 <results root>/signals_v2/<dataset>/<sequence>.csv; skipped with a note if they do not exist yet.
 Sequence signals: --signals, else <prepared>/sequence_signals.csv, else signals/<dataset>/<sequence>.csv

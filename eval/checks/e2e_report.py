@@ -619,7 +619,7 @@ class Report:
         seq = sid.split("/")[1]
         stem = f"{seq}_run{r}"
         pl = rd / "eval" / "plots"
-        for name in (f"trajectory_{stem}.png", f"timeline_{stem}.png", f"cause_{stem}.png",
+        for name in (f"trajectory_trans_{stem}.png", f"trajectory_rot_{stem}.png", f"timeline_{stem}.png", f"cause_{stem}.png",
                      f"cause_heatmap_{stem}.png", f"cause_profile_{stem}.png"):
             ok, msg = png_ok(pl / name)
             if not ok and sid == NEVER_INIT and name.startswith("trajectory"):
@@ -856,7 +856,7 @@ STATIC_MISMATCH = [
     "Steps 3, 4 and 5 are one command: jobs/scripts/run_one.sh runs the system, check_outputs, derive_online and "
     "postprocess (tables, figures and, if signals_v2 exists, cause figures). Cause figures are redone by "
     "jobs/causes/run_causes.sh (STEPS=2) after the episodes.",
-    "There is no per-sequence trajectory figure: trajectories are per run (eval/plots/trajectory_<seq>_run<n>.png); "
+    "There is no per-sequence trajectory figure: trajectories are per run (eval/plots/trajectory_trans_<seq>_run<n>.png, trajectory_rot_<seq>_run<n>.png); "
     "per sequence there are statusRuns.png, scaleRuns.png and scale_summary.csv.",
     "S_run is in <run>/eval/scale_drift.json and <sequence>/scale_summary.csv, not in metrics.json.",
     "ORB-SLAM3 has no seed; no meta.json has an exit status (status.txt has exit_code). The prepared K is in "

@@ -67,7 +67,9 @@ def test_postprocess_maps_ate_rpe(run, tmp_path):
     assert not (d / "eval" / "episodes.csv").exists()
     assert not (d / "eval" / "old").exists()                            # previous figures no longer drawn
     new = sorted(p.name for p in (d / "eval" / "plots").glob("*.png"))
-    assert len(new) == 2 and new[0].startswith("timeline_") and new[1].startswith("trajectory_")
+    assert len(new) == 3
+    assert new[0].startswith("timeline_") and new[1].startswith("trajectory_rot_") \
+        and new[2].startswith("trajectory_trans_")
     assert all((d / "eval" / "plots" / n).stat().st_size > 10_000 for n in new)
 
 
@@ -79,6 +81,20 @@ def test_plot_segments_break_at_gaps_and_map_changes():
     assert [s.tolist() for s in segments(x, m)] == [[0, 1, 2], [4], [5, 6]]
 
 
+def test_plot_segments_skip_unprocessed_frames():
+    """Subsample 2 (MASt3R-SLAM): poses on every 2nd image are one segment; a processed image without a pose,
+    or a map change, still breaks it."""
+    from eval.plots.common import segments
+    x = np.full((12, 3), np.nan)
+    processed = np.arange(12) % 2 == 0
+    x[processed] = 0.0
+    x[6] = np.nan                                   # processed, no pose
+    m = np.zeros(12, int)
+    m[10:] = 1                                      # map change at 10
+    assert [s.tolist() for s in segments(x, m)] == [[0], [2], [4], [8], [10]]   # without processed: no line
+    assert [s.tolist() for s in segments(x, m, processed)] == [[0, 2, 4], [8], [10]]
+
+
 def test_plots_only_keeps_tables(run):
     d, prepared = run
     postprocess.postprocess(d, prepared)
@@ -87,7 +103,7 @@ def test_plots_only_keeps_tables(run):
     postprocess.postprocess(d, prepared, write_tables=False)
     assert (d / "eval" / "metrics.json").read_text() == "{}"
     assert (d / "eval" / "frames_eval.csv").read_bytes() == before["frames_eval.csv"]
-    assert len(list((d / "eval" / "plots").glob("*.png"))) == 2
+    assert len(list((d / "eval" / "plots").glob("*.png"))) == 3
 
 
 def test_kf_ate_next_to_final(run):
@@ -296,3 +312,71 @@ def test_no_refinement_no_refined_eval(run):
     m = postprocess.postprocess(d, prepared, make_plots=False)
     assert "refined_eval" not in m
     assert not postprocess.update_refined_eval(d, prepared)
+
+
+def test_trajectory_event_markers_per_system():
+    """Only the events a system can produce: DPV-SLAM loop closures, MASt3R-SLAM also tracking lost."""
+    from eval.plots.trajectory import EVENT_MARKERS, event_markers
+    assert list(event_markers("dpvo")) == ["loop_closure"]
+    assert list(event_markers("mast3r")) == ["tracking_lost", "loop_closure"]
+    assert event_markers("orbslam3") == EVENT_MARKERS
+
+
+def test_trajectory_estimate_label():
+    from types import SimpleNamespace
+    from eval.plots.trajectory import estimate_label
+    kf = np.zeros((3, 3))
+    no_kf = np.full((3, 3), np.nan)
+    P = lambda system, k, name="final": SimpleNamespace(ids={"system": system}, kf=k, est_name=name)  # noqa: E731
+    assert estimate_label(P("orbslam3", kf, "refined")) == "Estimate (refined; Sim(3) per map fitted on its keyframes ↔ GT)"
+    assert estimate_label(P("mast3r", kf)) == "Estimate (final; Sim(3) fitted on its keyframes ↔ GT)"
+    assert estimate_label(P("droid", no_kf)) == "Estimate (final; Sim(3) fitted ↔ GT)"
+
+
+def test_alignment_text_same_words_everywhere():
+    from eval.plots.common import alignment_text
+    assert alignment_text("orbslam3") == "Sim(3) per map fitted on its keyframes ↔ GT"
+    assert alignment_text("mast3r") == "Sim(3) fitted on its keyframes ↔ GT"
+    assert alignment_text("droid", has_kf=False) == "Sim(3) fitted ↔ GT"
+
+
+def test_trajectory_title_ate_per_system():
+    from types import SimpleNamespace
+    from eval.plots.common import title_ate
+    P = lambda system, name="final": SimpleNamespace(ids={"system": system}, ate_kf=0.1, ate_est=0.2,  # noqa: E731
+                                                     est_name=name)
+    assert title_ate(P("orbslam3", "refined")) == "ATE_kf 0.100 m · ATE_refined 0.200 m (largest map, Sim(3))"
+    assert title_ate(P("mast3r")) == "ATE_kf 0.100 m (Sim(3) on keyframes)"
+    assert title_ate(P("dpvo")) == "ATE_final 0.200 m (Sim(3) on all frames)"
+
+
+def test_alignment_on_all_frames_for_dpvo():
+    from eval.plots.common import alignment_text
+    assert alignment_text("dpvo") == "Sim(3) fitted on all frames ↔ GT"
+
+
+def test_accumulated_rotation_turns_add_up_and_maps_restart_on_gt():
+    from scipy.spatial.transform import Rotation as Rot
+    from eval.plots.rotation import accumulated_rotation
+    n = 100
+    yaw = np.linspace(0, 400, n)                              # more than a full turn about z
+    gt_q = Rot.from_euler("z", yaw[:, None], degrees=True).as_quat()
+    off = Rot.from_euler("x", 30, degrees=True)               # estimate frame rotated against the GT frame
+    drift = Rot.from_euler("z", np.where(np.arange(n) >= 50, 0.5 * (np.arange(n) - 50), 0)[:, None], degrees=True)
+    est_q = (off * drift * Rot.from_quat(gt_q)).as_quat()
+    est_q[20] = np.nan                                        # gap
+    m = np.where(np.arange(n) < 60, 0, 1)                     # new map at 60
+    g, e = accumulated_rotation(est_q, m, gt_q)
+    assert g[-1, 2] == pytest.approx(400, abs=1e-6)          # no wrap at 180
+    assert np.isnan(e[20]).all()
+    assert np.allclose(np.delete(e[:50], 20, 0), np.delete(g[:50], 20, 0), atol=1e-6)          # aligned at the first frame, no drift before 50
+    assert e[59, 2] == pytest.approx(g[59, 2] + 0.5 * 9, abs=0.2)
+    assert np.allclose(e[60], g[60])                          # map 1 restarts on the GT
+
+
+def test_collapsed_scale_windows_keep_their_r():
+    from eval.plots.scale_drift import collapsed_r
+    W = pd.DataFrame({"pose_type": ["final"] * 3, "reason": [np.nan, "static_estimate", "short_path"],
+                      "s_k": [1.0, 2.0, 1.0], "s_map": [1.0, 0.05, 1.0], "valid": [1, 0, 0]})
+    C = collapsed_r(W)
+    assert len(C) == 1 and C["r_static"].iloc[0] == pytest.approx(40)

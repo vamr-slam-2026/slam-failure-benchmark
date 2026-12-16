@@ -10,7 +10,8 @@ cut is placed at the largest online pose step among the event frame and the BREA
 
 Per window: Sim(3) (Umeyama, positions) estimate -> GT on the poses with GT, scale s_k (GT = s_k * R * est + t,
 so s_k > s_map means the estimate is locally smaller than on average in its map). r_k = s_k / s_map, s_map =
-scale of the map's global Sim(3) fitted on its keyframes <-> GT (the alignment of the figures).
+scale of the map's global Sim(3) fitted on its keyframes <-> GT (the alignment of the figures; fitted on all poses
+for the systems of common.ALIGN_ON, DPV-SLAM).
 
   refined poses: segments and s_map by their final map (merged or not).
   online poses:  segments by their online map; s_map of the final map that the online map's frames end up in
@@ -35,7 +36,7 @@ import numpy as np
 import pandas as pd
 
 from eval.align import path_length, umeyama
-from eval.plots.common import EVENTS, GRID, MUTED, segments
+from eval.plots.common import EVENTS, GRID, MUTED, align_on, segments
 from eval.runs.analysis import align_groups, per_frame_traj
 from eval.runs.io import split_events
 
@@ -101,8 +102,8 @@ def online_breaks(events, ox: np.ndarray) -> np.ndarray:
 
 
 def _windows(pose_type, t, frame, xyz, seg_map, final_map, online_map, gt, gt_valid, s_map, merged, seg0=0,
-             breaks=None, window_s: float = WINDOW_S, step_s: float = STEP_S):
-    rows, segs = [], _split(segments(xyz, seg_map), breaks)
+             breaks=None, window_s: float = WINDOW_S, step_s: float = STEP_S, processed=None):
+    rows, segs = [], _split(segments(xyz, seg_map, processed), breaks)
     for si, idx in enumerate(segs):
         ts = t[idx]
         k = 0
@@ -172,27 +173,30 @@ def compute(run, signals, sequence: str | None = None) -> tuple[pd.DataFrame, di
     gt = signals[["gt_tx", "gt_ty", "gt_tz"]].to_numpy(float)
     gt_q = signals[["gt_qx", "gt_qy", "gt_qz", "gt_qw"]].to_numpy(float)
 
-    kx, kq, km = per_frame_traj(run.kf, n)
-    _, _, info_k = align_groups(kx, kq, km, gt, gt_q, gt_valid)
-    s_map = {d["map_id"]: d["scale"] for d in info_k if d["aligned"]}
-
     if run.refined is not None and len(run.refined):
-        rx, _, rm = per_frame_traj(run.refined, n)
+        rx, rq, rm = per_frame_traj(run.refined, n)
         est = "refined"
     else:
-        rx, _, rm = per_frame_traj(run.final, n)
+        rx, rq, rm = per_frame_traj(run.final, n)
         est = "final"
+    if align_on(getattr(run, "system", None)) == "all":   # s_map = scale of the figures' alignment (ALIGN_ON)
+        _, _, info_a = align_groups(rx, rq, rm, gt, gt_q, gt_valid)
+    else:
+        kx, kq, km = per_frame_traj(run.kf, n)
+        _, _, info_a = align_groups(kx, kq, km, gt, gt_q, gt_valid)
+    s_map = {d["map_id"]: d["scale"] for d in info_a if d["aligned"]}
     ox = f[["tx", "ty", "tz"]].to_numpy(float)
     om = np.where(f["pose_valid"].to_numpy(bool) & np.isfinite(ox).all(1), f["map_id"].to_numpy(), -1)
     o2f = online_to_final(om, rm)
     merged = {m for m, c in Counter(v for v in o2f.values() if v >= 0).items() if c > 1}
     om_final = np.array([o2f.get(int(m), -1) if m >= 0 else -1 for m in om])
 
+    processed = f["processed"].astype(bool).to_numpy() if "processed" in f else None   # stride / subsample
     rows_r, nseg = _windows(est, t, frame, rx, rm, rm, om, gt, gt_valid, s_map, merged,
-                            window_s=window_s, step_s=step_s)
+                            window_s=window_s, step_s=step_s, processed=processed)
     breaks = online_breaks(f["events"], ox)
     rows_o, _ = _windows("online", t, frame, ox, om, om_final, om, gt, gt_valid, s_map, merged, nseg, breaks,
-                         window_s=window_s, step_s=step_s)
+                         window_s=window_s, step_s=step_s, processed=processed)
     W = pd.DataFrame(rows_r + rows_o, columns=COLUMNS)
     info = {"est": est, "t_first_image": float(t[0]), "window_s": window_s, "step_s": step_s,
             "min_path_m": MIN_PATH_M, "min_poses": MIN_POSES, "min_est_frac": MIN_EST_FRAC,
@@ -235,7 +239,12 @@ def r_axis(ax, lim: tuple[float, float], label: bool = True):
     ax.set_yscale("log", base=2)
     ax.set_ylim(*lim)
     wide = np.log2(lim[1] / lim[0]) > 1.6           # wide axis: octaves only, the band shows +-10 %
-    cand = (0.125, 0.25, 0.5, 0.75, 1.0, 1.5, 2, 4, 8) if wide else (0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 2)
+    if np.log2(lim[1] / lim[0]) > 7:                 # very wide (collapsed map): every 2nd octave
+        cand = tuple(2.0 ** k for k in range(-10, 12, 2))
+    elif wide:
+        cand = (0.125, 0.25, 0.5, 0.75, 1.0, 1.5, 2, 4, 8, 16, 32, 64)
+    else:
+        cand = (0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 2)
     ticks = [t for t in cand if lim[0] <= t <= lim[1]]
     ax.yaxis.set_major_locator(FixedLocator(ticks))
     ax.yaxis.set_minor_locator(NullLocator())
@@ -272,6 +281,37 @@ def draw_r(ax, W: pd.DataFrame | None, t0: float, lim: tuple[float, float], est:
                     ax.plot(x[sel], np.full(sel.sum(), side), mk, color=c, ms=6, mec="#191919", mew=0.6,
                             clip_on=False, zorder=z + 2)
     return clipped
+
+
+def collapsed_r(W: pd.DataFrame) -> pd.DataFrame:
+    """The static_estimate windows with the r they would have (s_k / s_map; 10-100+ for a collapsed map)."""
+    if W is None or W.empty:
+        return pd.DataFrame(columns=list(getattr(W, "columns", [])) + ["r_static"])
+    C = W[(W["reason"] == "static_estimate") & np.isfinite(W["s_k"]) & (W["s_map"] > 0)].copy()
+    C["r_static"] = C["s_k"] / C["s_map"]
+    return C
+
+
+def with_static_r(W: pd.DataFrame | None) -> pd.DataFrame | None:
+    """Copy of W for drawing only: static_estimate windows (collapsed map) get their r (s_k / s_map) and count as
+    valid, so the curve shows the whole scale change. The tables and the statistics keep them invalid."""
+    C = collapsed_r(W)
+    if C.empty:
+        return W
+    W = W.copy()
+    W.loc[C.index, "r_k"] = C["r_static"]
+    W.loc[C.index, "valid"] = 1
+    return W
+
+
+def collapsed_limits(lim: tuple[float, float], W: pd.DataFrame | None) -> tuple[float, float]:
+    """lim widened upwards / downwards to the r of the static_estimate windows (plus 60 % headroom)."""
+    C = collapsed_r(W)
+    r = C["r_static"].to_numpy(float) if not C.empty else np.array([])
+    r = r[np.isfinite(r) & (r > 0)]
+    if not r.size:
+        return lim
+    return min(lim[0], r.min() / 1.6), max(lim[1], r.max() * 1.6)
 
 
 def legend_handles(clipped: bool, est: str = "refined", events=(), window: tuple[float, float] | None = None):

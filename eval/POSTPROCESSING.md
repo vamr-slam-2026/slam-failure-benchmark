@@ -237,7 +237,7 @@ Two figures per run in `eval/plots/` (code: `eval/plots/`, called from `eval.run
   per-sequence cause signals `<results root>/signals_v2/<dataset>/<sequence>.csv` (`--cause-signals`); skipped
   with a note while they do not exist (made by `jobs/causes/submit_causes.sh`), `--no-cause-plots` to skip.
 
-`trajectory_<sequence>_run<n>.png`. The title gives system / dataset / sequence · run and ATE_kf (largest map).
+`trajectory_trans_<sequence>_run<n>.png` (positions; before: `trajectory_<sequence>_run<n>.png`). The title gives system / dataset / sequence · run and ATE_kf (largest map).
 
 1. **Top view.**
    - GT is a wide light-grey line; the per-frame poses are dots coloured by APE (viridis, colour bar).
@@ -246,6 +246,11 @@ Two figures per run in `eval/plots/` (code: `eval/plots/`, called from `eval.run
 2. **x, y and z over the image index** (3 panels), in the format of `eval/plot_run.py`: GT wide blue, estimate thin orange, gaps where there is no pose. The image index is the frame index on the timeline's top axis.
    - The estimate is not fitted on its own: each map's Sim(3) is fitted on that map's keyframes ↔ GT only, and the refined poses of the map reuse it.
    - Events are vertical lines with the top view's markers on the top edge; markers of events on neighbouring frames (e.g. tracking_lost, then reset) are stacked.
+
+`trajectory_rot_<sequence>_run<n>.png` (eval/plots/rotation.py): rotation about the GT world x, y and z axes over the image index, in the format of the x/y/z panels above.
+- Angles are accumulated: the sum of the frame-to-frame rotation increments (world-frame rotation vectors), so full turns add up instead of wrapping at ±180°.
+- The estimate (refined, else final) is rotated onto the GT orientation at the first frame with GT of each map (rotation only, no Sim(3)), then accumulates its own increments. After a gap (lost / relocalised) it continues at the GT value plus its orientation error there: an increment across the gap could exceed 180° and wrap. A new map (ORB-SLAM3) restarts on the GT; the ORB figure says so under the title.
+- Rotation only, because on rotation-dominated sequences (fr1_360) the position-based Sim(3) leaves the alignment's rotation poorly determined and leaks the yaw into the other axes.
 
 `timeline_<sequence>_run<n>.png`. The title gives system · sequence · run, ATE_kf, ATE of the per-frame poses (largest map, same alignment), largest-map coverage and the number of maps.
 
