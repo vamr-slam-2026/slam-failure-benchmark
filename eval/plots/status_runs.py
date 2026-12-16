@@ -38,7 +38,13 @@ def _status(raw: Path) -> dict:
     return dict(line.split("=", 1) for line in p.read_text().splitlines() if "=" in line) if p.exists() else {}
 
 
-def _run_info(run_dir: Path) -> dict:
+# one map per run (no map changes or merges to draw); the ATE on the right as the trajectory title (title_ate):
+# DPV-SLAM ATE_final (Sim(3) on all frames), MASt3R-SLAM ATE_kf, ORB-SLAM3 ATE_kf
+SINGLE_MAP_SYSTEMS = {"dpvo", "mast3r"}
+ATE_SHOWN = {"dpvo": "final"}            # metrics.json ate.<key>; default "kf"
+
+
+def _run_info(run_dir: Path, system: str | None = None) -> dict:
     """Frames (state, map, time, frame index) and the summary text of one run; frames None if unreadable."""
     try:
         raw = raw_dir(run_dir)
@@ -59,11 +65,14 @@ def _run_info(run_dir: Path) -> dict:
     mp = run_dir / "eval" / "metrics.json"
     if mp.exists():
         m = json.loads(mp.read_text())
-        kf = ((m.get("ate") or {}).get("kf") or {}).get("largest_map") or {}
+        key = ATE_SHOWN.get(system or "", "kf")
+        ate = ((m.get("ate") or {}).get(key) or {}).get("largest_map") or {}
         cov = (m.get("coverage") or {}).get("largest_final_map")
         n = ((m.get("ate") or {}).get("final") or {}).get("n_maps") or 0
-        info["text"] = (f"ATE_kf {fmt_m(kf.get('rmse'))} · cov {cov:.0%} · {n} map{'s' if n != 1 else ''}"
-                        if cov is not None else f"ATE_kf {fmt_m(kf.get('rmse'))} · {n} maps")
+        parts = [f"ATE_{key} {fmt_m(ate.get('rmse'))}"] + ([f"cov {cov:.0%}"] if cov is not None else [])
+        if system not in SINGLE_MAP_SYSTEMS:
+            parts.append(f"{n} map{'s' if n != 1 else ''}")
+        info["text"] = " · ".join(parts)
     if st.get("status") and st["status"] != "ok":
         info["text"] = f"status {st['status']}" + (f" (exit {st.get('exit_code')})" if st.get("exit_code") not in
                                                    (None, "", "0") else "") + (" · " + info["text"] if info["text"]
@@ -78,7 +87,9 @@ def status_runs(seq_dir: Path, system: str | None = None, version: int | None = 
     runs, _ = one_version(sorted((p for p in seq_dir.glob("run_*") if p.is_dir()), key=_run_no), version)
     if not runs:
         return None
-    infos = [_run_info(r) for r in runs]
+    system = system or seq_dir.parent.parent.name
+    single = system in SINGLE_MAP_SYSTEMS
+    infos = [_run_info(r, system) for r in runs]
     ref = next((i["frames"] for i in infos if i["frames"] is not None), None)
     plt = mpl()
     from matplotlib.patches import Patch
@@ -105,10 +116,11 @@ def status_runs(seq_dir: Path, system: str | None = None, version: int | None = 
         for a, b, s in runs_of(list(state)):
             ax.axvspan(e[a], e[b + 1], color=STATE_COLOURS.get(s, OTHER_STATE), lw=0)
             present.append(s)
-        v = np.flatnonzero(omap >= 0)                   # map change between consecutive frames with a map
-        for i in v[1:][np.diff(omap[v]) != 0]:
-            ax.axvline(e[i], color=INK, lw=0.8)
-        label_maps(ax, state, omap, e, width_px)
+        if not single:
+            v = np.flatnonzero(omap >= 0)               # map change between consecutive frames with a map
+            for i in v[1:][np.diff(omap[v]) != 0]:
+                ax.axvline(e[i], color=INK, lw=0.8)
+            label_maps(ax, state, omap, e, width_px)
         for i in info["merges"]:                        # map merge: blue line, joined maps above the row
             ax.axvline(e[i], color=MERGE_COLOUR, lw=1.4, zorder=5)
             txt = merge_label(i, omap, info["final_of"])
@@ -130,13 +142,14 @@ def status_runs(seq_dir: Path, system: str | None = None, version: int | None = 
     if others:
         h.append(Patch(color=OTHER_STATE, label=" / ".join(others)))
     from matplotlib.lines import Line2D
-    h.append(Line2D([], [], color=INK, lw=0.8, label="online map change (white text: map id)"))
+    if not single:
+        h.append(Line2D([], [], color=INK, lw=0.8, label="online map change (white text: map id)"))
     if has_merge:
         h.append(Line2D([], [], color=MERGE_COLOUR, lw=1.4, label="map merge"))
     fig.legend(handles=h, loc="upper left", bbox_to_anchor=(0.06, 1 - 0.42 / H), ncol=len(h), frameon=False,
                fontsize=7)
-    system = system or seq_dir.parent.parent.name
-    fig.suptitle(f"{system} · {seq_dir.parent.name}/{seq_dir.name} · ORB tracking state of {len(infos)} runs",
+    state_name = "ORB tracking state" if system == "orbslam3" else "tracking state"
+    fig.suptitle(f"{system} · {seq_dir.parent.name}/{seq_dir.name} · {state_name} of {len(infos)} runs",
                  x=0.06, ha="left", y=1 - 0.08 / H, fontsize=11)
     out = seq_dir / NAME
     fig.savefig(out, dpi=DPI)

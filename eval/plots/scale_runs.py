@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from eval.plots import scale_drift as sd
-from eval.plots.common import EVENTS, INK, MUTED, fmt_m, merge_label, mpl, stack_level
+from eval.plots.common import EVENTS, INK, MUTED, alignment_text, fmt_m, merge_label, mpl, stack_level
 from eval.plots.status_runs import _run_no, _status, sequences
 from eval.runs.io import raw_dir, read_frames_csv, split_events
 
@@ -106,7 +106,9 @@ def scale_runs(seq_dir: Path, system: str | None = None, version: int | None = N
     ref = next((d for d in runs if d["t"] is not None), None)
     t0 = ref["t"][0] if ref is not None else min(d["W"]["t_start"].min() for d in runs if d["W"] is not None)
     all_r = pd.concat([d["W"].loc[d["W"]["valid"] == 1, "r_k"] for d in runs if d["W"] is not None])
-    lim = sd.y_limits(all_r)
+    # collapsed-map windows (static_estimate) drawn at their r and the axis widened to show them, as in the
+    # timeline; scale_summary.csv and the text keep them invalid
+    lim = sd.collapsed_limits(sd.y_limits(all_r), pd.concat([d["W"] for d in runs if d["W"] is not None]))
     i0 = next((d["info"] for d in runs if d["info"]), None)   # window of the runs (same for every run of a sequence)
     window = (i0["window_s"], i0["step_s"]) if i0 else sd.window_for(seq_dir.name)
 
@@ -141,7 +143,7 @@ def scale_runs(seq_dir: Path, system: str | None = None, version: int | None = N
         if d["W"] is None:
             ax.set_facecolor("#f5f5f5")
             continue
-        clipped |= sd.draw_r(ax, d["W"], t0, lim, d["info"]["est"] if d["info"] else "refined")
+        clipped |= sd.draw_r(ax, sd.with_static_r(d["W"]), t0, lim, d["info"]["est"] if d["info"] else "refined")
     axes[-1].set_xlabel("time [s]")
     axes[-1].set_xlim(0, xmax)
 
@@ -151,12 +153,15 @@ def scale_runs(seq_dir: Path, system: str | None = None, version: int | None = N
         sec.set_xlabel("frame index", color=MUTED)
         sec.tick_params(colors=MUTED, labelsize=7, pad=12)      # room for the event markers of the first run
 
-    h = sd.legend_handles(clipped, "refined", seen, window)
+    est = next((d["info"]["est"] for d in runs if d["info"]), "refined")   # "final" for runs without refined poses
+    h = sd.legend_handles(clipped, est, seen, window)
     fig.legend(handles=h, loc="upper left", bbox_to_anchor=(0.06, 1 - 0.42 / H), ncol=min(len(h), 11),
                frameon=False, fontsize=7, columnspacing=1.2, handlelength=1.6)
-    fig.text(0.06, 1 - 0.30 / H, f"r = s_window / s_map ({sd.window_text(*window)}; s_map: the final map's Sim(3) on "
-             "its keyframes ↔ GT; online poses use the final map their frames end up in)", fontsize=7, color=MUTED)
     system = system or seq_dir.parent.parent.name
+    has_kf = any(d["ate_kf"] is not None for d in runs)          # ATE_kf exists only with aligned keyframes
+    maps = "; online poses use the final map their frames end up in" if system == "orbslam3" else ""
+    fig.text(0.06, 1 - 0.30 / H, f"r = s_window / s_map ({sd.window_text(*window)}; s_map: scale of the "
+             f"{alignment_text(system, has_kf)}{maps})", fontsize=7, color=MUTED)
     fig.suptitle(f"{system} · {seq_dir.parent.name}/{seq_dir.name} · scale drift of {n} runs",
                  x=0.06, ha="left", y=1 - 0.08 / H, fontsize=11)
     out = seq_dir / NAME
