@@ -1,0 +1,110 @@
+{
+  "system": "orbslam3",
+  "dataset": "tum",
+  "sequence": "fr2_large_no_loop",
+  "run": 5,
+  "kf_map_differs": false,
+  "sa_scale": 7462.299643580443,
+  "sa_ate_kf_rmse": 0.03364215277213712,
+  "sa_ate_refined_at_kf_rmse": 0.03316287416087709,
+  "sa_ate_refined_nonkf_rmse": 0.032435705028766026,
+  "sa_ate_final_nonkf_rmse": 0.036597894877586454,
+  "sa_ate_interp_nonkf_rmse": 0.03308133303162437,
+  "anch_refined_trans_rmse": 0.022610735667196957,
+  "anch_final_trans_rmse": 0.026290459429930503,
+  "anch_interp_trans_rmse": 0.011276996178705187,
+  "anch_online_trans_rmse": 0.03510529390348562,
+  "anch_refined_rot_rmse": 0.34451265665951836,
+  "anch_final_rot_rmse": 0.384319554151736,
+  "anch_interp_rot_rmse": 1.2584221836745668,
+  "anch_online_rot_rmse": 0.38413677319387957,
+  "anchor_dt_median_s": 0.10023283958435059,
+  "refined_coverage": 0.9996825396825397,
+  "nonkf_common_share": 0.9923469387755102,
+  "ratio_refined_nonkf_vs_kf": 0.9641388067064992,
+  "coverage": {
+    "online": 0.9377791009228937,
+    "refined": 0.9996825396825397,
+    "largest_map": 0.4745459958320929
+  },
+  "ok": true,
+  "success": false,
+  "dynamic": false,
+  "n_maps": 3,
+  "n_maps_aligned": 2,
+  "excess": {
+    "median_m": -0.0022574868504543714,
+    "p95_m": 0.00987453392789649,
+    "n": 387,
+    "band": {
+      "below": 0.3979328165374677,
+      "inside": 0.42377260981912146,
+      "above": 0.17829457364341086,
+      "at_or_below_upper": 0.8217054263565892,
+      "n": 387
+    }
+  },
+  "max_err_refined_t_m": 0.1343827602560247,
+  "maps": [
+    {
+      "map_id": 0,
+      "n_frames": 1396,
+      "n_kf": 158,
+      "n_kf_gt": 24,
+      "t_start_s": 0.16647887229919434,
+      "t_end_s": 46.87024998664856,
+      "span_s": 46.703771114349365,
+      "largest": false,
+      "skipped": false,
+      "reason": "",
+      "scale": 3.634800971939308,
+      "sa_ate_kf_rmse": 0.0398532331940405,
+      "sa_ate_refined_nonkf_rmse": 0.040058780811757906,
+      "anch_refined_trans_rmse": 0.022517012984742107,
+      "excess_median_m": 0.0010419079950747152,
+      "excess_p95_m": 0.023648098530107076
+    },
+    {
+      "map_id": 1,
+      "n_frames": 162,
+      "n_kf": 29,
+      "n_kf_gt": 0,
+      "t_start_s": 49.93818497657776,
+      "t_end_s": 56.07011795043945,
+      "span_s": 6.131932973861694,
+      "largest": false,
+      "skipped": true,
+      "reason": "0 keyframes with GT < 10"
+    },
+    {
+      "map_id": 2,
+      "n_frames": 1595,
+      "n_kf": 188,
+      "n_kf_gt": 36,
+      "t_start_s": 58.537976026535034,
+      "t_end_s": 111.94502806663513,
+      "span_s": 53.4070520401001,
+      "largest": true,
+      "skipped": false,
+      "reason": "",
+      "scale": 7462.299643580443,
+      "sa_ate_kf_rmse": 0.03364215277213712,
+      "sa_ate_refined_nonkf_rmse": 0.032435705028766026,
+      "anch_refined_trans_rmse": 0.022610735667196957,
+      "excess_median_m": -0.0022574868504543714,
+      "excess_p95_m": 0.00987453392789649
+    }
+  ],
+  "check": {
+    "per_frame": {
+      "ok": true,
+      "mismatch": {}
+    },
+    "summary": {
+      "summary_runs": "/data/storage/vamr_2026_1/slam-failure-benchmark/results/orbslam3/summary_runs.csv",
+      "n_compared": 18,
+      "mismatch": {},
+      "ok": true
+    }
+  }
+}
