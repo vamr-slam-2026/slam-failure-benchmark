@@ -68,22 +68,6 @@ def test_episodes_init_blip_merge():
     assert [(e["start"], e["end"], e["recovered"]) for e in eps] == [(100, 140, True), (190, 200, False)]
 
 
-def test_scale_episodes(tmp_path):
-    """Two drifting windows in a row -> one episode; a single mild one is ignored; a single strong one is kept."""
-    (tmp_path / "eval").mkdir()
-    t0, step = 1000.0, 1.6
-    r = [1.0, 1.15, 1.2, 1.0, 1.12, 1.0, 0.7, 1.0]
-    W = pd.DataFrame({"pose_type": "final", "segment": 0, "t_center": t0 + 2 + step * np.arange(len(r)),
-                      "r_k": r, "valid": 1, "reason": ""})
-    W.to_csv(tmp_path / "eval" / "scale_windows.csv", index=False)
-    t = np.arange(0, 20, 0.05)
-    eps, _ = pc.scale_episodes(tmp_path, t0, t, "x")
-    assert [e["id"] for e in eps] == ["s1", "s2"]
-    assert eps[0]["direction"] == "shrunk" and eps[0]["n_windows"] == 2 and eps[1]["direction"] == "grown"
-    assert eps[0]["t_start"] == pytest.approx(2 + step - step / 2)
-
-
-# ---------------------------------------------------------------- classification (eval/causes/classify.py)
 def _quiet_signals(n, rng):
     """Signals well inside every threshold, with some noise (baseline)."""
     return pd.DataFrame({
@@ -156,3 +140,30 @@ def test_status_skipped_images_are_not_no_pose():
                       "processed": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0]})
     assert pc.status(f).tolist() == [0, 0, 1, 1, 1, 1, 2, 2, 1, 1]
     assert pc.status(f.drop(columns="processed")).tolist() == [0, 0, 1, 2, 1, 2, 2, 2, 1, 2]
+
+
+def test_heatmap_and_profile_on_synthetic_run(tmp_path):
+    """Both figures and the profile table from synthetic signals (no sequence needed)."""
+    from eval.causes import thresholds
+    rng = np.random.default_rng(3)
+    t, st, eps = _one_episode()
+    S = _quiet_signals(len(t), rng)
+    win = (t >= t[299] - 1.0) & (t <= t[299] + 0.5)
+    S.loc[win, "sharpness_rel"] = 0.2
+    S.loc[win, "gt_w_dps"] = 90.0
+    S["parallax_deg"] = np.nan                     # a signal without values: grey row / n/a bar
+    cfg = thresholds.load()
+    states = np.where(st == 1, "OK", np.where(st == 0, "NOT_INITIALIZED", "RECENTLY_LOST"))
+    ids = {"system": "orbslam3", "dataset": "synthetic", "sequence": "seq", "run": 1}
+    P = pc.profile_table(S, t, st, eps, cfg)
+    pre = P[(P["window"] == "pre")].set_index("signal")
+    assert len(P) == 2 * len(pc.SIGNAL_ROWS) and bool(pre.at["sharpness", "flagged"])
+    assert np.isnan(pre.at["parallax", "z"])
+    R = __import__("eval.causes.classify", fromlist=["x"]).classify(S, t, st, eps, cfg)
+    for system in ("orbslam3", "dpvo"):
+        ids["system"] = system
+        pc.heatmap_figure(tmp_path / f"h_{system}.png", t, np.arange(len(t)), states, st, eps, S, system,
+                          {"gt_available": True}, ids, {}, "synthetic", "", cfg)
+        pc.profile_figure(tmp_path / f"p_{system}.png", P, R, eps, ids, {}, "synthetic", "", cfg)
+        assert (tmp_path / f"h_{system}.png").stat().st_size > 10_000
+        assert (tmp_path / f"p_{system}.png").stat().st_size > 10_000

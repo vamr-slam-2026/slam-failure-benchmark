@@ -117,3 +117,11 @@ direction must be beyond the threshold and its robust z against the run's baseli
 outside episodes, median / MAD) ≥ 3. Low texture counts only if the window's median sharpness_rel ≥ 0.7 and its
 median brightness is within thresholds; blur is "motion blur" if image motion or angular speed is above threshold
 in the window. Primary cause: the highest z; "unexplained" if nothing is flagged.
+
+Heatmap and profile use the same format: the heatmap has the same strips and group bars, with one row per signal
+coloured by the z of the classification, frame by frame. The profile shows, per episode, the z of every signal in the
+pre-episode window (bar in its group colour: solid = flagged, light = beyond the threshold but z < 3, outline =
+within the threshold) and the median z during the episode. `--figures cause` draws the cause figure only.
+
+All cause signals are computed on the raw (distorted) images, the same for every system; geometric signals use
+keypoints detected on the raw image with only their coordinates undistorted.

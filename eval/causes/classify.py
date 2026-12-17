@@ -67,6 +67,21 @@ def baseline_mask(st: np.ndarray, t: np.ndarray, eps: list[dict]) -> np.ndarray:
     return base
 
 
+def z_series(x: np.ndarray, base: np.ndarray, spec: dict) -> np.ndarray:
+    """Per-frame robust z on the worse side(s) of the signal against the baseline (positive = worse; brightness:
+    the larger of the dark and the bright side). Same z as the classification, frame by frame (heatmap)."""
+    med, sc = baseline_stats(x, base, spec.get("z", {}))
+    if not np.isfinite(med):
+        return np.full(len(x), np.nan)
+    v = _transform(x, spec.get("z", {}).get("transform", "lin"))
+    sides = []
+    if "high" in spec:
+        sides.append((v - med) / sc)
+    if "low" in spec:
+        sides.append((med - v) / sc)
+    return np.fmax.reduce(sides) if len(sides) > 1 else sides[0]
+
+
 def evaluate_signal(x: np.ndarray, win: np.ndarray, base: np.ndarray, spec: dict, cfg: dict) -> dict:
     """{'value', 'z', 'flag'} of one signal in one window (see the module docstring)."""
     p = cfg["classification"]["percentile"]

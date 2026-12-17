@@ -8,26 +8,22 @@ Writes into <run>/eval/plots/:
                                        signal panel: pre-episode window grey, episode light red, threshold dashed
                                        and filled where exceeded inside the pre-episode window (thresholds.yaml)
   causes_<sequence>_run<n>.csv         classification of every tracking-loss episode (eval/causes/classify.py)
-  cause_heatmap_<sequence>_run<n>.png  status strip, one row per signal coloured by the signed robust z-score
-                                       (only the "worse" side: 0 white .. >= 3 dark red, NaN grey)
-  cause_profile_<sequence>_run<n>.png  per episode: median z of every signal in the PRE_S before the episode
-  cause_profile_<sequence>_run<n>.csv  start and during the episode (input for the cause annotation)
+  cause_heatmap_<sequence>_run<n>.png  same strips and group bars, one row per signal of thresholds.yaml coloured by
+                                       its robust z on the worse side against the run's baseline (the z of the
+                                       classification; 0 white .. >= z_min dark red, NaN grey)
+  cause_profile_<sequence>_run<n>.png  per episode: z of every signal in the pre-episode window (bar in its group
+  cause_profile_<sequence>_run<n>.csv  colour: flagged / beyond threshold / within) and the median z during it
+--figures (cause,heatmap,profile) chooses the figures; causes_<sequence>_run<n>.csv is always written.
 Missing signals (no GT, epipolar gate failed, no depth, no system log) are drawn as empty panels / grey rows with
 a note: every figure has the same layout. Title ATE: ATE_kf (ORB-SLAM3, MASt3R-SLAM), ATE_final (DPV-SLAM).
-The cause figure and the classification show tracking-loss episodes only; the scale-drift episodes below are in the
-heatmap and the profile.
 
-Episodes of two kinds (both in every figure and in the profile, column 'kind'):
-  tracking loss  from the episode table <sequence dir>/episodes/episodes.csv (eval/episodes/extract_episodes.py)
-                 if it exists (IDs ep01, ...), otherwise detected here with the same definitions: no online pose
-                 (state OK and pose_valid) after the first valid pose, gaps joined while the OK phase between them
-                 is < MERGE_OK_S, episodes with < BLIP_S without pose that recover are dropped; the
-                 initialisation is never an episode. IDs e1, e2, ... when detected here.
-  scale drift    from <run>/eval/scale_windows.csv (eval/plots/scale_drift.py; refined poses, else final):
-                 consecutive valid windows of one segment with |r - 1| > SCALE_BAND, at least SCALE_MIN_WINDOWS
-                 of them or one with |r - 1| > SCALE_STRONG. Start / end = first / last window centre -+ half a
-                 window step: the onset is known to about +-half a window only (windows are 4 s long). IDs s1,
-                 s2, ...; r > 1: the estimate is locally smaller than its map ("shrunk"), r < 1: larger ("grown").
+
+Episodes (tracking loss only): from the episode table <sequence dir>/episodes/episodes.csv
+(eval/episodes/extract_episodes.py) if it exists (IDs ep01, ...), otherwise detected here with the same definitions:
+no online pose (state OK and pose_valid; images the system skips count as their last processed image) after the first
+valid pose, gaps joined while the OK phase between them is < MERGE_OK_S, episodes with < BLIP_S without pose that
+recover are dropped; the initialisation is never an episode. IDs e1, e2, ... when detected here. Scale drift is in the
+timeline and scaleRuns.png (eval/plots), not in these figures.
 
 The signals must come from the same preparation as the run (undistortion_version of the signals meta.json ==
 the run's meta.json); --allow-version-mismatch only for local tests.
@@ -55,35 +51,9 @@ from eval.runs.io import frame_list_from_signals, load_run, needs_frame_list, ra
 
 MERGE_OK_S, BLIP_S = 2.0, 0.5           # as eval/episodes/extract_episodes.py
 MATCH_TOL_S, MATCH_START_S = 0.0, 1.0   # episode table: same episode if intervals overlap or starts within 1 s
-PRE_S = 2.0                             # profile window before the episode start
-Z_MAX = 3.0
-SCALE_BAND, SCALE_STRONG, SCALE_MIN_WINDOWS = 0.10, 0.25, 2
 TRACK_MIN_INLIERS = 30
 OK_COLOUR, NOPOSE_COLOUR, INIT_COLOUR = "#59a14f", "#e15759", "#bdbdbd"
-EP_SHADE, SCALE_SHADE, NAN_GREY = "#e15759", "#8f5fb0", "#c8c8c8"
-C = ["#4e79a7", "#f28e2b", "#59a14f", "#b07aa1", "#9c755f"]   # fixed categorical order
-
-# heatmap / profile rows: (label, z column)
-Z_ROWS = [
-    ("angular speed", "z_gt_w_dps"), ("linear speed", "z_gt_v_mps"), ("low parallax", "z_parallax_deg"),
-    ("rotation / parallax", "z_rot_parallax_ratio"), ("angular accel.", "z_gt_alpha_radps2"),
-    ("shake index", "z_shake_index"), ("blur (seq.)", "z_sharpness"), ("blur (local)", "z_sharpness_rel"),
-    ("darkness", "z_brightness"), ("brightness change", "z_brightness_change"), ("saturated", "z_saturated_pct"),
-    ("black", "z_black_pct"), ("few corners", "z_fast_count"), ("low gradient", "z_grad_mean"),
-    ("low coverage", "z_feature_coverage"), ("dynamic share", "z_dynamic_share"),
-    ("low system support", "z_support"),
-]
-GT_COLS = {"z_gt_w_dps", "z_gt_v_mps", "z_parallax_deg", "z_rot_parallax_ratio", "z_gt_alpha_radps2",
-           "z_shake_index", "z_dynamic_share"}
-
-# system support panel: (left-axis counts, right-axis ratio columns, note); first available column -> z_support
-SUPPORT = {
-    "orbslam3": (["n_features", "n_matches", "n_inliers"], ["inlier_ratio"], "z_support: n_inliers"),
-    "dpvo": (["n_edges"], ["conf_median"], "z_support: conf_median"),
-    "mast3r": ([], ["match_frac", "kf_overlap"], "z_support: match_frac"),
-}
-SUPPORT_Z = {"orbslam3": ("n_inliers", "log1p"), "dpvo": ("conf_median", "lin"), "mast3r": ("match_frac", "lin")}
-
+NAN_GREY = "#c8c8c8"
 
 # --------------------------------------------------------------------------- data
 def results_root_of(run_dir: Path) -> Path:
@@ -194,44 +164,6 @@ def assign_ids(eps: list[dict], table: Path | None, run_no: int) -> str:
     return src
 
 
-def scale_episodes(run_dir: Path, t0_abs: float, t: np.ndarray, sequence: str) -> tuple[list[dict], str]:
-    """Scale-drift episodes from <run>/eval/scale_windows.csv (see the module docstring); (episodes, note)."""
-    from eval.plots import scale_drift
-    W, _ = scale_drift.read(run_dir / "eval")
-    if W is None or W.empty:
-        return [], "no scale_windows.csv"
-    est = "refined" if (W["pose_type"] == "refined").any() else "final"
-    W = W[W["pose_type"] == est].sort_values("t_center").reset_index(drop=True)
-    window, step = scale_drift.window_for(sequence)
-    r = W["r_k"].to_numpy(float)
-    drift = W["valid"].to_numpy(bool) & np.isfinite(r) & (np.abs(r - 1) > SCALE_BAND)
-    groups, cur = [], []
-    for i in range(len(W)):
-        if drift[i] and cur and W.at[i, "segment"] == W.at[cur[-1], "segment"] \
-                and W.at[i, "t_center"] - W.at[cur[-1], "t_center"] <= 1.5 * step:
-            cur.append(i)
-            continue
-        if cur:
-            groups.append(cur)
-        cur = [i] if drift[i] else []
-    if cur:
-        groups.append(cur)
-    eps = []
-    for g in groups:
-        rg = r[g]
-        if len(g) < SCALE_MIN_WINDOWS and np.max(np.abs(rg - 1)) <= SCALE_STRONG:
-            continue
-        a = max(float(W.at[g[0], "t_center"]) - t0_abs - step / 2, 0.0)
-        b = min(float(W.at[g[-1], "t_center"]) - t0_abs + step / 2, float(t[-1]))
-        rm = float(np.exp(np.median(np.log(rg))))
-        eps.append({"kind": "scale_drift", "id": f"s{len(eps) + 1}", "t_start": a, "t_end": b,
-                    "start": int(np.searchsorted(t, a)), "end": int(np.searchsorted(t, b)), "recovered": b < t[-1],
-                    "r_median": rm, "n_windows": len(g), "direction": "shrunk" if rm > 1 else "grown",
-                    "onset_tol": window / 2})
-    return eps, f"scale drift: {est} poses, |r - 1| > {SCALE_BAND:.0%} in >= {SCALE_MIN_WINDOWS} windows " \
-                f"(or > {SCALE_STRONG:.0%} in one)"
-
-
 def support_columns(run, sig: pd.DataFrame) -> pd.DataFrame:
     f = run.frames
     out = pd.DataFrame(index=range(len(f)))
@@ -241,12 +173,6 @@ def support_columns(run, sig: pd.DataFrame) -> pd.DataFrame:
     if "n_inliers" in out and "n_matches" in out:
         with np.errstate(divide="ignore", invalid="ignore"):
             out["inlier_ratio"] = np.where(out["n_matches"] > 0, out["n_inliers"] / out["n_matches"], np.nan)
-    from eval.causes.sequence_signals import robust_z
-    col, tf = SUPPORT_Z.get(run.system, (None, "lin"))
-    if col in out and np.isfinite(out[col]).sum() > 3:
-        out["z_support"] = robust_z(out[col].to_numpy(float), -1, tf, 0.05)
-    else:
-        out["z_support"] = np.nan
     return out
 
 
@@ -300,51 +226,10 @@ def twin(ax, ylabel):
     return a2
 
 
-def status_strip(ax, t, st, eps, e_t):
-    """Top row: online pose / no pose / initialising, tracking-loss IDs. Bottom row: scale-drift episodes."""
-    cols = {0: INIT_COLOUR, 1: OK_COLOUR, 2: NOPOSE_COLOUR}
-    for a, b, v in runs_of(list(st)):
-        ax.axvspan(e_t[a], e_t[b + 1], ymin=0.45, ymax=1.0, color=cols[v], lw=0)
-    ax.axvspan(e_t[0], e_t[-1], ymin=0.0, ymax=0.38, color="#f2f2f2", lw=0)
-    for e in eps:
-        x = (e["t_start"] + e["t_end"]) / 2
-        if e["kind"] == "scale_drift":
-            ax.axvspan(e["t_start"], e["t_end"], ymin=0.0, ymax=0.38, color=SCALE_SHADE, lw=0)
-            ax.text(x, 0.19, e["id"], ha="center", va="center", fontsize=6.5, color="white", fontweight="bold",
-                    clip_on=True)
-        else:
-            ax.text(x, 0.725, e["id"], ha="center", va="center", fontsize=7, color="white", fontweight="bold",
-                    clip_on=True)
-    ax.set_ylim(0, 1)
-    ax.set_yticks([0.19, 0.725])
-    ax.set_yticklabels(["scale", "pose"], fontsize=6.5, color=MUTED)
-    ax.tick_params(axis="y", length=0)
-    for s in ("left", "right", "top"):
-        ax.spines[s].set_visible(False)
-
-
-def shade(axes, eps):
-    for ax in axes:
-        for e in eps:
-            scale = e["kind"] == "scale_drift"
-            ax.axvspan(e["t_start"], e["t_end"], color=SCALE_SHADE if scale else EP_SHADE,
-                       alpha=0.09 if scale else 0.13, lw=0, zorder=0)
-
-
 def frame_axis(ax, t, frame):
     sec = ax.secondary_xaxis("top", functions=(lambda x: np.interp(x, t, frame), lambda v: np.interp(v, frame, t)))
     sec.set_xlabel("frame index", color=MUTED, fontsize=7.5)
     sec.tick_params(colors=MUTED, labelsize=7)
-
-
-def title_text(ids: dict, metrics: dict) -> str:
-    kf = (((metrics.get("ate") or {}).get("kf") or {}).get("largest_map") or {}).get("rmse")
-    cov = (metrics.get("coverage") or {}).get("largest_final_map")
-    nm = ((metrics.get("ate") or {}).get("final") or {}).get("n_maps")
-    cov_s = f"{cov:.0%}" if cov is not None else "n/a"
-    nm_s = f"{nm} map{'s' if nm != 1 else ''}" if nm is not None else "maps n/a"
-    return (f"{ids['system']} · {ids['dataset']}/{ids['sequence']} · run {ids['run']} · ATE_kf {fmt_m(kf)} · "
-            f"coverage {cov_s} · {nm_s}")
 
 
 # --------------------------------------------------------------------------- the cause figure
@@ -413,7 +298,7 @@ def _side_legend(ax, handles):
               handlelength=1.2, borderaxespad=0.0, labelspacing=0.25)
 
 
-def _signal_panel(ax, name, spec, t, sig, wins, colour, smeta):
+def _signal_panel(ax, name, spec, t, sig, colour, smeta):
     ylab, desc, logy, need_gt, need_epi = SIGNAL_STYLE[name]
     style(ax, ylab)
     lines = [f"{spec['low']:g}" if "low" in spec else None, f"{spec['high']:g}" if "high" in spec else None]
@@ -431,23 +316,67 @@ def _signal_panel(ax, name, spec, t, sig, wins, colour, smeta):
     if logy:
         _log_axis(ax)
     for side in ("low", "high"):
-        if side not in spec:
-            continue
-        v = spec[side]
-        ax.axhline(v, color=colour, lw=1.0, ls="--", zorder=4)
-        beyond = (y > v) if side == "high" else (y < v)
-        where = np.nan_to_num(beyond & wins, nan=0).astype(bool)
-        if where.any():
-            ax.fill_between(t, v, y, where=where, color=colour, alpha=0.55, lw=0, zorder=2, interpolate=False)
+        if side in spec:
+            ax.axhline(spec[side], color=colour, lw=1.0, ls="--", zorder=4)
+
+
+def group_bar(fig, x0: float, top: float, bot: float, group: str, dx: float = 0.083, fontsize: float = 8):
+    """Coloured bar + vertical group name left of the panels (figure coordinates)."""
+    from matplotlib.patches import Rectangle
+    fig.add_artist(Rectangle((x0 - dx, bot), 0.005, top - bot, transform=fig.transFigure, color=GROUP_COLOURS[group],
+                             lw=0))
+    fig.text(x0 - dx - 0.007, (top + bot) / 2, group, rotation=90, ha="center", va="center", fontsize=fontsize,
+             fontweight="bold", color=GROUP_COLOURS[group])
+
+
+def top_strips(axes, t, e_t, states, st, tl_eps, spans, system):
+    """ORB tracking state (ORB-SLAM3 only), pose available, episode bars: the strips of every cause figure."""
+    from matplotlib.patches import Patch
+    from eval.plots.common import STATE_COLOURS, OTHER_STATE
+    k = 0
+    if system == "orbslam3":
+        ax = axes[k]
+        for a, b, v in runs_of(list(plot_states(states))):
+            ax.axvspan(e_t[a], e_t[b + 1], color=STATE_COLOURS.get(v, OTHER_STATE), lw=0)
+        _strip_axis(ax, "tracking\nstate")
+        _side_legend(ax, [Patch(color=STATE_COLOURS[s], label=s) for s in
+                          ("OK", "RECENTLY_LOST", "LOST", "NOT_INITIALIZED") if s in STATE_COLOURS])
+        k += 1
+    ax = axes[k]
+    cols = {0: INIT_COLOUR, 1: OK_COLOUR, 2: NOPOSE_COLOUR}
+    for a, b, v in runs_of(list(st)):
+        ax.axvspan(e_t[a], e_t[b + 1], color=cols[v], lw=0)
+    _strip_axis(ax, "pose")
+    _side_legend(ax, [Patch(color=OK_COLOUR, label="valid online pose"), Patch(color=NOPOSE_COLOUR, label="no pose"),
+                      Patch(color=INIT_COLOUR, label="initialising")])
+    ax = axes[k + 1]
+    colour = GROUP_COLOURS["Episodes"]
+    ax.axvspan(e_t[0], e_t[-1], color="#f4f4f4", lw=0)
+    for a, b in spans:
+        ax.axvspan(a, b, color=PRE_SHADE, alpha=0.35, lw=0)
+    span = e_t[-1] - e_t[0]
+    for e in tl_eps:
+        ax.axvspan(e["t_start"], e["t_end"], ymin=0.12, ymax=0.88, color=colour, lw=0)
+        if e["t_end"] - e["t_start"] > 0.025 * span:     # label inside the bar, else right of it
+            ax.text((e["t_start"] + e["t_end"]) / 2, 0.5, e["id"], ha="center", va="center", fontsize=7,
+                    color="white", fontweight="bold", clip_on=True)
+        else:
+            ax.text(e["t_end"] + 0.003 * span, 0.5, e["id"], ha="left", va="center", fontsize=7, color=colour,
+                    fontweight="bold", clip_on=True)
+    if not tl_eps:
+        ax.text(0.5, 0.5, "no tracking-loss episode", transform=ax.transAxes, ha="center", va="center", fontsize=7,
+                color=MUTED, style="italic")
+    _strip_axis(ax, "episodes")
+    for a in axes[: k + 2]:
+        a.yaxis.set_label_coords(-0.012, 0.5)
+    return k + 2
 
 
 def cause_figure(path, t, frame, states, st, eps, sig, sup, system, smeta, ids, metrics, ep_src, warn, cfg):
     """The reduced cause figure (module docstring): group bars left, one y axis per panel."""
     plt = mpl()
     from matplotlib.lines import Line2D
-    from matplotlib.patches import Patch, Rectangle
     from eval.causes.classify import pre_window
-    from eval.plots.common import STATE_COLOURS, OTHER_STATE
     orb = system == "orbslam3"
     rows = ([("ORB", "state", None)] if orb else []) + [("Episodes", "pose", None), ("Episodes", "episodes", None)]
     rows += [(g, "signal", n) for g, n in SIGNAL_ROWS]
@@ -460,48 +389,12 @@ def cause_figure(path, t, frame, states, st, eps, sig, sup, system, smeta, ids, 
     fig.subplots_adjust(left=0.125, right=0.86, top=1 - 0.95 / (1.12 * sum(heights) + 1.6), bottom=0.04)
     e_t = edges(t)
     tl_eps = [e for e in eps if e["kind"] == "tracking_loss"]
-    wins = np.zeros(len(t), bool)
-    spans = []
-    for e in tl_eps:
-        _, a, b = pre_window(t, e, cfg)
-        wins |= (t >= a) & (t <= b)
-        spans.append((a, b))
-    for ax, (g, kind, name) in zip(axes, rows):
+    spans = [pre_window(t, e, cfg)[1:] for e in tl_eps]
+    n_top = top_strips(axes, t, e_t, states, st, tl_eps, spans, system)
+    for ax, (g, kind, name) in list(zip(axes, rows))[n_top:]:
         colour = GROUP_COLOURS[g]
-        if kind == "state":
-            ps = plot_states(states)
-            for a, b, v in runs_of(list(ps)):
-                ax.axvspan(e_t[a], e_t[b + 1], color=STATE_COLOURS.get(v, OTHER_STATE), lw=0)
-            _strip_axis(ax, "tracking\nstate")
-            _side_legend(ax, [Patch(color=STATE_COLOURS[s], label=s) for s in
-                              ("OK", "RECENTLY_LOST", "LOST", "NOT_INITIALIZED") if s in STATE_COLOURS])
-        elif kind == "pose":
-            cols = {0: INIT_COLOUR, 1: OK_COLOUR, 2: NOPOSE_COLOUR}
-            for a, b, v in runs_of(list(st)):
-                ax.axvspan(e_t[a], e_t[b + 1], color=cols[v], lw=0)
-            _strip_axis(ax, "pose")
-            _side_legend(ax, [Patch(color=OK_COLOUR, label="valid online pose"),
-                              Patch(color=NOPOSE_COLOUR, label="no pose"),
-                              Patch(color=INIT_COLOUR, label="initialising")])
-        elif kind == "episodes":
-            ax.axvspan(e_t[0], e_t[-1], color="#f4f4f4", lw=0)
-            for a, b in spans:
-                ax.axvspan(a, b, color=PRE_SHADE, alpha=0.35, lw=0)
-            span = e_t[-1] - e_t[0]
-            for e in tl_eps:
-                ax.axvspan(e["t_start"], e["t_end"], ymin=0.12, ymax=0.88, color=colour, lw=0)
-                if e["t_end"] - e["t_start"] > 0.025 * span:     # label inside the bar, else right of it
-                    ax.text((e["t_start"] + e["t_end"]) / 2, 0.5, e["id"], ha="center", va="center", fontsize=7,
-                            color="white", fontweight="bold", clip_on=True)
-                else:
-                    ax.text(e["t_end"] + 0.003 * span, 0.5, e["id"], ha="left", va="center", fontsize=7,
-                            color=colour, fontweight="bold", clip_on=True)
-            if not tl_eps:
-                ax.text(0.5, 0.5, "no tracking-loss episode", transform=ax.transAxes, ha="center", va="center",
-                        fontsize=7, color=MUTED, style="italic")
-            _strip_axis(ax, "episodes")
-        elif kind == "signal":
-            _signal_panel(ax, name, cfg["signals"][name], t, sig, wins, colour, smeta)
+        if kind == "signal":
+            _signal_panel(ax, name, cfg["signals"][name], t, sig, colour, smeta)
         else:   # ORB support
             style(ax, "per frame\n(log)")
             ax.set_title("ORB-SLAM3 features, matches and inliers per frame", loc="left", fontsize=7, color=INK,
@@ -533,8 +426,6 @@ def cause_figure(path, t, frame, states, st, eps, sig, sup, system, smeta, ids, 
             for e in tl_eps:
                 ax.axvspan(e["t_start"], e["t_end"], color=EP_LIGHT, alpha=0.13, lw=0, zorder=0)
             ax.yaxis.set_label_coords(YLABEL_X, 0.5)
-        else:
-            ax.yaxis.set_label_coords(-0.012, 0.5)        # strips: no y ticks, label right next to the axis
     axes[-1].set_xlabel("time [s]", fontsize=8)
     axes[-1].set_xlim(e_t[0], e_t[-1])
     axes[-1].tick_params(axis="x", labelsize=7.5)
@@ -546,12 +437,7 @@ def cause_figure(path, t, frame, states, st, eps, sig, sup, system, smeta, ids, 
         j = k
         while j + 1 < len(rows) and rows[j + 1][0] == g:
             j += 1
-        top, bot = axes[k].get_position().y1, axes[j].get_position().y0
-        x0 = axes[k].get_position().x0
-        fig.add_artist(Rectangle((x0 - 0.083, bot), 0.005, top - bot, transform=fig.transFigure,
-                                 color=GROUP_COLOURS[g], lw=0))
-        fig.text(x0 - 0.090, (top + bot) / 2, g, rotation=90, ha="center", va="center", fontsize=8,
-                 fontweight="bold", color=GROUP_COLOURS[g])
+        group_bar(fig, axes[k].get_position().x0, axes[k].get_position().y1, axes[j].get_position().y0, g)
         k = j + 1
     w = cfg["pre_episode_window"]
     y_top = axes[0].get_position().y1
@@ -560,7 +446,7 @@ def cause_figure(path, t, frame, states, st, eps, sig, sup, system, smeta, ids, 
     fig.text(0.125, y_top + 0.42 / fig.get_figheight(),
              f"Grey: pre-episode window ({w['before_last_pose_s']:g} s before the last valid pose to "
              f"{w['after_last_pose_s']:g} s after it); light red: episode (no pose). Dashed lines: thresholds "
-             f"(eval/causes/thresholds.yaml); filled: threshold exceeded inside the pre-episode window.",
+             f"(eval/causes/thresholds.yaml).",
              fontsize=7.5, ha="left", va="bottom", color=MUTED)
     foot = f"episodes: {ep_src}. Signals: {smeta.get('code_version', '?')}, GT time offset " \
            f"{round(1e3 * (smeta.get('gt_time_offset_s') or 0)) + 0:+d} ms, epipolar check " \
@@ -570,7 +456,13 @@ def cause_figure(path, t, frame, states, st, eps, sig, sup, system, smeta, ids, 
     plt.close(fig)
 
 
-# --------------------------------------------------------------------------- heatmap, profile
+# --------------------------------------------------------------------------- heatmap, profile (same format)
+SHORT = {"brightness": "brightness", "brightness_change": "Δ brightness 0.2 s", "exposure": "under/overexposed",
+         "angular_speed": "angular speed", "parallax": "low parallax", "image_motion": "image motion",
+         "angular_accel": "angular accel.", "sharpness": "blur (sharpness)", "fast_corners": "few corners",
+         "coverage": "low coverage"}
+
+
 def heat_cmap():
     from matplotlib.colors import LinearSegmentedColormap
     cm = LinearSegmentedColormap.from_list("worse", ["#ffffff", "#fcbba1", "#ef3b2c", "#99000d"])
@@ -578,126 +470,200 @@ def heat_cmap():
     return cm
 
 
-def row_note(col: str, smeta: dict) -> str:
-    if col in GT_COLS or col in ("z_parallax_deg",):
-        n = gt_note(smeta)
-        if n:
-            return n
-        if col in ("z_dynamic_share", "z_parallax_deg", "z_rot_parallax_ratio"):
-            return epi_note(smeta) or ""
-    return ""
+def z_matrix(sig: pd.DataFrame, t: np.ndarray, st: np.ndarray, tl_eps: list[dict], cfg: dict) -> np.ndarray:
+    """[signal rows (SIGNAL_ROWS order), frames]: robust z on the worse side against the run's baseline (frames with
+    an online pose outside the episodes), the z of the classification (classify.z_series)."""
+    base = classify.baseline_mask(st, t, tl_eps)
+    rows = []
+    for _, n in SIGNAL_ROWS:
+        spec = cfg["signals"][n]
+        x = sig[spec["column"]].to_numpy(float) if spec["column"] in sig else np.full(len(t), np.nan)
+        rows.append(classify.z_series(x, base, spec))
+    return np.vstack(rows)
 
 
-def heatmap_figure(path, t, frame, st, eps, Z: pd.DataFrame, smeta, ids, metrics, ep_src):
+def heatmap_figure(path, t, frame, states, st, eps, sig, system, smeta, ids, metrics, ep_src, warn, cfg):
+    """Strips as in the cause figure, then one row per signal coloured by its z (worse side, 0 white .. >= z_min
+    dark red, NaN grey), rows grouped by cause with the group bars."""
     plt = mpl()
-    n = len(Z_ROWS)
-    fig, axes = plt.subplots(2, 1, figsize=(14, 0.32 * n + 1.6), sharex=True,
-                             gridspec_kw={"height_ratios": [0.5, 0.32 * n], "hspace": 0.05})
+    tl_eps = [e for e in eps if e["kind"] == "tracking_loss"]
+    spans = [classify.pre_window(t, e, cfg)[1:] for e in tl_eps]
+    n_strips = 3 if system == "orbslam3" else 2
+    n = len(SIGNAL_ROWS)
+    heights = [0.42] * n_strips + [0.62 * n]            # rows tall enough for the vertical group names
+    H = 1.12 * sum(heights) + 1.6
+    fig, axes = plt.subplots(len(heights), 1, figsize=(14, H), sharex=True,
+                             gridspec_kw={"height_ratios": heights, "hspace": 0.12})
+    fig.subplots_adjust(left=0.125, right=0.86, top=1 - 0.95 / H, bottom=0.1)
     e_t = edges(t)
-    status_strip(axes[0], t, st, eps, e_t)
-    ax = axes[1]
-    M = np.vstack([np.clip(Z[c].to_numpy(float), 0, Z_MAX) if c in Z else np.full(len(t), np.nan)
-                   for _, c in Z_ROWS])
-    im = ax.pcolormesh(e_t, np.arange(n + 1), np.ma.masked_invalid(M), cmap=heat_cmap(), vmin=0, vmax=Z_MAX,
-                       shading="flat")
+    top_strips(axes, t, e_t, states, st, tl_eps, spans, system)
+    ax = axes[-1]
+    zmax = cfg["classification"]["z_min"]
+    M = z_matrix(sig, t, st, tl_eps, cfg)
+    im = ax.pcolormesh(e_t, np.arange(n + 1), np.ma.masked_invalid(np.clip(M, 0, zmax)), cmap=heat_cmap(), vmin=0,
+                       vmax=zmax, shading="flat")
     ax.set_facecolor(NAN_GREY)
     ax.set_yticks(np.arange(n) + 0.5)
-    ax.set_yticklabels([lab for lab, _ in Z_ROWS], fontsize=7)
-    ax.invert_yaxis()
-    for k, (_, c) in enumerate(Z_ROWS):
-        note = row_note(c, smeta) if (c not in Z or not np.isfinite(Z[c]).any()) else ""
-        if c == "z_support" and not np.isfinite(Z[c]).any():
-            note = "no logged support signal"
-        if note:
+    ax.set_yticklabels([SHORT[nm] for _, nm in SIGNAL_ROWS], fontsize=7)
+    ax.set_ylim(n, 0)
+    for k, (g, nm) in enumerate(SIGNAL_ROWS):
+        ax.axhline(k, color="white", lw=0.8)
+        if not np.isfinite(M[k]).any():
+            _, _, _, need_gt, need_epi = SIGNAL_STYLE[nm]
+            note = (gt_note(smeta) if need_gt else None) or (epi_note(smeta) if need_epi else None) or "no values"
             ax.text(e_t[0] + 0.01 * (e_t[-1] - e_t[0]), k + 0.5, note, fontsize=6.5, va="center", color=INK,
                     style="italic")
-        ax.axhline(k, color="white", lw=0.6)
-    for e in eps:
-        scale = e["kind"] == "scale_drift"
+    for a, b in spans:                                   # pre-episode window and episode: outlines over the rows
+        ax.axvspan(a, b, fill=False, ec=PRE_SHADE, lw=1.0, ls="--")
+    for e in tl_eps:
         for x in (e["t_start"], e["t_end"]):
-            for a in axes:
-                a.axvline(x, color=SCALE_SHADE if scale else INK, lw=0.8, ls="--" if scale else "-")
-    ax.set_xlabel("time [s]")
+            ax.axvline(x, color=GROUP_COLOURS["Episodes"], lw=0.9)
     ax.set_xlim(e_t[0], e_t[-1])
+    ax.set_xlabel("time [s]", fontsize=8)
+    ax.tick_params(axis="x", labelsize=7.5)
     frame_axis(axes[0], t, frame)
-    cb = fig.colorbar(im, ax=axes, fraction=0.015, pad=0.01)
-    cb.set_label("robust z, worse side (median / MAD of the sequence)", fontsize=7)
+    fig.canvas.draw()
+    pos = ax.get_position()
+    k = 0
+    while k < n:                                          # group bars over the heatmap rows
+        g = SIGNAL_ROWS[k][0]
+        j = k
+        while j + 1 < n and SIGNAL_ROWS[j + 1][0] == g:
+            j += 1
+        top, bot = pos.y1 - pos.height * k / n, pos.y1 - pos.height * (j + 1) / n
+        group_bar(fig, pos.x0, top - 0.002, bot + 0.002, g, dx=0.093, fontsize=7)
+        k = j + 1
+    for a in axes[:n_strips]:
+        p = a.get_position()
+        if a is axes[0] and system == "orbslam3":
+            group_bar(fig, p.x0, p.y1, p.y0, "ORB", dx=0.093)
+    p0, p1 = axes[n_strips - 2].get_position(), axes[n_strips - 1].get_position()
+    group_bar(fig, p0.x0, p0.y1, p1.y0, "Episodes", dx=0.093)
+    cax = fig.add_axes([pos.x1 + 0.01, pos.y0, 0.01, pos.height])
+    cb = fig.colorbar(im, cax=cax)
+    cb.set_label(f"robust z, worse side (0 .. ≥ {zmax:g})", fontsize=7)
     cb.ax.tick_params(labelsize=7)
-    fig.suptitle(title_text(ids, metrics), fontsize=10, x=0.01, ha="left")
-    fig.text(0.01, 0.0, f"grey = not available; z clipped to [0, {Z_MAX:g}]; vertical lines = episode start / end: "
-             f"tracking loss solid ({ep_src}), scale drift dashed", fontsize=6.5, color=MUTED)
+    y_top = axes[0].get_position().y1
+    fig.text(0.125, y_top + 0.62 / H, cause_title(ids, metrics) + " · cause heatmap", fontsize=11, ha="left",
+             va="bottom", color=INK)
+    w = cfg["pre_episode_window"]
+    fig.text(0.125, y_top + 0.42 / H,
+             f"z against this run's baseline (online pose, outside episodes; median / MAD), the z of the "
+             f"classification. Dashed grey: pre-episode window ({w['before_last_pose_s']:g} s before the last valid "
+             f"pose to {w['after_last_pose_s']:g} s after it); red lines: episode start / end; grey cells: not "
+             f"available.", fontsize=7.5, ha="left", va="bottom", color=MUTED)
+    fig.text(0.125, pos.y0 - 0.75 / H, f"episodes: {ep_src}." + (f" {warn}" if warn else ""), fontsize=6.5,
+             color=MUTED, va="top")
     fig.savefig(path, dpi=110, bbox_inches="tight")
     plt.close(fig)
 
 
-def profile_table(t, eps, Z: pd.DataFrame) -> pd.DataFrame:
+PROFILE_COLUMNS = ["episode", "t_start_s", "t_end_s", "recovered", "window", "group", "signal", "value", "z",
+                   "beyond_threshold", "flagged", "n_frames"]
+
+
+def profile_table(sig, t, st, eps, cfg) -> pd.DataFrame:
+    """Per tracking-loss episode and signal: the classification in the pre-episode window ('pre': value = 90th
+    percentile on the worse side, its z, beyond threshold, flagged) and the median z during the episode ('during')."""
+    tl_eps = [e for e in eps if e["kind"] == "tracking_loss"]
+    base = classify.baseline_mask(st, t, tl_eps)
     rows = []
-    for e in eps:
-        for win, (a, b) in (("before", (e["t_start"] - PRE_S, e["t_start"])), ("during", (e["t_start"], e["t_end"]))):
-            sel = (t >= a) & (t < b)
-            for lab, c in Z_ROWS:
-                v = Z[c].to_numpy(float)[sel] if c in Z else np.array([])
-                v = v[np.isfinite(v)]
-                rows.append({"episode": e["id"], "kind": e["kind"], "r_median": e.get("r_median"),
-                             "t_start_s": round(float(e["t_start"]), 3),
-                             "t_end_s": round(float(e["t_end"]), 3), "recovered": e["recovered"], "window": win,
-                             "signal": c.removeprefix("z_"), "label": lab,
-                             "median_z": float(np.median(v)) if v.size else np.nan, "n_frames": int(v.size)})
-    cols = ["episode", "kind", "r_median", "t_start_s", "t_end_s", "recovered", "window", "signal", "label",
-            "median_z", "n_frames"]
-    return pd.DataFrame(rows, columns=cols)
+    for e in tl_eps:
+        _, a, b = classify.pre_window(t, e, cfg)
+        win = (t >= a) & (t <= b)
+        dur = (t >= e["t_start"]) & (t < e["t_end"])
+        for g, nm in SIGNAL_ROWS:
+            spec = cfg["signals"][nm]
+            x = sig[spec["column"]].to_numpy(float) if spec["column"] in sig else np.full(len(t), np.nan)
+            r = classify.evaluate_signal(x, win, base, spec, cfg)
+            beyond = bool(np.isfinite(r["value"]) and ((("high" in spec) and r["value"] > spec["high"]) or
+                                                     (("low" in spec) and r["value"] < spec["low"])))
+            common = {"episode": e["id"], "t_start_s": round(float(e["t_start"]), 3),
+                      "t_end_s": round(float(e["t_end"]), 3), "recovered": e["recovered"], "group": g, "signal": nm}
+            rows.append(common | {"window": "pre", "value": r["value"], "z": r["z"], "beyond_threshold": beyond,
+                                  "flagged": r["flag"], "n_frames": int((win & np.isfinite(x)).sum())})
+            zd = classify.z_series(x, base, spec)[dur]
+            zd = zd[np.isfinite(zd)]
+            rows.append(common | {"window": "during", "value": np.nan, "z": float(np.median(zd)) if zd.size else np.nan,
+                                  "beyond_threshold": np.nan, "flagged": np.nan, "n_frames": int(zd.size)})
+    return pd.DataFrame(rows, columns=PROFILE_COLUMNS)
 
 
-def profile_figure(path, P: pd.DataFrame, eps, ids, metrics, ep_src):
+def profile_figure(path, P: pd.DataFrame, R: pd.DataFrame, eps, ids, metrics, ep_src, warn, cfg):
+    """Per tracking-loss episode: z of every signal in the pre-episode window (bar in its group colour: solid =
+    flagged, light = beyond threshold but z < z_min, outline = within threshold) and the median z during the episode
+    (grey dot); z_min dashed. Title per episode: causes and primary cause of the classification."""
     plt = mpl()
-    k = max(len(eps), 1)
-    fig, axes = plt.subplots(k, 1, figsize=(14, 2.3 * k + 0.9), squeeze=False)
-    x = np.arange(len(Z_ROWS))
-    labels = [lab for lab, _ in Z_ROWS]
-    if not eps:
-        ax = axes[0, 0]
-        empty(ax, "no tracking-loss or scale-drift episode in this run")
-        ax.set_xticks(x)
-        ax.set_xticklabels(labels, rotation=30, ha="right", fontsize=7)
-        style(ax, "median z")
-    for i, e in enumerate(eps):
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    tl_eps = [e for e in eps if e["kind"] == "tracking_loss"]
+    k = max(len(tl_eps), 1)
+    fig, axes = plt.subplots(k, 1, figsize=(14, 2.5 * k + 1.4), squeeze=False)
+    names = [nm for _, nm in SIGNAL_ROWS]
+    x = np.arange(len(names))
+    zmin = cfg["classification"]["z_min"]
+    lim = np.nanmax(np.abs(P["z"].to_numpy(float))) if len(P) and P["z"].notna().any() else zmin
+    for i in range(k):
         ax = axes[i, 0]
-        style(ax, "median z")
-        for j, (win, c, dx) in enumerate((("before", C[0], -0.2), ("during", C[1], 0.2))):
-            q = P[(P["episode"] == e["id"]) & (P["window"] == win)].set_index("signal").reindex(
-                [c_.removeprefix("z_") for _, c_ in Z_ROWS])
-            v = q["median_z"].to_numpy(float)
-            ax.bar(x + dx, np.nan_to_num(v), width=0.38, color=c, label=f"{PRE_S:g} s before start" if win ==
-                   "before" else "during the episode", edgecolor="white", linewidth=0.8)
-            for xx in x[~np.isfinite(v)]:
-                ax.text(xx + dx, 0.05, "n/a", ha="center", va="bottom", fontsize=5.5, color=MUTED, rotation=90)
-        ax.axhline(0, color=INK, lw=0.7)
-        for yv in (2, 3):
-            ax.axhline(yv, color=MUTED, lw=0.5, ls=":")
+        style(ax, "z (worse side)")
         ax.set_xticks(x)
-        ax.set_xticklabels(labels if i == len(eps) - 1 else [], rotation=30, ha="right", fontsize=7)
-        if e["kind"] == "scale_drift":
-            what = (f"scale drift, r median {e['r_median']:.2f} ({e['direction']}), {e['n_windows']} window{'s' if e['n_windows'] != 1 else ''}; "
-                    f"onset ±{e.get('onset_tol', 2):g} s")
-        else:
-            what = "tracking loss, " + ("recovered" if e["recovered"] else "not recovered")
-        ax.set_title(f"{e['id']}: {e['t_start']:.1f}-{e['t_end']:.1f} s ({what})", fontsize=8.5, loc="left",
-                     color=SCALE_SHADE if e["kind"] == "scale_drift" else INK)
-        lim = np.nanmax(np.abs(P["median_z"].to_numpy(float))) if P["median_z"].notna().any() else 3
-        ax.set_ylim(min(-1.5, -lim * 1.05), max(3.5, lim * 1.05))
-        if i == 0:
-            ax.legend(fontsize=7, loc="lower right", bbox_to_anchor=(1.0, 1.0), frameon=False, ncol=2,
-                      borderaxespad=0.15)
-    fig.suptitle(title_text(ids, metrics) + " · cause profile (positive = worse)", fontsize=10, x=0.01, ha="left")
-    fig.text(0.01, 0.0, f"episodes: {ep_src}", fontsize=6.5, color=MUTED)
-    fig.tight_layout(rect=(0, 0.02, 1, 0.97))
+        ax.set_xticklabels([SHORT[nm] for nm in names] if i == k - 1 else [], rotation=30, ha="right", fontsize=7)
+        if i == k - 1:
+            for lab, (g, _) in zip(ax.get_xticklabels(), SIGNAL_ROWS):
+                lab.set_color(GROUP_COLOURS[g])
+        if not tl_eps:
+            empty(ax, "no tracking-loss episode in this run")
+            continue
+        e = tl_eps[i]
+        q = P[P["episode"] == e["id"]]
+        pre = q[q["window"] == "pre"].set_index("signal").reindex(names)
+        dur = q[q["window"] == "during"].set_index("signal").reindex(names)
+        for j, (g, nm) in enumerate(SIGNAL_ROWS):
+            z = pre.at[nm, "z"]
+            c = GROUP_COLOURS[g]
+            if not np.isfinite(z):
+                ax.text(j, 0.05, "n/a", ha="center", va="bottom", fontsize=6, color=MUTED, rotation=90)
+                continue
+            if pre.at[nm, "flagged"] is True or pre.at[nm, "flagged"] == 1:
+                ax.bar(j, z, width=0.6, color=c, edgecolor=c)
+            elif pre.at[nm, "beyond_threshold"] is True or pre.at[nm, "beyond_threshold"] == 1:
+                ax.bar(j, z, width=0.6, color=c, alpha=0.35, edgecolor=c)
+            else:
+                ax.bar(j, z, width=0.6, fill=False, edgecolor=c, lw=1.0)
+        ax.plot(x, dur["z"].to_numpy(float), "o", color=MUTED, ms=4, ls="", zorder=5)
+        ax.axhline(0, color=INK, lw=0.7)
+        ax.axhline(zmin, color=INK, lw=0.8, ls="--")
+        lo = np.nanmin(q["z"].to_numpy(float)) if q["z"].notna().any() else 0.0
+        ax.set_ylim(min(-2.0, lo * 1.1), max(zmin + 1, lim * 1.05))
+        ax.set_xlim(-0.6, len(names) - 0.4)
+        r = R[R["episode"] == e["id"]]
+        cz = f"{r['causes'].iloc[0]} · primary {r['primary_cause'].iloc[0]}" if len(r) else ""
+        if len(r) and r["blur_subtype"].iloc[0]:
+            cz += f" ({r['blur_subtype'].iloc[0]})"
+        ax.set_title(f"{e['id']}: {e['t_start']:.1f}–{e['t_end']:.1f} s, "
+                     f"{'recovered' if e['recovered'] else 'not recovered'} · causes: {cz}", loc="left", fontsize=8.5,
+                     color=INK)
+    hs = [Patch(color=INK, label="pre-episode window: flagged (beyond threshold and z ≥ "
+                f"{zmin:g})"),
+          Patch(color=INK, alpha=0.35, label="beyond threshold, z too small"),
+          Patch(fill=False, ec=INK, label="within threshold"),
+          Line2D([], [], marker="o", ls="", color=MUTED, label="median z during the episode"),
+          Line2D([], [], color=INK, ls="--", label=f"z_min = {zmin:g}")]
+    fig.legend(handles=hs, loc="upper left", bbox_to_anchor=(0.06, 1 - 0.75 / (2.5 * k + 1.4)), ncol=5, fontsize=7,
+               frameon=False)
+    fig.suptitle(cause_title(ids, metrics) + " · cause profile (bar colours: cause groups)", fontsize=11, x=0.06,
+                 ha="left", y=1 - 0.2 / (2.5 * k + 1.4))
+    fig.text(0.06, 0.005, f"episodes: {ep_src}." + (f" {warn}" if warn else ""), fontsize=6.5, color=MUTED)
+    fig.tight_layout(rect=(0.03, 0.03, 1, 1 - 1.0 / (2.5 * k + 1.4)))
     fig.savefig(path, dpi=110)
     plt.close(fig)
 
 
 # --------------------------------------------------------------------------- entry points
+FIGURES = ("cause", "heatmap", "profile")
 def plot_run(run_dir: Path, signals_csv: Path | None = None, episodes_csv: Path | None = None,
-             signals_root: Path | None = None, allow_mismatch: bool = False) -> list[Path]:
+             signals_root: Path | None = None, allow_mismatch: bool = False,
+             figures: tuple = FIGURES) -> list[Path]:
     run_dir = run_root(Path(run_dir))
     seq_dir = run_dir.parent
     meta_p = raw_dir(run_dir) / "meta.json"
@@ -716,34 +682,36 @@ def plot_run(run_dir: Path, signals_csv: Path | None = None, episodes_csv: Path 
     st = status(run.frames)
     eps = detect_episodes(st, t)
     episodes_csv = episodes_csv or seq_dir / "episodes" / "episodes.csv"
-    ep_src = assign_ids(eps, episodes_csv, n_run)
-    tl_src = f"tracking loss: {ep_src}"
-    s_eps, s_note = scale_episodes(run_dir, float(ts[0]), t, sequence)
-    eps = sorted(eps + s_eps, key=lambda e: e["t_start"])
-    ep_src = f"tracking loss: {ep_src}; {s_note}"
+    tl_src = f"tracking loss: {assign_ids(eps, episodes_csv, n_run)}"
     sup = support_columns(run, sig)
-    Z = sig[[c for c in sig if c.startswith("z_")]].copy()
-    Z["z_support"] = sup["z_support"].to_numpy()
-
     out = run_dir / "eval" / "plots"
     out.mkdir(parents=True, exist_ok=True)
     stem = f"{sequence}_run{n_run}"
-    p1, p2 = out / f"cause_{stem}.png", out / f"cause_heatmap_{stem}.png"
-    p3, p4 = out / f"cause_profile_{stem}.png", out / f"cause_profile_{stem}.csv"
     cfg = thresholds.load()
-    cause_figure(p1, t, frame, run.frames["state"].to_numpy(), st, eps, sig, sup, run.system, smeta, ids, metrics,
-                 tl_src, warn, cfg)
+    states = run.frames["state"].to_numpy()
+    written = []
     R = classify.classify(sig, t, st, eps, cfg)
-    p5 = out / f"causes_{stem}.csv"
-    R.to_csv(p5, index=False, float_format="%.4g")
-    heatmap_figure(p2, t, frame, st, eps, Z, smeta, ids, metrics, ep_src)
-    P = profile_table(t, eps, Z)
-    P.to_csv(p4, index=False, float_format="%.4g")
-    profile_figure(p3, P, eps, ids, metrics, ep_src)
-    n_s = sum(e["kind"] == "scale_drift" for e in eps)
-    print(f"[causes] {run_dir}: {len(eps) - n_s} tracking-loss + {n_s} scale-drift episode(s) -> "
-          f"{out}/cause_*_{stem}.*")
-    return [p1, p2, p3, p4, p5]
+    p = out / f"causes_{stem}.csv"
+    R.to_csv(p, index=False, float_format="%.4g")
+    written.append(p)
+    if "cause" in figures:
+        p = out / f"cause_{stem}.png"
+        cause_figure(p, t, frame, states, st, eps, sig, sup, run.system, smeta, ids, metrics, tl_src, warn, cfg)
+        written.append(p)
+    if "heatmap" in figures:
+        p = out / f"cause_heatmap_{stem}.png"
+        heatmap_figure(p, t, frame, states, st, eps, sig, run.system, smeta, ids, metrics, tl_src, warn, cfg)
+        written.append(p)
+    if "profile" in figures:
+        P = profile_table(sig, t, st, eps, cfg)
+        p = out / f"cause_profile_{stem}.csv"
+        P.to_csv(p, index=False, float_format="%.4g")
+        written.append(p)
+        p = out / f"cause_profile_{stem}.png"
+        profile_figure(p, P, R, eps, ids, metrics, tl_src, warn, cfg)
+        written.append(p)
+    print(f"[causes] {run_dir}: {len(eps)} tracking-loss episode(s) -> {', '.join(x.name for x in written)} in {out}")
+    return written
 
 
 def main(argv=None):
@@ -755,12 +723,15 @@ def main(argv=None):
     ap.add_argument("--signals-root", type=Path, default=None, help="default <results root>/signals_v2")
     ap.add_argument("--episodes", type=Path, default=None, help="default <sequence dir>/episodes/episodes.csv")
     ap.add_argument("--allow-version-mismatch", action="store_true", help="local tests only")
+    ap.add_argument("--figures", default=",".join(FIGURES),
+                    help="comma-separated subset of cause,heatmap,profile (causes_*.csv is always written)")
     a = ap.parse_args(argv)
     runs = [a.run_dir] if a.run_dir else sorted(p for p in a.sequence_dir.glob("run_*") if p.is_dir())
     failed = []
     for r in runs:
         try:
-            plot_run(r, a.signals, a.episodes, a.signals_root, a.allow_version_mismatch)
+            plot_run(r, a.signals, a.episodes, a.signals_root, a.allow_version_mismatch,
+                     tuple(f.strip() for f in a.figures.split(",") if f.strip()))
         except (FileNotFoundError, ValueError, KeyError) as e:
             print(f"[causes] {r}: skipped: {e}")
             failed.append(r)
