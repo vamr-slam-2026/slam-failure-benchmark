@@ -8,7 +8,7 @@ native frame rate:
   bottom right  't = 66.420 s · f 1328' (time since the first frame of the sequence, frame index)
   keypoints     if the run has out/keypoints.bin (mono_tum --dump_keypoints, eval/episodes/keypoints.py), ORB-SLAM3's
                 keypoints of each frame (mvKeys: distorted image coordinates, status after the motion-only BA of
-                the frame): map-point inliers green squares, outliers grey squares, temporary points blue,
+                the frame): map-point inliers green squares, outliers red squares, temporary points blue,
                 initialisation matches cyan. Unmatched keypoints are not drawn (about 1 500 per frame: they hide
                 the image), so a frame without squares has no match at all
 No outcome, legend or timeline. H.264 MP4 (libx264, CRF 20, preset veryfast, yuv420p).
@@ -41,7 +41,7 @@ from eval.episodes import keypoints as KP
 
 GREEN = (34, 197, 94)
 RED = (239, 68, 68)
-KP_COLOURS = {KP.INLIER: (0, 230, 0), KP.OUTLIER: (160, 160, 160), KP.TEMPORARY: (40, 120, 255),
+KP_COLOURS = {KP.INLIER: (0, 230, 0), KP.OUTLIER: (255, 40, 40), KP.TEMPORARY: (40, 120, 255),
               KP.INIT_MATCH: (0, 220, 220)}
 CRF, PRESET = 20, "veryfast"
 N_THUMBS = 8
