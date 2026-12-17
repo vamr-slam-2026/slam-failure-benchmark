@@ -1,0 +1,51 @@
+# Failure-cause thresholds: the one place to change them. Read by the cause figure (eval/causes/plot_causes.py:
+# dashed lines and fills) and by the episode classification (eval/causes/classify.py).
+#
+# signals: <name>: column of the sequence signals CSV (eval/causes/sequence_signals.py), unit, and the threshold(s):
+#   high: worse above it, low: worse below it (brightness has both). z: robust z-score of the signal against the run's
+#   baseline (transform of the values, min_scale = smallest MAD-based scale in transformed units, keeps an almost
+#   constant baseline from turning noise into huge z).
+# causes: <cause>: the signals it is flagged by (any of them).
+
+pre_episode_window:          # evaluated before every episode, drawn grey in the figure
+  before_last_pose_s: 1.0    # from 1.0 s before the last valid pose before the episode
+  after_last_pose_s: 0.5     # to 0.5 s after it
+
+classification:
+  percentile: 90             # window statistic in the "worse" direction: 90th percentile (high) / 10th (low)
+  z_min: 3.0                 # and its robust z against the baseline (OK tracking outside episodes) >= this
+  texture_requires:          # low texture counts only when the image is usable (window medians)
+    sharpness_rel_min: 0.7
+    brightness_within_thresholds: true
+  motion_blur_signals: [image_motion, angular_speed]   # blur -> subtype "motion blur" if one is above threshold
+
+signals:
+  brightness:        {column: brightness, unit: "grey 0-255", low: 40, high: 220,
+                      z: {transform: lin, min_scale: 2.0}}
+  brightness_change: {column: brightness_change_02s, unit: "grey", high: 15,
+                      z: {transform: lin, min_scale: 1.0}}
+  exposure:          {column: exposure_bad_pct, unit: "%", high: 15,
+                      z: {transform: lin, min_scale: 0.5}}
+  angular_speed:     {column: gt_w_dps, unit: "°/s", high: 30,
+                      z: {transform: lin, min_scale: 1.0}}
+  parallax:          {column: parallax_deg, unit: "°", low: 1.0,
+                      z: {transform: log, min_scale: 0.05}}
+  image_motion:      {column: image_motion_px, unit: "px/frame", high: 40,
+                      z: {transform: lin, min_scale: 0.5}}
+  angular_accel:     {column: gt_alpha_radps2, unit: "rad/s²", high: 10,
+                      z: {transform: lin, min_scale: 0.1}}
+  sharpness:         {column: sharpness_rel, unit: "ratio", low: 0.5,
+                      z: {transform: log, min_scale: 0.05}}
+  fast_corners:      {column: fast_rel, unit: "ratio", low: 0.4,
+                      z: {transform: log, min_scale: 0.05}}
+  coverage:          {column: feature_coverage, unit: "share", low: 0.5,
+                      z: {transform: lin, min_scale: 0.03}}
+
+causes:
+  lighting: [brightness, brightness_change, exposure]
+  pure_rotation: [angular_speed, parallax]
+  fast_motion: [image_motion, angular_accel]
+  blur: [sharpness]
+  texture: [fast_corners, coverage]
+
+orb_tracking_min_inliers: 30   # ORB support panel: ORB-SLAM3's tracking threshold (drawn only)
