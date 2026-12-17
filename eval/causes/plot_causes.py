@@ -451,7 +451,7 @@ def cause_figure(path, t, frame, states, st, eps, sig, sup, system, smeta, ids, 
     fig.text(0.125, y_top + 0.42 / fig.get_figheight(),
              f"Grey: pre-episode window ({w['before_last_pose_s']:g} s before the last valid pose to "
              f"{w['after_last_pose_s']:g} s after it); light red: episode (no pose). Dashed lines: median of the "
-             f"signal over the run's baseline (online pose, outside episodes), the reference of the z-scores.",
+             f"signal over the run's baseline.",
              fontsize=7.5, ha="left", va="bottom", color=MUTED)
     foot = f"episodes: {ep_src}. Signals: {smeta.get('code_version', '?')}, GT time offset " \
            f"{round(1e3 * (smeta.get('gt_time_offset_s') or 0)) + 0:+d} ms, epipolar check " \
