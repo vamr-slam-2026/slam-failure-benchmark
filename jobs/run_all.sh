@@ -11,11 +11,13 @@
 # everything after '#' are ignored (example: jobs/sequences/failure_notes.txt).
 #
 # Steps
-#   0  verify   prepare missing sequences (run_dataset.sh PREPARE_ONLY=1), then the static check of the prepared
+#   0  verify   prepare missing or outdated sequences (run_dataset.sh PREPARE_ONLY=1; version 3: links to the raw
+#               distorted images, every system undistorts itself), then the static check of the prepared
 #               input (eval.checks.verify_pipeline --static-only --skip-prepare, report in $RESULTS_ROOT/checks/).
 #               Any FAIL row stops the pipeline unless STRICT=0. VERIFY_ORB=1 adds its CPU ORB-SLAM3 runs (slow).
 #   1  runs     jobs/run_dataset.sh SYSTEM DATASET per system and dataset, with SEQS = the file's sequences:
-#               prepare, sequence signals (signals/), RUNS runs per sequence (run_one.sh: run + eval + plots),
+#               prepare, sequence signals (signals/), RUNS runs per sequence (run_one.sh: run + eval + plots; runs
+#               on an older preparation version are redone),
 #               aggregate (summary.md). ORB-SLAM3 runs with ORB_KEYPOINTS=1 (keypoints.bin for step 4).
 #   2  causes   jobs/causes/run_causes.sh per sequence: cause signals ($RESULTS_ROOT/signals_v2/) and the cause
 #               figures (cause_*.png) of every run of SYSTEMS
@@ -36,7 +38,7 @@
 # Instructions: jobs/RUN_ALL.md
 set -uo pipefail
 if [[ $# -lt 1 || "$1" == -h || "$1" == --help ]]; then
-    sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//' >&2
     exit 2
 fi
 SEQ_FILE="$(realpath "$1")"

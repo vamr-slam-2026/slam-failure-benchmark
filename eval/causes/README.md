@@ -11,7 +11,7 @@ Two steps, CPU only:
 
 ## Inputs
 
-- Prepared images of the current preparation only (`meta.yaml undistortion_version` == 2,
+- Prepared images of the current preparation only (`meta.yaml undistortion_version` == 3: raw distorted images, SIFT points undistorted with `camera.json` before the geometry,
   `scripts/convert/prepare_sequence.py`); version 1 is refused. A run is drawn only against signals of its own
   version (`meta.json undistortion_version`).
 - GT: `<prepared>/gt_tum.txt`, which the preparation already moved into the camera frame of the images

@@ -6,7 +6,7 @@
 #   jobs/run_dataset.sh orbslam3 euroc
 #   JOBS=8 jobs/run_dataset.sh orbslam3 tum                 # runs in parallel (default: nproc / 4)
 #   SEQS="MH_01_easy V2_03_difficult" jobs/run_dataset.sh orbslam3 euroc
-#   PREPARE_ONLY=1 jobs/run_dataset.sh orbslam3 lamaria     # undistortion + checks, no SLAM run
+#   PREPARE_ONLY=1 jobs/run_dataset.sh orbslam3 lamaria     # preparation (links, calibs, GT) + checks, no SLAM run
 #   FORCE=1 ...                                             # run again even if a run is finished
 #
 # Steps
@@ -112,7 +112,7 @@ prepare_one() {   # prepare_one SEQ  (exported for xargs)
 }
 export -f prepare_one
 export DATASET CONFIG RUN_LOGS
-say "preparing (undistortion, GT, sequence signals) ..."
+say "preparing (links to the raw images, calibrations, GT, sequence signals) ..."
 printf '%s\n' "${SEQ_LIST[@]}" | xargs -P "$JOBS" -I{} bash -c 'prepare_one "$@"' _ {}
 READY=()
 for seq in "${SEQ_LIST[@]}"; do
@@ -126,7 +126,10 @@ done
 run_task() {   # run_task SEQ RUN_ID
     local seq="$1" r="$2" out="$RESULTS_ROOT/$SYSTEM/$DATASET/$1/run_$2"
     local log="$RUN_LOGS/${seq}_run$r.log" done="$RUN_LOGS/${seq}_run$r.done"
-    if [[ "$FORCE" != 1 && -f "$done" && -f "$out/out/status.txt" ]]; then return 0; fi   # raw output in run_<n>/out/
+    # done = marker + status.txt of a run on the current preparation version (older runs, e.g. on the undistorted
+    # images of version 2, are redone; their status.txt has no or an older undistortion_version)
+    if [[ "$FORCE" != 1 && -f "$done" && -f "$out/out/status.txt" ]] \
+        && grep -qx "undistortion_version=$PREP_VERSION" "$out/out/status.txt"; then return 0; fi
     rm -f "$done"
     RUN_ID="$r" bash "$REPO_ROOT/jobs/scripts/run_one.sh" "$SYSTEM" "$DATASET" "$seq" >"$log" 2>&1
     local state; state=$(sed -n 's/^status=//p' "$out/out/status.txt" 2>/dev/null)
@@ -134,7 +137,9 @@ run_task() {   # run_task SEQ RUN_ID
     echo "  $(date +%H:%M:%S) $seq run_$r: ${state:-NO STATUS (see $log)}"
 }
 export -f run_task
-export SYSTEM FORCE
+PREP_VERSION=$(sed -n 's/^UNDISTORTION_VERSION = \([0-9]*\).*/\1/p' "$REPO_ROOT/scripts/convert/prepare_sequence.py")
+[[ -n "$PREP_VERSION" ]] || die "no UNDISTORTION_VERSION in scripts/convert/prepare_sequence.py"
+export SYSTEM FORCE PREP_VERSION
 TASKS=()
 for seq in "${READY[@]}"; do for r in $(seq 1 "$RUNS"); do TASKS+=("$seq $r"); done; done
 say "${#TASKS[@]} runs, started $(date '+%F %H:%M')"

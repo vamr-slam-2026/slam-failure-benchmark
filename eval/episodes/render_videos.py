@@ -1,13 +1,16 @@
 """Clips and contact sheet of the failure episodes of one ORB-SLAM3 sequence (after extract_episodes).
 
-Each clip shows the prepared images (what ORB-SLAM3 saw) of the representative run at the native frame rate:
+Each clip shows the raw image converted to grey (BGR2GRAY weights, exactly the image ORB-SLAM3 extracts on: since
+preparation version 3 it gets the raw distorted images, no resize in orbslam3.yaml) of the representative run at the
+native frame rate:
   top right     filled dot, green = valid online pose (state OK and pose_valid), red = no pose
   below it      the ORB-SLAM3 tracking state of the frame
   bottom right  't = 66.420 s · f 1328' (time since the first frame of the sequence, frame index)
   keypoints     if the run has out/keypoints.bin (mono_tum --dump_keypoints, eval/episodes/keypoints.py), ORB-SLAM3's
-                keypoints of each frame as its own viewer shows them: map-point inliers green squares, outliers
-                orange, temporary points blue, initialisation matches cyan. Unmatched keypoints are not drawn
-                (about 1 500 per frame: they hide the image), so a frame without squares has no match at all
+                keypoints of each frame (mvKeys: distorted image coordinates, status after the motion-only BA of
+                the frame): map-point inliers green squares, outliers grey squares, temporary points blue,
+                initialisation matches cyan. Unmatched keypoints are not drawn (about 1 500 per frame: they hide
+                the image), so a frame without squares has no match at all
 No outcome, legend or timeline. H.264 MP4 (libx264, CRF 20, preset veryfast, yuv420p).
 
 ffmpeg: $FFMPEG, else `ffmpeg` on PATH, else the binary bundled with the imageio-ffmpeg package. Without any
@@ -38,7 +41,7 @@ from eval.episodes import keypoints as KP
 
 GREEN = (34, 197, 94)
 RED = (239, 68, 68)
-KP_COLOURS = {KP.INLIER: (0, 230, 0), KP.OUTLIER: (255, 140, 0), KP.TEMPORARY: (40, 120, 255),
+KP_COLOURS = {KP.INLIER: (0, 230, 0), KP.OUTLIER: (160, 160, 160), KP.TEMPORARY: (40, 120, 255),
               KP.INIT_MATCH: (0, 220, 220)}
 CRF, PRESET = 20, "veryfast"
 N_THUMBS = 8
@@ -139,7 +142,10 @@ class Overlay:
 
 
 def load_rgb(path: Path) -> Image.Image:
-    return Image.open(path).convert("RGB")
+    """The raw image converted to grey as ORB-SLAM3 does (cv::COLOR_BGR2GRAY: 0.299 R + 0.587 G + 0.114 B, the
+    same weights as PIL's 'L'), as RGB so that the overlay can be coloured. Keypoints are in this image's pixels
+    (mono_tum writes them divided by Camera.imageScale; orbslam3.yaml sets neither imageScale nor newWidth)."""
+    return Image.open(path).convert("L").convert("RGB")
 
 
 # --------------------------------------------------------------------------- sequence

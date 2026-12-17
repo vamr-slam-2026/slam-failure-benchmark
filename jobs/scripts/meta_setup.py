@@ -5,7 +5,8 @@
 
 Adds (eval/run_format.py): META_RUN_KEYS (dataset, sequence, commits, job, run id, settings hash)
 and META_SETUP_KEYS (GPU / CPU model, threads, input image size and intrinsics actually fed to the
-system, undistorted / calibrated flags, sha256 of the calibration file and of rgb.txt).
+system, undistorted / calibrated flags, camera model, who undistorts (system / wrapper / none; the fisheye
+details of eval/prep/fisheye.py in wrapper_undistortion), sha256 of the calibration file and of rgb.txt).
 Input setup: from system_specific.input (DPVO, MASt3R-SLAM runners); ORB-SLAM3 from
 <prepared>/orbslam3.yaml (also its ORBextractor settings into system_specific); DROID-SLAM from
 calib.txt and the resize rule of jobs/scripts/droid_run.py.
@@ -98,6 +99,8 @@ def input_setup(system: str, spec: dict, prepared: Path) -> tuple[dict, dict]:
     """(input dict, extra system_specific) for systems whose runner did not record it."""
     if isinstance(spec.get("input"), dict):
         return spec["input"], {}
+    cp = prepared / "camera.json"
+    cam = json.loads(cp.read_text()) if cp.is_file() else {}
     if system == "orbslam3":
         y = prepared / "orbslam3.yaml"
         v = yaml_values(y) if y.exists() else {}
@@ -110,14 +113,19 @@ def input_setup(system: str, spec: dict, prepared: Path) -> tuple[dict, dict]:
         return ({"width": int(v["Camera.width"]) if "Camera.width" in v else None,
                  "height": int(v["Camera.height"]) if "Camera.height" in v else None,
                  "fx": v.get("Camera1.fx"), "fy": v.get("Camera1.fy"), "cx": v.get("Camera1.cx"),
-                 "cy": v.get("Camera1.cy"), "undistorted": True, "calibrated": True, "calib_file": str(y)},
+                 "cy": v.get("Camera1.cy"), "undistorted": False, "calibrated": True, "calib_file": str(y),
+                 # ORB-SLAM3 extracts on the raw image and undistorts the keypoints (PinHole k1..k3 / KannalaBrandt8)
+                 "camera_model": cam.get("model"), "undistortion": "system" if cam.get("D") else "none"},
                 {"system": "orbslam3", "ORBextractor": extractor})
     if system == "droid":
         fx, fy, cx, cy = [float(x) for x in (prepared / "calib.txt").read_text().split()[:4]]
         img = first_image(prepared)
         size = png_size(img) if img is not None and img.exists() else None
+        model = cam.get("model")
         out = {"width": None, "height": None, "fx": None, "fy": None, "cx": None, "cy": None,
-               "undistorted": True, "calibrated": True, "calib_file": str(prepared / "calib.txt")}
+               "undistorted": True, "calibrated": True, "calib_file": str(prepared / "calib.txt"),
+               "camera_model": model, "undistortion": "wrapper" if model == "equidistant" else
+               "system" if cam.get("D") else "none"}
         if size:                                   # droid_run.py: area ~384x512, crop to /8
             w0, h0 = size
             h1 = int(h0 * math.sqrt((384 * 512) / (h0 * w0)))
@@ -143,7 +151,10 @@ def main(argv=None):
              input_fy=inp.get("fy"), input_cx=inp.get("cx"), input_cy=inp.get("cy"),
              undistorted=inp.get("undistorted"), calibrated=inp.get("calibrated"),
              calib_sha256=sha256(inp.get("calib_file")), frames_sha256=sha256(prepared / "rgb.txt"),
-             undistortion_version=undistortion_version(prepared))
+             undistortion_version=undistortion_version(prepared),
+             camera_model=inp.get("camera_model"), undistortion=inp.get("undistortion"))
+    if inp.get("wrapper_undistortion"):
+        m["wrapper_undistortion"] = inp["wrapper_undistortion"]
     if spec:
         m["system_specific"] = spec                 # always last
     Path(p).write_text(json.dumps(m, indent=2) + "\n")

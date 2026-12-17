@@ -1,14 +1,19 @@
 """Turn a raw dataset sequence into the common input layout used by every system.
 
     <prepared root>/<dataset>/<sequence>/   (--prepared-root, else $PREPARED_ROOT, else $DATA_ROOT/prepared)
-        rgb/000000.png ...   undistorted pinhole images (symlinks if already pinhole); the
-                             undistorted images keep the original K (square pixels, no zoom)
+        rgb/000000.png ...   symlinks to the raw (distorted) dataset images: nothing is resampled
         rgb.txt              'timestamp[s] rgb/000000.png'  (TUM style; read by all runners)
-        calib.txt            'fx fy cx cy'                  (DROID-SLAM / DPVO)
-        mast3r_calib.yaml    width/height/calibration       (MASt3R-SLAM --calib)
-        orbslam3.yaml        ORB-SLAM3 monocular settings
+        camera.json          model, size, K, D of the raw images (eval/prep/camera.py)
+        calib.txt            'fx fy cx cy [k1 k2 p1 p2 [k3]]' (DROID-SLAM / DPVO: they undistort radtan themselves;
+                             equidistant: K only, the wrapper undistorts with eval/prep/fisheye.py first)
+        mast3r_calib.yaml    width/height/calibration [fx fy cx cy, distortion]  (MASt3R-SLAM --calib; same rule)
+        orbslam3.yaml        ORB-SLAM3 monocular settings (PinHole + k1 k2 p1 p2 [k3], or KannalaBrandt8)
         gt_tum.txt           ground truth in TUM format, camera frame where an extrinsic is known
-        meta.yaml            source paths, calibration used, undistortion version (written last)
+        meta.yaml            source paths, calibration used, preparation version (written last)
+
+Every system gets the raw distorted images and undistorts them itself (ORB-SLAM3: keypoints only;
+DPVO / DROID-SLAM: cv2.undistort; MASt3R-SLAM: its Intrinsics remap). Equidistant (fisheye) cameras are
+native in ORB-SLAM3 only; the other wrappers remap them with eval/prep/fisheye.py (target K = original K).
 
 CLI:
     python scripts/convert/prepare_sequence.py --all
@@ -17,8 +22,8 @@ CLI:
 Raw input from <data-root>/raw/<path>. Output to --prepared-root, else $PREPARED_ROOT (jobs/common.sh), else
 <data-root>/prepared: the folder run_one.sh reads.
 
-A sequence prepared by an older undistortion (meta.yaml without the current UNDISTORTION_VERSION)
-is prepared again, and its sequence_signals.csv (image statistics of the old images) is removed.
+A sequence prepared by an older version (meta.yaml without the current UNDISTORTION_VERSION, e.g. the
+undistorted images of version 2) is prepared again, and its sequence_signals.csv (image statistics of the old images) is removed.
 A sequence whose images are current but whose GT conversion is older (meta.yaml gt_version below
 eval/gt_convert.GT_VERSION of its format, e.g. Bonn before the marker -> camera conversion) gets only
 gt_tum.txt and meta.yaml rewritten: the images, and every run made on them, stay valid (runs need a new
@@ -40,6 +45,7 @@ import yaml
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 from eval import gt_convert  # noqa: E402
+from eval.prep import camera as cammod  # noqa: E402
 
 
 # --------------------------------------------------------------------------- config
@@ -131,36 +137,35 @@ def load_calib(entry: dict, raw: Path) -> dict:
     raise ValueError(f"unknown calibration source {src}")
 
 
+# 3: raw distorted images (symlinks), every system undistorts itself (eval/prep/fisheye.py for fisheye in the
+#    wrappers of DROID-SLAM / DPVO / MASt3R-SLAM)
 # 2: undistorted images keep the original K (1: OpenCV's optimal new K with alpha=0 / balance=0, which
-# made the pixels non-square on EuRoC, fx/fy = 0.85, and zoomed in ~5 % on TUM fr1/fr2)
-UNDISTORTION_VERSION = 2
-MAX_ASPECT_DEVIATION = 0.01      # |fx/fy - 1| of the K given to the systems
+#    made the pixels non-square on EuRoC, fx/fy = 0.85, and zoomed in ~5 % on TUM fr1/fr2)
+UNDISTORTION_VERSION = 3
+MAX_ASPECT_DEVIATION = cammod.MAX_ASPECT_DEVIATION      # |fx/fy - 1| of the K given to the systems
 
 
 def check_square_pixels(K, what: str) -> None:
-    fx, fy = float(K[0, 0]), float(K[1, 1])
-    if abs(fx / fy - 1) >= MAX_ASPECT_DEVIATION:
-        raise ValueError(f"{what}: fx/fy = {fx / fy:.4f} (fx {fx:.3f}, fy {fy:.3f}); the systems need square "
-                         f"pixels, |fx/fy - 1| < {MAX_ASPECT_DEVIATION}")
+    K = np.asarray(K, float)
+    cammod.check_square_pixels([K[0, 0], K[1, 1], K[0, 2], K[1, 2]] if K.ndim == 2 else K, what)
 
 
-def undistort_maps(cal: dict):
-    """Returns (K_new 3x3, mapx, mapy) or (K, None, None) for pinhole input. The undistorted image keeps
-    the original K (newCameraMatrix = K): same focal lengths and principal point, distortion zero
-    afterwards. Corners that fall outside the raw image stay black."""
-    fx, fy, cx, cy = cal["K"]
-    K = np.array([[fx, 0, cx], [0, fy, cy], [0, 0, 1.0]])
-    D = np.asarray(cal["D"], dtype=float)
-    size = (cal["width"], cal["height"])
-    if cal["model"] == "pinhole" or not np.any(D):
-        return K, None, None
-    if cal["model"] == "radtan":
-        mx, my = cv2.initUndistortRectifyMap(K, D, None, K, size, cv2.CV_32FC1)
-        return K, mx, my
-    if cal["model"] == "equidistant":
-        mx, my = cv2.fisheye.initUndistortRectifyMap(K, D[:4], np.eye(3), K, size, cv2.CV_32FC1)
-        return K, mx, my
-    raise ValueError(f"unknown distortion model {cal['model']}")
+def camera_of(cal: dict) -> dict:
+    """camera.json content: model (pinhole when there is no distortion), size, K, D."""
+    D = [float(v) for v in cal.get("D") or []]
+    model = cal["model"] if cal["model"] != "pinhole" and any(D) else "pinhole"
+    if model not in cammod.MODELS:
+        raise ValueError(f"unknown distortion model {cal['model']}")
+    if model == "equidistant" and len(D) < 4:
+        raise ValueError(f"equidistant camera needs 4 coefficients, got {D}")
+    return {"model": model, "width": int(cal["width"]), "height": int(cal["height"]),
+            "K": [float(v) for v in cal["K"][:4]], "D": D if model != "pinhole" else []}
+
+
+def system_calib(cam: dict) -> list[float]:
+    """fx fy cx cy plus the distortion a system undistorts itself (radtan); K only for pinhole and
+    equidistant (the wrapper undistorts fisheye images before the system sees them)."""
+    return cam["K"] + (cam["D"] if cam["model"] == "radtan" else [])
 
 
 def _meta(out: Path) -> dict:
@@ -169,7 +174,7 @@ def _meta(out: Path) -> dict:
 
 
 def images_current(out: Path) -> bool:
-    """Prepared completely (meta.yaml is written last) with the current undistortion."""
+    """Prepared completely (meta.yaml is written last) with the current preparation version."""
     return _meta(out).get("undistortion_version") == UNDISTORTION_VERSION
 
 
@@ -183,22 +188,29 @@ def is_current(out: Path, fmt: str | None = None) -> bool:
     return images_current(out) and (fmt is None or gt_current(out, fmt))
 
 
-def orbslam3_yaml(K, width, height, fps, n_features=1500) -> str:
-    fx, fy, cx, cy = K[0, 0], K[1, 1], K[0, 2], K[1, 2]
+def orbslam3_yaml(cam: dict, fps, n_features=1500) -> str:
+    """ORB-SLAM3 settings with the camera's own model: PinHole + k1 k2 p1 p2 [k3] (radtan, or zeros), or
+    KannalaBrandt8 k1..k4 (equidistant). ORB-SLAM3 extracts on the raw image and undistorts the keypoints."""
+    fx, fy, cx, cy = cam["K"]
+    D = cam["D"]
+    if cam["model"] == "equidistant":
+        dist = "".join(f"Camera1.k{i + 1}: {D[i]:.9g}\n" for i in range(4))
+        ctype = "KannalaBrandt8"
+    else:
+        d = list(D) + [0.0] * (4 - len(D)) if len(D) < 4 else list(D)
+        dist = (f"Camera1.k1: {d[0]:.9g}\nCamera1.k2: {d[1]:.9g}\nCamera1.p1: {d[2]:.9g}\nCamera1.p2: {d[3]:.9g}\n"
+                + (f"Camera1.k3: {d[4]:.9g}\n" if len(d) > 4 and d[4] != 0 else ""))
+        ctype = "PinHole"
     return f"""%YAML:1.0
-# generated by scripts/convert/prepare_sequence.py (undistorted pinhole input)
+# generated by scripts/convert/prepare_sequence.py (raw distorted input, model {cam['model']})
 File.version: "1.0"
-Camera.type: "PinHole"
+Camera.type: "{ctype}"
 Camera1.fx: {fx:.6f}
 Camera1.fy: {fy:.6f}
 Camera1.cx: {cx:.6f}
 Camera1.cy: {cy:.6f}
-Camera1.k1: 0.0
-Camera1.k2: 0.0
-Camera1.p1: 0.0
-Camera1.p2: 0.0
-Camera.width: {width}
-Camera.height: {height}
+{dist}Camera.width: {cam['width']}
+Camera.height: {cam['height']}
 Camera.fps: {int(round(fps))}
 Camera.RGB: 0
 ORBextractor.nFeatures: {n_features}
@@ -272,15 +284,15 @@ def prepare(entry: dict, data_root: Path, force: bool = False, prepared_root: Pa
     if images_current(out) and not force:
         return redo_gt(entry, raw, out)
     if (out / "meta.yaml").exists():
-        print(f"[redo] {out}: prepared with an older undistortion, preparing again")
+        print(f"[redo] {out}: prepared with an older version, preparing again")
     if not raw.is_dir():
         raise FileNotFoundError(f"raw sequence missing: {raw}")
     frames = list_frames(entry, raw)
     if not frames:
         raise RuntimeError(f"no frames found for {entry['dataset']}/{entry['sequence']}")
     cal = load_calib(entry, raw)
-    K_new, mx, my = undistort_maps(cal)
-    check_square_pixels(K_new, f"{entry['dataset']}/{entry['sequence']}")
+    cam = camera_of(cal)
+    check_square_pixels(cam["K"], f"{entry['dataset']}/{entry['sequence']}")
     for stale in ("meta.yaml", "sequence_signals.csv"):   # incomplete until meta.yaml; signals of old images
         (out / stale).unlink(missing_ok=True)
     fps = entry.get("fps", 30)
@@ -292,35 +304,31 @@ def prepare(entry: dict, data_root: Path, force: bool = False, prepared_root: Pa
     lines = []
     for i, (t, src) in enumerate(frames):
         dst = out / "rgb" / f"{i:06d}.png"
-        if mx is None:
-            if dst.is_symlink() or dst.exists():
-                dst.unlink()
-            os.symlink(src.resolve(), dst)
-        else:
-            img = cv2.imread(str(src), cv2.IMREAD_UNCHANGED)
-            if img is None:
-                raise IOError(f"cannot read {src}")
-            if dst.is_symlink():          # never write through a link into the raw data
-                dst.unlink()
-            cv2.imwrite(str(dst), cv2.remap(img, mx, my, cv2.INTER_LINEAR))
+        if dst.is_symlink() or dst.exists():   # also the undistorted copies of version 2
+            dst.unlink()
+        os.symlink(src.resolve(), dst)
         lines.append(f"{t:.9f} rgb/{i:06d}.png")
     # Exactly 3 header lines like TUM's rgb.txt: ORB-SLAM3's mono_tum skips the first 3 lines
     # unconditionally; the other readers skip '#' lines.
-    header = f"# frames of {entry['dataset']}/{entry['sequence']} (undistorted pinhole)\n# file: rgb.txt\n# timestamp filename\n"
+    header = (f"# frames of {entry['dataset']}/{entry['sequence']} (raw images, {cam['model']})\n# file: rgb.txt\n"
+              "# timestamp filename\n")
     (out / "rgb.txt").write_text(header + "\n".join(lines) + "\n")
 
-    fx, fy, cx, cy = K_new[0, 0], K_new[1, 1], K_new[0, 2], K_new[1, 2]
-    W, H = cal["width"], cal["height"]
-    (out / "calib.txt").write_text(f"{fx:.6f} {fy:.6f} {cx:.6f} {cy:.6f}\n")
+    fx, fy, cx, cy = cam["K"]
+    W, H = cam["width"], cam["height"]
+    calib = system_calib(cam)
+    (out / "camera.json").write_text(json.dumps(cam, indent=2) + "\n")
+    (out / "calib.txt").write_text(" ".join(f"{v:.9g}" for v in calib) + "\n")
     (out / "mast3r_calib.yaml").write_text(yaml.safe_dump(
-        {"width": W, "height": H, "calibration": [float(fx), float(fy), float(cx), float(cy)]}))
-    (out / "orbslam3.yaml").write_text(orbslam3_yaml(K_new, W, H, fps))
+        {"width": W, "height": H, "calibration": [float(v) for v in calib]}))
+    (out / "orbslam3.yaml").write_text(orbslam3_yaml(cam, fps))
 
     traj, gt_cover = write_gt(entry, raw, cal, out, frames, fps)
 
     (out / "meta.yaml").write_text(yaml.safe_dump({
         "entry": entry, "raw": str(raw), "n_frames": len(frames), "calibration_in": cal,
-        "K_out": [float(fx), float(fy), float(cx), float(cy)], "undistortion_version": UNDISTORTION_VERSION,
+        "camera": cam, "K_out": [float(fx), float(fy), float(cx), float(cy)],
+        "undistortion": "by the systems (raw distorted images)", "undistortion_version": UNDISTORTION_VERSION,
         "gt_version": gt_convert.gt_version(entry["format"]),
         "fps": float(fps), "gt_poses": int(traj.num_poses),
         "frames_in_gt_range": round(gt_cover, 4),

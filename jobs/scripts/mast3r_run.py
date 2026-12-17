@@ -9,6 +9,11 @@ mast3r_slam/vamr_log.py) into eval/run_format.py files: poses_per_image.csv,
 traj_final/online/kf.txt, *_maps.csv, KeyFrameTrajectory.txt, FrameTrajectory_euroc.txt,
 meta.json, plus T_CkCf.csv and loop_closures.csv.
 
+Input: the raw distorted images of the prepared sequence. radtan: mast3r_calib.yaml carries the distortion and
+MASt3R-SLAM undistorts itself (Intrinsics.from_calib: getOptimalNewCameraMatrix + remap, as its own EuRoC
+loader). equidistant (fisheye, no MASt3R model): read_img remaps with eval/prep/fisheye.py (target K = original
+K) and mast3r_calib.yaml holds K only, so MASt3R-SLAM then does its normal remap / resize on a pinhole image.
+
 Mapping onto the ORB-SLAM3 format:
 - state: first frame (INIT) NOT_INITIALIZED; TRACKING -> OK; the frame on which tracking fails
   (try_reloc) -> RECENTLY_LOST; frames in RELOC mode -> LOST, or OK when relocalisation succeeds
@@ -52,6 +57,26 @@ def run_mast3r(prepared: Path, raw: Path, config: str, mast3r_dir: Path, subsamp
     os.chdir(mast3r_dir)                    # checkpoints/ and config/ are repo-relative
     sys.path.insert(0, str(mast3r_dir))
     import mast3r_slam.dataloader as dl
+    from eval.prep import camera as camera_mod
+    from eval.prep.fisheye import FisheyeUndistorter
+
+    import yaml
+    cam = camera_mod.load(prepared)
+    calib = yaml.safe_load((prepared / "mast3r_calib.yaml").read_text())["calibration"]
+    fisheye = None
+    try:
+        camera_mod.check_square_pixels(calib[:4], str(prepared / "mast3r_calib.yaml"))
+        if cam["model"] == "equidistant":
+            fisheye = FisheyeUndistorter(cam, str(prepared))       # asserts square pixels of the target K
+            print(f"[mast3r_run] fisheye: undistorted by eval/prep/fisheye.py, target K {fisheye.K_target}, "
+                  f"fx/fy {fisheye.fx_fy:.4f}, hfov {fisheye.hfov_deg:.1f} deg, vfov {fisheye.vfov_deg:.1f} deg")
+    except ValueError as e:
+        raise SystemExit(f"[mast3r_run] {e}")
+    # radtan: the distortion goes to MASt3R-SLAM (it undistorts itself); pinhole / equidistant: K only
+    expect = 4 + (len(cam["D"]) if cam["model"] == "radtan" else 0)
+    if len(calib) != expect:
+        raise SystemExit(f"{prepared / 'mast3r_calib.yaml'}: {len(calib)} values, camera.json ({cam['model']}) "
+                         f"needs {expect}")
 
     class RGBListDataset(dl.MonocularDataset):
         def __init__(self, dataset_path):
@@ -61,13 +86,12 @@ def run_mast3r(prepared: Path, raw: Path, config: str, mast3r_dir: Path, subsamp
             self.rgb_files = files
             self.timestamps = ts
 
+        def read_img(self, idx):
+            img = super().read_img(idx)
+            return fisheye(img) if fisheye is not None else img
+
     dl.load_dataset = lambda path: RGBListDataset(path)  # main.py imports it by name at run time
 
-    import yaml
-    calib = yaml.safe_load((prepared / "mast3r_calib.yaml").read_text())["calibration"]
-    # 4 values only: with distortion MASt3R-SLAM would undistort the prepared images a second time
-    if len(calib) != 4 or abs(calib[0] / calib[1] - 1) >= 0.01:
-        raise SystemExit(f"{prepared / 'mast3r_calib.yaml'}: expected [fx, fy, cx, cy] with square pixels, got {calib}")
     raw.mkdir(parents=True, exist_ok=True)
     cfg = str(Path(config).resolve())
     if subsample is not None:                # same config, only the subsample overridden
@@ -77,7 +101,12 @@ def run_mast3r(prepared: Path, raw: Path, config: str, mast3r_dir: Path, subsamp
                 "--no-viz", "--save-as", str(raw / "mast3r_logs")] + (["--vamr-log", str(raw)] if log else [])
     g = runpy.run_path(str(Path(mast3r_dir).resolve() / "main.py"), run_name="__main__")   # main.py's module globals after the run
     from mast3r_slam.config import config as eff
-    return eff, input_setup(g, prepared)
+    setup = input_setup(g, prepared)
+    setup.update(camera_model=cam["model"],
+                 undistortion="wrapper" if fisheye else "system" if camera_mod.has_distortion(cam) else "none")
+    if fisheye is not None:
+        setup["wrapper_undistortion"] = fisheye.setup()
+    return eff, setup
 
 
 def input_setup(g: dict, prepared: Path) -> dict:

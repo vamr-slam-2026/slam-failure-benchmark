@@ -5,12 +5,14 @@
 #   SYSTEM in: orbslam3 | droid | mast3r | dpvo
 #   RUN_ID=<n> (optional): write to .../<sequence>/run_<n>/ (repeated runs)
 #
-# Input : $PREPARED_ROOT/<dataset>/<sequence>/ (scripts/convert/prepare_sequence.py)
+# Input : $PREPARED_ROOT/<dataset>/<sequence>/ (scripts/convert/prepare_sequence.py): raw distorted images,
+#         calibration with distortion; each system undistorts itself (fisheye: eval/prep/fisheye.py in the wrappers)
 # Output: run folder RUN_DIR = $RESULTS_ROOT/<system>/<dataset>/<sequence>[/run_<n>]/
 #         raw output of the run in RUN_DIR/out/ (OUT), derived outputs next to it (RUN_DIR/eval/, results.json):
 #         out/
 #           traj.txt      TUM trajectory (timestamps in the dataset time base)
-#           status.txt    key=value: status (ok|failed|no_trajectory|timeout), exit_code, runtime_s, ...
+#           status.txt    key=value: status (ok|failed|no_trajectory|timeout), exit_code, runtime_s, ...,
+#                         undistortion_version (preparation version of the input; jobs/run_dataset.sh redoes older runs)
 #           log.txt       stdout/stderr of the system
 #         results.json  eval/evaluate.py output in RUN_DIR (if GT is available)
 # orbslam3, dpvo, mast3r (vamr forks, format eval/run_format.py, see eval/POSTPROCESSING.md):
@@ -63,9 +65,10 @@ if [[ ! -f "$IN/rgb.txt" ]]; then
     printf 'status=failed\nreason=missing_input\n' > "$STATUS"
     exit 1
 fi
-# prepared with the current undistortion (original K kept): = UNDISTORTION_VERSION of prepare_sequence.py
-if ! grep -qx 'undistortion_version: 2' "$IN/meta.yaml" 2>/dev/null; then
-    echo "[run_one] $IN was prepared with an older undistortion: run scripts/convert/prepare_sequence.py again" >&2
+# prepared with the current version (3: raw distorted images, every system undistorts itself):
+# = UNDISTORTION_VERSION of prepare_sequence.py
+if ! grep -qx 'undistortion_version: 3' "$IN/meta.yaml" 2>/dev/null || [[ ! -f "$IN/camera.json" ]]; then
+    echo "[run_one] $IN was prepared with an older version: run scripts/convert/prepare_sequence.py again" >&2
     printf 'status=failed\nreason=stale_input\n' > "$STATUS"
     exit 1
 fi
@@ -107,6 +110,7 @@ system_commit=$SYS_COMMIT
 bench_commit=$(sys_commit "$REPO_ROOT")
 n_poses=$n_poses
 n_frames=$(grep -vc '^#' "$IN/rgb.txt")
+undistortion_version=$(sed -n 's/^undistortion_version: *//p' "$IN/meta.yaml")
 EOF
 }
 

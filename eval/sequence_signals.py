@@ -1,5 +1,5 @@
 """Per-sequence signals, independent of the SLAM system: GT at the image timestamps, GT motion and
-image statistics of the prepared (undistorted) images. See eval/POSTPROCESSING.md, section 1.
+image statistics of the prepared images (version 3: the raw distorted images the systems get). See eval/POSTPROCESSING.md, section 1.
 
 CLI:
     python -m eval.sequence_signals --prepared $PREPARED_ROOT/euroc/MH_04_difficult \

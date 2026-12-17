@@ -1,6 +1,8 @@
 """Run DROID-SLAM (monocular) on a prepared sequence and write a TUM trajectory for every
 processed frame. Mirrors systems/DROID-SLAM/demo.py, but streams frames from rgb.txt so the
-output carries the dataset timestamps. Images are already undistorted (pinhole calib.txt).
+output carries the dataset timestamps. Images are the raw distorted ones: radtan is undistorted as in
+DROID-SLAM's demo.py (cv2.undistort(image, K, calib[4:]) when calib.txt has more than 4 values);
+equidistant (fisheye, no DROID-SLAM model) with eval/prep/fisheye.py (target K = original K).
 """
 from __future__ import annotations
 
@@ -9,6 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from frames import read_rgb_list, write_tum  # noqa: E402
 
 
@@ -31,11 +34,27 @@ def main():
     prepared = Path(a.prepared)
     ts, files = read_rgb_list(prepared)
     ts, files = ts[::a.stride], files[::a.stride]
-    fx, fy, cx, cy = np.loadtxt(prepared / "calib.txt")[:4]
+    from eval.prep import camera as camera_mod
+    from eval.prep.fisheye import FisheyeUndistorter
+    cam = camera_mod.load(prepared)
+    calib = np.loadtxt(prepared / "calib.txt", ndmin=1)
+    fx, fy, cx, cy = calib[:4]
+    K = camera_mod.K_matrix(calib[:4])
+    try:
+        camera_mod.check_square_pixels(calib[:4], str(prepared / "calib.txt"))
+        fisheye = FisheyeUndistorter(cam, str(prepared)) if cam["model"] == "equidistant" else None
+    except ValueError as e:
+        raise SystemExit(f"[droid_run] {e}")
+    if fisheye is not None:
+        print(f"[droid_run] fisheye: undistorted by eval/prep/fisheye.py, {fisheye.setup()}")
 
     def stream():
         for t, f in enumerate(files):
             image = cv2.imread(str(f), cv2.IMREAD_COLOR)
+            if fisheye is not None:
+                image = fisheye(image)
+            elif len(calib) > 4:                  # as systems/DROID-SLAM/demo.py
+                image = cv2.undistort(image, K, calib[4:])
             h0, w0 = image.shape[:2]
             h1 = int(h0 * np.sqrt((384 * 512) / (h0 * w0)))
             w1 = int(w0 * np.sqrt((384 * 512) / (h0 * w0)))

@@ -18,8 +18,8 @@ import json
 import sys
 from pathlib import Path
 
-from eval.run_format import (FRAME_COLUMNS, INSTRUMENTED, META_SETUP_KEYS, REFINE_COLUMNS, RUN_FILES,
-                             SYSTEM_EXTRA_COLUMNS, SYSTEM_EXTRA_FILES)
+from eval.run_format import (FRAME_COLUMNS, INSTRUMENTED, META_SETUP_KEYS, META_SETUP_KEYS_V3, REFINE_COLUMNS,
+                             RUN_FILES, SYSTEM_EXTRA_COLUMNS, SYSTEM_EXTRA_FILES)
 from eval.runs.io import raw_dir, system_of
 
 TUM_FILES = ["traj_final.txt", "traj_online.txt", "traj_kf.txt", "KeyFrameTrajectory.txt", "FrameTrajectory_euroc.txt"]
@@ -111,7 +111,7 @@ def compare(reference: Path, run: Path) -> list[str]:
     if meta:
         ref_keys = set(ref_meta) - {"system_specific", "refinement"}   # refinement: optional (--refine)
         keys = set(meta) - {"system_specific", "refinement"}
-        extra = keys - ref_keys - set(META_SETUP_KEYS)    # setup keys: reference runs may predate them
+        extra = keys - ref_keys - set(META_SETUP_KEYS) - set(META_SETUP_KEYS_V3)   # reference runs may predate them
         if extra:
             diffs.append(f"meta.json keys not in the reference (belong in system_specific): {sorted(extra)}")
         if ref_keys - keys:

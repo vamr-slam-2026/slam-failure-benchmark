@@ -118,11 +118,16 @@ META_RUN_KEYS = ["dataset", "sequence", "system_commit", "bench_commit", "slurm_
                  "settings_sha256"]
 # hardware and input setup, added by run_one.sh after the run (runs made before 2026-12-08 do not
 # have them, so the format check accepts a reference without them). input_*: image size and
-# pinhole intrinsics actually fed to the system; undistorted: images undistorted by
-# prepare_sequence.py; calibrated: the system uses the intrinsics (MASt3R-SLAM: use_calib).
+# intrinsics actually fed to the system; undistorted: the images the system works on are undistorted
+# (version 2: by prepare_sequence.py; version 3: by the system or its wrapper; ORB-SLAM3 false, it undistorts
+# keypoints only); calibrated: the system uses the intrinsics (MASt3R-SLAM: use_calib).
 META_SETUP_KEYS = ["gpu_model", "cpu_model", "n_threads", "input_width", "input_height", "input_fx", "input_fy",
                    "input_cx", "input_cy", "undistorted", "calibrated", "calib_sha256", "frames_sha256",
                    "undistortion_version"]
+# version 3 (raw distorted input) adds: camera_model (camera.json model), undistortion (system: the system
+# undistorts with its own model; wrapper: eval/prep/fisheye.py before the system, native-equivalent; none:
+# pinhole input) and, for wrapper, wrapper_undistortion (target K, fx/fy, FOV). Optional for older runs.
+META_SETUP_KEYS_V3 = ["camera_model", "undistortion", "wrapper_undistortion"]
 # undistortion_version: prepare_sequence.py UNDISTORTION_VERSION of the prepared input (meta.yaml); runs whose
 # meta.json has no such key were made on version-1 input (optimal new K, alpha / balance 0)
 UNDISTORTION_VERSION_DEFAULT = 1

@@ -129,7 +129,7 @@ Computed with `python -m eval.sequence_signals --prepared <prepared seq dir>` ne
 | `fast_rel_seq` | `fast_count / median over the sequence` |
 | `grad_mean` | mean Sobel gradient magnitude in the valid region |
 
-Valid region: images are undistorted, so black borders are excluded: pixels that are non-zero in at
+Valid region: undistorted images (version 2) have black borders, raw images (version 3) usually none; excluded either way: pixels that are non-zero in at
 least one of 30 sampled images, eroded by 3 px.
 
 ## 2. Per-frame table — `eval/frames_eval.csv` (per run)

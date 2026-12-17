@@ -16,8 +16,9 @@
 #                  auto (EuRoC sensor.yaml / Kalibr T_cam_imu), a file path, or omitted
 #   fps          nominal frame rate, or auto (median frame interval)
 #
-# All images are undistorted to pinhole during preparation, so every system gets the
-# same undistorted input and a distortion-free calibration.
+# The preparation does not undistort: every system gets the raw distorted images and the
+# calibration with its distortion, and undistorts itself (fisheye: eval/prep/fisheye.py in the
+# DROID-SLAM / DPVO / MASt3R-SLAM wrappers, ORB-SLAM3 natively with KannalaBrandt8).
 # Left camera everywhere: EuRoC cam0, UZH-FPV Snapdragon cam0 (left), LaMAria cam0 (camera-slam-left).
 # LaMAria: the pseudo-GT is world_from_body with body = left camera (LaMAria SLAM documentation),
 # so no T_body_cam. ETH3D and TUM GT is already the camera pose. Bonn GT is the pose of the mocap markers:

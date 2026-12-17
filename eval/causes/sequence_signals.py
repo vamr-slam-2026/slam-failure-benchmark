@@ -1,4 +1,4 @@
-"""Per-sequence failure-cause signals from the prepared (undistorted, version-2) images and the prepared GT.
+"""Per-sequence failure-cause signals from the prepared (raw distorted, version-3) images and the prepared GT.
 
 One row per image of <prepared>/rgb.txt (frame_idx, timestamp, image_file), computed once per sequence and
 shared by every run of every system. GT comes from <prepared>/gt_tum.txt, which the preparation already wrote in
@@ -35,7 +35,11 @@ epipolar error) and applied to every GT query. Epipolar gate: if the median epip
 the pairs) exceeds EPI_GATE_PX the GT is not the camera pose of the images (wrong frame / sync): the epipolar
 signals (dynamic_share, scene depth, parallax) are set to NaN and meta.json says why.
 
-Only version-2 preparations (meta.yaml undistortion_version == prepare_sequence.UNDISTORTION_VERSION).
+Images are the raw distorted ones: image, texture and FAST signals are computed on them as the systems see
+them; the SIFT keypoints are undistorted (eval/prep/camera.undistort_points with the camera of meta.yaml /
+camera.json, same K) before the epipolar and triangulation geometry; depth-image lookups use the raw coordinates
+(the dataset depth is registered to the raw RGB image).
+Only current preparations (meta.yaml undistortion_version == prepare_sequence.UNDISTORTION_VERSION).
 Up to date (skipped unless --force): same input fingerprint (rgb.txt, meta.yaml, gt_tum.txt, name+size of every
 image) and same code version (hash of this file + SETTINGS).
 
@@ -63,6 +67,7 @@ from scipy.signal import savgol_filter
 from scipy.spatial.transform import Rotation
 
 from eval.align import interpolate_poses, load_tum, running_median
+from eval.prep import camera as camera_mod
 from eval.sequence_signals import read_frames, valid_mask
 
 REPO = Path(__file__).resolve().parents[2]
@@ -343,6 +348,7 @@ def compute(prepared: Path, raw: Path | None = None, s: dict = SETTINGS, log=pri
     entry = meta_y.get("entry") or {}
     dataset, sequence = entry.get("dataset", prepared.parent.name), entry.get("sequence", prepared.name)
     fx, fy, cx, cy = map(float, meta_y["K_out"])
+    cam = meta_y.get("camera") or camera_mod.load(prepared)   # raw images: SIFT points undistorted with it
     K = np.array([[fx, 0, cx], [0, fy, cy], [0, 0, 1.0]])
     fps = float(meta_y.get("fps") or 30.0)
 
@@ -382,8 +388,9 @@ def compute(prepared: Path, raw: Path | None = None, s: dict = SETTINGS, log=pri
     img_cols = ["brightness", "saturated_pct", "black_pct", "sharpness", "fast_count", "grad_mean",
                 "feature_coverage"]
     V = np.full((n, len(img_cols)), np.nan)
-    feats: dict[int, tuple] = {}            # sampled frame -> (pts, desc), rolling window
-    matches: dict[tuple[int, int], tuple] = {}
+    feats: dict[int, tuple] = {}            # sampled frame -> (undistorted pts, desc, raw pts), rolling window
+    matches: dict[tuple[int, int], tuple] = {}   # (a, b) -> (undistorted pts in a, in b)
+    match_raw_a: dict[tuple[int, int], np.ndarray] = {}   # (a, b) -> raw pts in a (depth image lookups)
     max_gap = max(s["pair_gaps"])
     sample_pos = {int(f): k for k, f in enumerate(sampled)}
     sha = hashlib.sha256()
@@ -420,15 +427,16 @@ def compute(prepared: Path, raw: Path | None = None, s: dict = SETTINGS, log=pri
         t0 = T.add("gradient", t0)
         if is_sample[i]:
             kp, de = sift.detectAndCompute(im, m8)
-            feats[i] = (np.float32([k.pt for k in kp]), de)
+            raw_pts = np.float32([k.pt for k in kp]).reshape(-1, 2)
+            feats[i] = (camera_mod.undistort_points(raw_pts, cam), de, raw_pts)
             t0 = T.add("sift", t0)
             k_i = sample_pos[i]
             for m in s["pair_gaps"]:
                 if k_i - m < 0:
                     continue
                 a = int(sampled[k_i - m])
-                pa_, da = feats.get(a, (None, None))
-                pb_, db = feats[i]
+                pa_, da, ra_ = feats.get(a, (None, None, None))
+                pb_, db, _ = feats[i]
                 if da is None or db is None or len(pa_) < 8 or len(pb_) < 8:
                     continue
                 mm = bf.knnMatch(da, db, k=2)
@@ -438,7 +446,10 @@ def compute(prepared: Path, raw: Path | None = None, s: dict = SETTINGS, log=pri
                     good = [g for g in good if back.get(g.trainIdx) == g.queryIdx]
                 good = sorted(good, key=lambda g: g.distance)[: s["max_matches"]]
                 if good:
-                    matches[(a, i)] = (pa_[[g.queryIdx for g in good]], pb_[[g.trainIdx for g in good]])
+                    qa, qb = [g.queryIdx for g in good], [g.trainIdx for g in good]
+                    fin = np.isfinite(pa_[qa]).all(1) & np.isfinite(pb_[qb]).all(1)
+                    matches[(a, i)] = (pa_[qa][fin], pb_[qb][fin])
+                    match_raw_a[(a, i)] = ra_[qa][fin]
             for old in [f for f in feats if f < (sampled[max(k_i - max_gap, 0)])]:
                 del feats[old]
             t0 = T.add("matching", t0)
@@ -535,7 +546,7 @@ def compute(prepared: Path, raw: Path | None = None, s: dict = SETTINGS, log=pri
                     pair_rows.append((a, b, float(np.median(d)), max(rot_speed[a], rot_speed[b])))
                 z, good = triangulate(x1, x2, K, R, t, s)
                 if good.sum() >= s["tri_min_points"] and (best is None or good.sum() > best[0]):
-                    best = (int(good.sum()), float(np.median(z[good])), x1[good], z[good])
+                    best = (int(good.sum()), float(np.median(z[good])), match_raw_a[(a, b)][good], z[good])
             if best is not None:
                 dep[k_i] = best[1]
                 feat_pts[a] = best[2]

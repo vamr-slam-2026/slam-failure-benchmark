@@ -10,7 +10,8 @@ Forks live in `systems/` (git submodules, `vamr` branch). All trajectories use T
 | path | content |
 |---|---|
 | `configs/sequences.yaml` | sequences: raw path, format, frame list, GT, calibration |
-| `scripts/convert/prepare_sequence.py` | raw sequence -> undistorted pinhole images + `rgb.txt`, calibs, `gt_tum.txt` |
+| `scripts/convert/prepare_sequence.py` | raw sequence -> links to the raw (distorted) images + `rgb.txt`, calibs with distortion, `gt_tum.txt` |
+| `eval/prep/` | camera helpers: `camera.py` (`camera.json`, point undistortion), `fisheye.py` (fisheye undistortion for the DROID-SLAM / DPVO / MASt3R-SLAM wrappers) |
 | `jobs/scripts/run_one.sh` | runs one system on one prepared sequence (and starts the evaluation when the eval env can be activated) |
 | `jobs/common.sh` | paths, conda envs and system binaries used by `run_one.sh` (every variable can be overridden) |
 | `jobs/scripts/{droid,mast3r,dpvo}_run.py` | wrappers that run DROID-SLAM / MASt3R-SLAM / DPVO and write a TUM trajectory |
@@ -26,8 +27,9 @@ raw sequence ──prepare_sequence.py──> prepared sequence ──run_one.sh
 $DATA_ROOT/raw/<path>                 $PREPARED_ROOT/<dataset>/<seq>/    results/<system>/<dataset>/<seq>/run_<n>/
 ```
 
-1. **Prepare** (once per sequence): undistort the images to pinhole, write the frame list,
-   calibrations for every system and the ground truth in TUM format.
+1. **Prepare** (once per sequence): link the raw images, write the frame list, the calibration
+   (with distortion) in the format of every system and the ground truth in TUM format. Nothing is
+   undistorted here: every system undistorts itself.
 2. **Run** a system on the prepared sequence: `run_one.sh` (5 runs per sequence, `RUN_ID=1..5`).
 3. **Post-process** each run: ORB-SLAM3 has its own pipeline (`eval/runs/`), the other systems
    use the generic `eval/evaluate.py`.
@@ -65,7 +67,7 @@ DROID-SLAM, MASt3R-SLAM and DPVO need their own conda environments (names in `jo
 `droidenv`, `mast3r-slam`, `dpvo`; conda root `CONDA_ROOT`, default `~/miniforge3`) and weights
 (`DROID_WEIGHTS`, `DPVO_WEIGHTS`). Follow the install instructions of each fork.
 
-## 1. Prepare a sequence (undistortion)
+## 1. Prepare a sequence
 
 ```bash
 .venv/bin/python scripts/convert/prepare_sequence.py --data-root $DATA_ROOT --prepared-root $PREPARED_ROOT \
@@ -80,24 +82,34 @@ older version overwrites it in place, so point `PREPARED_ROOT` elsewhere to keep
 
 | file | content | used by |
 |---|---|---|
-| `rgb/000000.png ...` | undistorted pinhole images (symlinks if the input is already pinhole) | all systems |
+| `rgb/000000.png ...` | symlinks to the raw (distorted) dataset images | all systems |
 | `rgb.txt` | `timestamp rgb/000000.png`, 3 header lines | all systems, evaluation |
-| `orbslam3.yaml` | ORB-SLAM3 monocular settings (pinhole, no distortion, fps) | ORB-SLAM3 |
-| `calib.txt` | `fx fy cx cy` | DROID-SLAM, DPVO |
-| `mast3r_calib.yaml` | width, height, calibration | MASt3R-SLAM |
+| `camera.json` | model (`pinhole`, `radtan`, `equidistant`), size, K, D of the raw images | wrappers, evaluation |
+| `orbslam3.yaml` | ORB-SLAM3 monocular settings: `PinHole` + k1 k2 p1 p2 [k3], or `KannalaBrandt8` k1..k4; fps | ORB-SLAM3 |
+| `calib.txt` | `fx fy cx cy [k1 k2 p1 p2 [k3]]` (fisheye: K only) | DROID-SLAM, DPVO |
+| `mast3r_calib.yaml` | width, height, calibration `[fx, fy, cx, cy, distortion...]` (fisheye: K only) | MASt3R-SLAM |
 | `gt_tum.txt` | ground truth in TUM format, moved to the camera frame where an extrinsic is known (`eval/gt_convert.py`) | evaluation |
-| `meta.yaml` | config entry, raw path, input calibration, output `K_out`, `undistortion_version`, frame and GT counts | reference, `run_one.sh` |
+| `meta.yaml` | config entry, raw path, input calibration, `camera`, `K_out` (= K), `undistortion_version` (3), frame and GT counts | reference, `run_one.sh` |
 
-Every system gets the same undistorted images and a distortion-free calibration. The undistorted
-images keep the original K (`newCameraMatrix = K`): same focal lengths and principal point, square
-pixels (prepare fails if |fx/fy − 1| ≥ 1 %); with barrel distortion (EuRoC) nothing is cropped, with
-pincushion distortion (TUM fr1/fr2) the corners stay black. MASt3R-SLAM still remaps once more
-internally (it centres the principal point, isotropically); `mast3r_calib.yaml` and `calib.txt` hold
-4 values only, so no system undistorts a second time.
+Every system gets the same raw distorted images and the dataset calibration, and undistorts with its own
+model (pixels must be square: prepare fails if |fx/fy − 1| ≥ 1 %):
 
-Sequences prepared by an older undistortion (no or an older `undistortion_version` in `meta.yaml`;
-version 1 made non-square pixels on EuRoC and zoomed ~5 % on TUM) are prepared again automatically,
-their `sequence_signals.csv` is dropped, and `run_one.sh` refuses to run on them. `run_one.sh` also refuses an
+| system | radial-tangential (EuRoC, TUM fr1/fr2, ...) | equidistant / fisheye (UZH-FPV Snapdragon) |
+|---|---|---|
+| ORB-SLAM3 | `PinHole` with k1 k2 p1 p2 [k3]: ORB extracted on the raw image (converted to grey), only the keypoints are undistorted | `KannalaBrandt8` k1..k4, native |
+| DPVO | `calib.txt` with D: its `image_stream` does `cv2.undistort(image, K, D)` | `dpvo_run.fisheye_stream`: `eval/prep/fisheye.py`, then K with zero distortion |
+| DROID-SLAM | `droid_run.py` does `cv2.undistort(image, K, D)` as DROID-SLAM's `demo.py` | `eval/prep/fisheye.py` in `droid_run.py` |
+| MASt3R-SLAM | `mast3r_calib.yaml` with D: `Intrinsics.from_calib` remaps (`getOptimalNewCameraMatrix`, alpha 0, centred principal point) | `mast3r_run.py` `read_img`: `eval/prep/fisheye.py`, then MASt3R-SLAM's own remap / resize of a pinhole image |
+
+`eval/prep/fisheye.py` remaps with `cv2.fisheye` to a pinhole image whose target K is the original K (the
+convention of DPVO's `cv2.undistort` for radtan), asserts square pixels of that K, and writes into the run's
+`meta.json` (`wrapper_undistortion`): who undistorted (wrapper, native-equivalent), target K, fx/fy and the
+resulting horizontal / vertical FOV. Every run's `meta.json` also has `camera_model` and `undistortion`
+(`system`, `wrapper` or `none`).
+
+Sequences prepared by an older version (no or an older `undistortion_version` in `meta.yaml`; version 2
+undistorted the images in the preparation, version 1 also made non-square pixels on EuRoC and zoomed ~5 % on
+TUM) are prepared again automatically (the undistorted copies are replaced by links), their `sequence_signals.csv` is dropped, and `run_one.sh` refuses to run on them. `run_one.sh` also refuses an
 ORB-SLAM3 build (`mono_tum` or `lib/libORB_SLAM3.so`) older than any of its sources (`reason=stale_build`;
 `ORB_ALLOW_STALE=1` skips the check).
 
@@ -120,7 +132,7 @@ depends on the system:
 | system | what runs | outputs in the run folder |
 |---|---|---|
 | `orbslam3` | `systems/ORB_SLAM3/Examples/Monocular/mono_tum --vocab --settings <prepared>/orbslam3.yaml --sequence_dir <prepared> --output_dir <run>/out --no_viewer`. Frames are fed at the camera rate, so a run takes about as long as the sequence. | `poses_per_image.csv` (per image: state, map id, online pose, keyframe flag, feature/match/inlier counts, track time, events), `traj_final.txt` + `traj_final_maps.csv` (all frames, all maps, after loop closing/BA), `traj_kf.txt` + `traj_kf_maps.csv` (keyframes), `meta.json` (totals; `run_one.sh` adds dataset, commits, settings hash, run id), `stdout.log`, ORB-SLAM3's own `KeyFrameTrajectory.txt` / `FrameTrajectory_euroc.txt`. With `ORB_REFINE=1` (`mono_tum --refine`, `ORB_REFINE_ARGS` e.g. `--refine_min_inliers 30`): every frame refined against the final map after the run, `traj_refined.txt` + `traj_refined_maps.csv`, refine columns appended to `poses_per_image.csv`, `refinement` block in `meta.json` (`eval/POSTPROCESSING.md`). Details: `systems/ORB_SLAM3/CHANGES.md`. |
-| `droid` | `jobs/scripts/droid_run.py` (env `droidenv`): streams `rgb.txt` with `calib.txt` through DROID-SLAM (`DROID_STRIDE`, default 1) | `traj.txt` (TUM, every processed frame, dataset timestamps), `log.txt` |
+| `droid` | `jobs/scripts/droid_run.py` (env `droidenv`): streams `rgb.txt` with `calib.txt` through DROID-SLAM (`DROID_STRIDE`, default 1), undistorting each image as DROID-SLAM's `demo.py` (fisheye: `eval/prep/fisheye.py`) | `traj.txt` (TUM, every processed frame, dataset timestamps), `log.txt` |
 | `mast3r` | `jobs/scripts/mast3r_run.py` (env `mast3r-slam`): runs the fork's `main.py --vamr-log` with a loader for `rgb.txt` and `mast3r_calib.yaml`; config `MAST3R_CONFIG` (default `config/eval_calib.yaml`: single thread, subsample 2), `MAST3R_SUBSAMPLE` | same files as `orbslam3` plus `traj_online.txt`, `T_CkCf.csv`, `loop_closures.csv`; `stdout.log`. Mapping: `eval/POSTPROCESSING.md` |
 | `dpvo` | `jobs/scripts/dpvo_run.py` (env `dpvo`): DPVO's `demo.run` loop with the fork's logging hooks; `DPVO_OPTS` (default `LOOP_CLOSURE True`, DPV-SLAM), `DPVO_STRIDE` (default 1), seed `RUN_ID - 1` | same files as `orbslam3` plus `traj_online.txt`, `loop_closures.csv`, `gauge_log.csv` (every `normalize()`: the eval maps online poses into the final gauge); `stdout.log` |
 

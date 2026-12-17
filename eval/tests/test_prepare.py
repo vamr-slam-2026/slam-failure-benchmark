@@ -1,5 +1,6 @@
 """Smoke test for scripts/convert/prepare_sequence.py on tiny fake dataset trees."""
 import importlib.util
+import json
 from pathlib import Path
 
 import cv2
@@ -43,22 +44,30 @@ def test_prepare_euroc(tmp_path, monkeypatch):
     assert "newWidth" not in (out / "orbslam3.yaml").read_text()
     times = read_frame_times(out / "rgb.txt")
     np.testing.assert_allclose(times, np.array(ts) * 1e-9)
-    assert not (out / "rgb" / "000000.png").is_symlink()  # undistorted copy
-    assert cv2.imread(str(out / "rgb" / "000002.png"), cv2.IMREAD_UNCHANGED).shape == (48, 64)
-    np.testing.assert_allclose(np.loadtxt(out / "calib.txt"), [40.0, 40.0, 32.0, 24.0], atol=1e-6)  # original K kept
-    assert yaml.safe_load((out / "mast3r_calib.yaml").read_text())["calibration"] == [40.0, 40.0, 32.0, 24.0]
-    assert "Camera1.fx: 40.000000" in (out / "orbslam3.yaml").read_text()
-    assert "Camera1.k1: 0.0" in (out / "orbslam3.yaml").read_text()
+    # version 3: the raw distorted image (symlink), the distortion goes to every system in its own format
+    assert (out / "rgb" / "000000.png").is_symlink()
+    assert (out / "rgb" / "000000.png").resolve() == (raw / "cam0" / "data" / f"{ts[0]}.png").resolve()
+    full = [40.0, 40.0, 32.0, 24.0, -0.2, 0.05, 0.0, 0.0]
+    np.testing.assert_allclose(np.loadtxt(out / "calib.txt"), full, atol=1e-9)        # DPVO / DROID: K + radtan D
+    assert yaml.safe_load((out / "mast3r_calib.yaml").read_text())["calibration"] == full
+    cam = json.loads((out / "camera.json").read_text())
+    assert cam == {"model": "radtan", "width": 64, "height": 48, "K": full[:4], "D": full[4:]}
+    orb = (out / "orbslam3.yaml").read_text()
+    assert 'Camera.type: "PinHole"' in orb and "Camera1.fx: 40.000000" in orb
+    assert "Camera1.k1: -0.2\n" in orb and "Camera1.k2: 0.05\n" in orb and "Camera1.k3" not in orb
     gt = load_tum(out / "gt_tum.txt")
     np.testing.assert_allclose(gt.positions_xyz[1], [1.1, 0, 0])  # body->cam lever arm applied
-    # prepared by an older undistortion: prepared again, its image signals dropped
+    # prepared by an older version (2: undistorted copies): prepared again, copies replaced by links, signals dropped
     meta = yaml.safe_load((out / "meta.yaml").read_text())
-    assert meta["undistortion_version"] == prep.UNDISTORTION_VERSION
-    meta.pop("undistortion_version")
+    assert meta["undistortion_version"] == prep.UNDISTORTION_VERSION == 3
+    meta["undistortion_version"] = 2
     (out / "meta.yaml").write_text(yaml.safe_dump(meta))
+    (out / "rgb" / "000001.png").unlink()
+    _img(out / "rgb" / "000001.png")                       # an undistorted copy of version 2
     (out / "sequence_signals.csv").write_text("stale\n")
     prep.prepare(entry, tmp_path)
     assert prep.is_current(out) and not (out / "sequence_signals.csv").exists()
+    assert (out / "rgb" / "000001.png").is_symlink()
     # GT conversion newer than the preparation (as Bonn gt_version 2): only gt_tum.txt and meta.yaml rewritten
     img = out / "rgb" / "000000.png"
     stamp = img.stat().st_mtime_ns
@@ -110,6 +119,13 @@ def test_prepare_tartanair_and_fpv(tmp_path):
     out = prep.prepare(e, tmp_path)
     assert yaml.safe_load((out / "meta.yaml").read_text())["calibration_in"]["model"] == "equidistant"
     assert load_tum(out / "gt_tum.txt").num_poses == 3
+    # fisheye: ORB-SLAM3 native (KannalaBrandt8 k1..k4); DPVO / DROID / MASt3R get K only (wrapper undistorts)
+    assert (out / "rgb" / "000000.png").is_symlink()
+    orb = (out / "orbslam3.yaml").read_text()
+    assert 'Camera.type: "KannalaBrandt8"' in orb and "Camera1.k1: -0.01\n" in orb and "Camera1.k4: 0\n" in orb
+    np.testing.assert_allclose(np.loadtxt(out / "calib.txt"), [30.0, 30.0, 32.0, 24.0])
+    assert yaml.safe_load((out / "mast3r_calib.yaml").read_text())["calibration"] == [30.0, 30.0, 32.0, 24.0]
+    assert json.loads((out / "camera.json").read_text())["D"] == [-0.01, 0.01, 0.0, 0.0]
 
 
 def test_config_entries_are_complete():

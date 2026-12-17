@@ -15,6 +15,11 @@ and figures <out>/undistort_<seq>.png, straight_<seq>.png.
 Sections: 1 prepared intrinsics, 2 prepared images (vs upstream DPVO cv2.undistort), 3 epipolar consistency
 with GT, 4 straightness, 5 DPV-SLAM input path, 6 DPV-SLAM gauge fix, 7 MASt3R-SLAM input path,
 8 ORB-SLAM3 on CPU.
+
+Preparation version 3 (raw distorted images, every system undistorts itself): sections 2 (pixels), 3 and 4 test
+the undistortion of the prepared images and are SKIPPED; section 1 checks the distortion handed to each system,
+5 the DPVO stream (cv2.undistort inside image_stream, or eval/prep/fisheye.py for fisheye), 7 MASt3R-SLAM's
+calibration with distortion.
 """
 from __future__ import annotations
 
@@ -52,7 +57,10 @@ DEFAULT_SEQUENCES = ["euroc/V2_02_medium", "euroc/MH_01_easy", "euroc/V1_01_easy
 WANTED_OTHER = ["tum fr2 (any)", "tum fr3 (any)", "uzhfpv (fisheye)", "eth3d", "lamaria", "bonn"]
 EXPECTED_K = {"euroc": (458.654, 457.296, 367.215, 248.375), "tum/fr1": (517.3, 516.5, 318.6, 255.3),
               "tum/fr2": (520.9, 521.0, 325.1, 249.7), "tum/fr3": (535.4, 539.2, 320.1, 247.6)}
-MAST3R_EXPECTED = {"euroc": (324.29, 323.52), "tum/fr1": (443.10, 442.39)}
+# MASt3R-SLAM K_frame (512 px): version 2 got undistorted images with zero distortion (euroc 324.29 / 323.52,
+# tum/fr1 443.10 / 442.39); version 3 undistorts itself (getOptimalNewCameraMatrix alpha 0 with the dataset D:
+# barrel EuRoC zooms out, pincushion TUM fr1 zooms in)
+MAST3R_EXPECTED = {"euroc": (299.02, 298.31), "tum/fr1": (458.88, 458.14)}
 # ORB-SLAM3 monocular keyframe ATE [m] (ORB-SLAM3 paper, Campos et al. 2021, Table II, monocular;
 # TUM fr1_desk as given in the task); fr1_floor / fr1_room not in the paper
 PAPER_ORB = {"euroc/MH_01_easy": 0.016, "euroc/MH_02_easy": 0.027, "euroc/MH_03_medium": 0.028,
@@ -130,11 +138,19 @@ def du(p: Path) -> int:
 def read_orb_yaml(p: Path) -> dict:
     fs = cv2.FileStorage(str(p), cv2.FILE_STORAGE_READ)
     d = {k: fs.getNode(k).real() for k in ("Camera1.fx", "Camera1.fy", "Camera1.cx", "Camera1.cy", "Camera1.k1",
-                                          "Camera1.k2", "Camera1.p1", "Camera1.p2")}
+                                          "Camera1.k2", "Camera1.p1", "Camera1.p2", "Camera1.k3", "Camera1.k4")}
     d["width"], d["height"] = int(fs.getNode("Camera.width").real()), int(fs.getNode("Camera.height").real())
     d["type"] = fs.getNode("Camera.type").string()
     fs.release()
     return d
+
+
+V3 = prep.UNDISTORTION_VERSION >= 3       # raw distorted images, the systems undistort
+
+
+def skip_v3(check: str, system: str, s: str) -> None:
+    row(check, system, s, "-", "version 3: prepared images are the raw images", "SKIPPED",
+        "the systems undistort themselves; nothing undistorted by the preparation to test")
 
 
 def section1(S: Seq, prep_time: float | None):
@@ -146,7 +162,8 @@ def section1(S: Seq, prep_time: float | None):
     orb = read_orb_yaml(S.prep / "orbslam3.yaml")
     meta = yaml.safe_load((S.prep / "meta.yaml").read_text())
     k_orb = [orb["Camera1.fx"], orb["Camera1.fy"], orb["Camera1.cx"], orb["Camera1.cy"]]
-    k_dpvo, k_m3 = calib.tolist(), [float(x) for x in m3["calibration"]]
+    k_dpvo, k_m3 = calib.tolist()[:4], [float(x) for x in m3["calibration"]][:4]
+    d_dpvo, d_m3 = calib.tolist()[4:], [float(x) for x in m3["calibration"]][4:]
     DETAIL.setdefault(s, {})["intrinsics"] = dict(source=K_src, orbslam3=k_orb, dpvo_calib=k_dpvo, mast3r=k_m3,
                                                   meta_K_out=meta["K_out"], model_in=S.cal["model"], D_in=S.cal["D"])
     if exp:
@@ -163,11 +180,26 @@ def section1(S: Seq, prep_time: float | None):
         and np.allclose(k_orb, meta["K_out"], atol=1e-5)
     row("1 same K for all systems", "orb/dpvo/mast3r", s, "identical", "identical" if same else
         f"orb {fmt(k_orb)} dpvo {fmt(k_dpvo)} mast3r {fmt(k_m3)}", "PASS" if same else "FAIL")
-    zero = all(orb[k] == 0.0 for k in ("Camera1.k1", "Camera1.k2", "Camera1.p1", "Camera1.p2")) \
-        and orb["type"] == "PinHole" and len(k_dpvo) == 4 and len(k_m3) == 4
-    row("1 zero distortion", "orb/dpvo/mast3r", s, "ORB k1..p2 = 0, PinHole; calib.txt 4 values; mast3r 4 values",
-        f"ORB {[orb[k] for k in ('Camera1.k1', 'Camera1.k2', 'Camera1.p1', 'Camera1.p2')]} {orb['type']}; "
-        f"calib.txt {len(k_dpvo)}; mast3r {len(k_m3)}", "PASS" if zero else "FAIL")
+    # version 3: raw distorted images; every system gets the distortion of camera.json in its own format
+    cam = json.loads((S.prep / "camera.json").read_text())
+    D = [float(v) for v in cam["D"]]
+    if cam["model"] == "equidistant":
+        d_orb = [orb[f"Camera1.k{i}"] for i in (1, 2, 3, 4)]
+        want_type, want_sys = "KannalaBrandt8", []          # DPVO / MASt3R: K only, eval/prep/fisheye.py first
+    else:
+        d_orb = [orb[k] for k in ("Camera1.k1", "Camera1.k2", "Camera1.p1", "Camera1.p2")] + \
+            ([orb["Camera1.k3"]] if len(D) > 4 else [])
+        want_type, want_sys = "PinHole", D
+    D4 = D if D else [0.0] * 4
+    ok = (orb["type"] == want_type and np.allclose(d_orb, D4[:len(d_orb)], atol=1e-7)
+          and np.allclose(d_dpvo, want_sys, atol=1e-7) and len(d_dpvo) == len(want_sys)
+          and np.allclose(d_m3, want_sys, atol=1e-7) and len(d_m3) == len(want_sys))
+    row("1 distortion handed to the systems", "orb/dpvo/mast3r", s,
+        f"{cam['model']}: ORB {want_type} D={fmt(D4)}; calib.txt / mast3r D={fmt(want_sys)}",
+        f"ORB {orb['type']} {fmt(d_orb)}; calib.txt {fmt(d_dpvo)}; mast3r {fmt(d_m3)}", "PASS" if ok else "FAIL")
+    rgb0 = S.prepared_list()[0][1]
+    row("1 raw images (symlinks, nothing resampled)", "all", s, "symlink", "symlink" if rgb0.is_symlink() else
+        "file", "PASS" if rgb0.is_symlink() else "FAIL")
     # crop / resize: prepare_sequence does neither
     img = cv2.imread(str(S.prepared_list()[0][1]), cv2.IMREAD_UNCHANGED)
     sizes = {(S.cal["width"], S.cal["height"]), (int(m3["width"]), int(m3["height"])), (orb["width"], orb["height"]),
@@ -277,6 +309,9 @@ def section2(S: Seq, out: Path, jobs: int):
         "rgb.txt list (ORB, MASt3R) == sorted rgb/*.png (DPVO)",
         f"{len(pl)} vs {len(dpvo_list)} files, {'identical' if same else 'DIFFERENT'} order; sha256 of 10 sampled "
         "frames recorded (one file per frame, read by all three)", "PASS" if same else "FAIL")
+    if V3:
+        skip_v3("2 pixels vs upstream cv2.undistort", "dpvo", s)
+        return
     meta = yaml.safe_load((S.prep / "meta.yaml").read_text())
     shapes = set()
     K, D = kmat(S.cal["K"]), np.asarray(S.cal["D"], float)
@@ -355,6 +390,9 @@ def gt_poses(S: Seq, t_query):
 
 def section3(S: Seq):
     s = S.id
+    if V3:
+        skip_v3("3 epipolar consistency of the prepared images", "all", s)
+        return
     pl = S.prepared_list()
     ts = np.array([x[0] for x in pl])
     Twc, good = gt_poses(S, ts)
@@ -553,6 +591,9 @@ def chains(img, min_len=150.0, mask=None):
 
 def section4(S: Seq, out: Path):
     s = S.id
+    if V3:
+        skip_v3("4 straightness", "all", s)
+        return
     pl = S.prepared_list()
     if not np.any(S.cal["D"]):
         row("4 straightness", "all", s, "-", "pinhole input", "SKIPPED")
@@ -615,22 +656,37 @@ def section5(S: Seq, scratch: Path):
     for _, p in pl[:50]:
         os.symlink(p, d / "rgb" / p.name)
     q = _Q()
-    stream.image_stream(q, str(d / "rgb"), str(S.prep / "calib.txt"), 1, 0)
+    cam = json.loads((S.prep / "camera.json").read_text()) if (S.prep / "camera.json").exists() else None
+    calib = np.loadtxt(S.prep / "calib.txt", ndmin=1)
+    K = calib[:4]
+    first = cv2.imread(str(pl[0][1]))
+    if cam is not None and cam["model"] == "equidistant":       # dpvo_run.fisheye_stream (eval/prep/fisheye.py)
+        spec = importlib.util.spec_from_file_location("dpvo_run", REPO / "jobs" / "scripts" / "dpvo_run.py")
+        dr = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(dr)
+        dr.fisheye_stream(q, str(d / "rgb"), cam, 1, 0)
+        from eval.prep.fisheye import FisheyeUndistorter
+        first = FisheyeUndistorter(cam)(first)
+        how = "fisheye_stream: eval/prep/fisheye.py remap"
+    else:                                                        # DPVO's own image_stream (cv2.undistort if D)
+        stream.image_stream(q, str(d / "rgb"), str(S.prep / "calib.txt"), 1, 0)
+        if len(calib) > 4:
+            first = cv2.undistort(first, kmat(K), calib[4:])
+        how = "image_stream: cv2.undistort(raw, K, D)" if len(calib) > 4 else "image_stream: raw pixels"
     items = [x for x in q.items if x[0] >= 0]
-    K = np.loadtxt(S.prep / "calib.txt")
     shapes = {x[1].shape for x in items}
     intr = {tuple(np.round(x[2], 6)) for x in items}
     W, H = S.cal["width"], S.cal["height"]
     exp_shape = (H - H % 16, W - W % 16, 3)
     ok_k = intr == {tuple(np.round(K, 6))}
     ok_s = shapes == {exp_shape}
-    # no second undistortion: image equals the prepared file (cropped)
-    first = cv2.imread(str(pl[0][1]))[: exp_shape[0], : exp_shape[1]]
+    # one undistortion only, by the stream: first image == raw file undistorted once (cropped)
+    first = first[: exp_shape[0], : exp_shape[1]]
     same_px = np.array_equal(items[0][1], first)
     DETAIL.setdefault(s, {})["dpvo_dry_run"] = dict(n=len(items), intrinsics=[list(x) for x in intr],
                                                     shapes=[list(x) for x in shapes])
     row("5 DPVO image_stream dry run (50 frames)", "dpvo", s,
-        f"K {fmt(K)}, image {exp_shape} (crop to /16: {H % 16}, {W % 16} px), pixels = prepared",
+        f"K {fmt(K)}, image {exp_shape} (crop to /16: {H % 16}, {W % 16} px), pixels = {how}",
         f"K {', '.join(fmt(x) for x in intr)}; shapes {sorted(shapes)}; pixels {'identical' if same_px else 'DIFFER'}",
         "PASS" if ok_k and ok_s and same_px else "FAIL",
         "real dpvo/stream.py image_stream on CPU (no network); cx, cy unchanged because the crop is at the "
@@ -657,10 +713,10 @@ def section5_static():
         "PASS" if stride and lc and seed and str(classic) == "False" else "FAIL",
         "seeds 0-4 come from RUN_ID 1-5 (jobs submit 5 runs)")
     chain = ("--prepared \"$IN\"" in rs and "calib.txt" in dr and "image_stream" in dr
-             and "if len(calib) > 4:" in stream and "len(calib) != 4" in dr)
-    row("5 DPVO code path", "dpvo", "-", "run_one.sh -> dpvo_run.py --prepared -> image_stream(calib.txt); "
-        "4-value calib -> no cv2.undistort", "found" if chain else "not found", "PASS" if chain else "FAIL",
-        "dpvo_run.py refuses calib.txt with != 4 values or fx/fy off by >= 1 %")
+             and "if len(calib) > 4:" in stream and "fisheye_stream" in dr and "check_square_pixels" in dr)
+    row("5 DPVO code path", "dpvo", "-", "run_one.sh -> dpvo_run.py --prepared -> image_stream(calib.txt: K + radtan D "
+        "-> cv2.undistort inside DPVO) or fisheye_stream (eval/prep/fisheye.py)", "found" if chain else "not found",
+        "PASS" if chain else "FAIL", "dpvo_run.py refuses calib.txt not matching camera.json or fx/fy off by >= 1 %")
     mr = (REPO / "jobs" / "scripts" / "mast3r_run.py").read_text()
     ms = (REPO / "jobs" / "scripts" / "meta_setup.py").read_text()
     code_d = '"weights_sha256": sha256_file(weights)' in dr
@@ -774,17 +830,22 @@ def section7(S: Seq):
     s = S.id
     m3 = yaml.safe_load((S.prep / "mast3r_calib.yaml").read_text())
     calib = [float(x) for x in m3["calibration"]]
-    K_prep = np.loadtxt(S.prep / "calib.txt")
-    ok4 = len(calib) == 4 and np.allclose(calib, K_prep, atol=1e-6)
-    row("7 mast3r_calib.yaml", "mast3r", s, f"4 values = prepared K {fmt(K_prep)}", fmt(calib),
+    K_prep = np.loadtxt(S.prep / "calib.txt", ndmin=1)    # K + the distortion MASt3R-SLAM undistorts itself (radtan)
+    ok4 = len(calib) == len(K_prep) and np.allclose(calib, K_prep, atol=1e-6)
+    row("7 mast3r_calib.yaml", "mast3r", s, f"= calib.txt {fmt(K_prep, 6)}", fmt(calib, 6),
         "PASS" if ok4 else "FAIL")
     img = cv2.imread(str(S.prepared_list()[0][1]))
+    cam = json.loads((S.prep / "camera.json").read_text()) if (S.prep / "camera.json").exists() else None
+    if cam is not None and cam["model"] == "equidistant":    # mast3r_run.read_img: eval/prep/fisheye.py first
+        from eval.prep.fisheye import FisheyeUndistorter
+        img = FisheyeUndistorter(cam)(img)
     W, H = int(m3["width"]), int(m3["height"])
     K_opt, Kf, crop, resized = mast3r_K_frame(W, H, calib)
     # the image itself, as get_image + resize_img would produce it
     import PIL.Image
     rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-    mapx, mapy = cv2.initUndistortRectifyMap(kmat(calib), np.zeros(4), None, K_opt, (W, H), cv2.CV_32FC1)
+    dist = np.zeros(4) if len(calib) <= 4 else np.array(calib[4:])
+    mapx, mapy = cv2.initUndistortRectifyMap(kmat(calib[:4]), dist, None, K_opt, (W, H), cv2.CV_32FC1)
     rem = cv2.remap(rgb, mapx, mapy, cv2.INTER_LINEAR)
     pim = PIL.Image.fromarray(rem).resize(resized, PIL.Image.LANCZOS)
     Wr, Hr = pim.size

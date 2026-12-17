@@ -7,6 +7,11 @@ The frame loop is the one of DPVO's demo.run (same image_stream, same DPVO calls
 terminate()); this script only reads state after each call and the records of the fork's
 DPVO.vamr_log hooks (see systems/DPVO/CHANGES.md). Always headless (no viewer).
 
+Input: the raw distorted images of the prepared sequence. radtan: calib.txt carries the distortion and
+DPVO's image_stream undistorts each image itself (cv2.undistort with K as new camera matrix). equidistant
+(fisheye, no DPVO model): fisheye_stream below is image_stream with the remap of eval/prep/fisheye.py
+(target K = original K) in place of cv2.undistort; DPVO gets K with zero distortion.
+
 Outputs (eval/run_format.py): poses_per_image.csv, traj_final/online/kf.txt, *_maps.csv,
 KeyFrameTrajectory.txt, FrameTrajectory_euroc.txt, meta.json, loop_closures.csv, gauge_log.csv.
 
@@ -39,6 +44,26 @@ sys.path.insert(0, str(REPO))
 from eval.run_format import GAUGE_LOG_COLUMNS, SYSTEM_EXTRA_COLUMNS, RunWriter, read_frame_list, sha256_file  # noqa: E402
 
 EXTRA_COLUMNS = SYSTEM_EXTRA_COLUMNS["dpvo"]
+
+
+def fisheye_stream(queue, imagedir, cam, stride, skip=0):
+    """dpvo.stream.image_stream for an equidistant camera: same file order, crop and queue protocol, the
+    undistortion done by eval/prep/fisheye.py (target K = original K) instead of cv2.undistort."""
+    from itertools import chain
+
+    import cv2
+    import numpy as np
+    from eval.prep.fisheye import FisheyeUndistorter
+    und = FisheyeUndistorter(cam, imagedir)
+    intrinsics = np.array(und.K_target)
+    image_list = sorted(chain.from_iterable(Path(imagedir).glob(e) for e in ["*.png", "*.jpeg", "*.jpg"]))[skip::stride]
+    image = None
+    for t, imfile in enumerate(image_list):
+        image = und(cv2.imread(str(imfile)))
+        h, w, _ = image.shape
+        image = image[:h - h % 16, :w - w % 16]
+        queue.put((t, image, intrinsics))
+    queue.put((-1, image, intrinsics))
 
 
 def set_seed(seed: int) -> None:
@@ -95,11 +120,26 @@ def main(argv=None):
     set_seed(a.seed)
     torch.cuda.reset_peak_memory_stats()
 
-    calib = np.loadtxt(prepared / "calib.txt", ndmin=1)   # 4 values: image_stream would undistort again
-    if len(calib) != 4 or abs(calib[0] / calib[1] - 1) >= 0.01:
-        raise SystemExit(f"{prepared / 'calib.txt'}: expected 'fx fy cx cy' with square pixels, got {calib.tolist()}")
+    from eval.prep import camera as camera_mod
+    from eval.prep.fisheye import FisheyeUndistorter
+    cam = camera_mod.load(prepared)          # raw distorted images: radtan undistorted by image_stream itself
+    calib = np.loadtxt(prepared / "calib.txt", ndmin=1)
+    fisheye = None
+    try:
+        camera_mod.check_square_pixels(calib[:4], str(prepared / "calib.txt"))
+        if cam["model"] == "equidistant":
+            fisheye = FisheyeUndistorter(cam, str(prepared))       # asserts square pixels of the target K
+            print(f"[dpvo_run] fisheye: undistorted by eval/prep/fisheye.py, target K {fisheye.K_target}, "
+                  f"fx/fy {fisheye.fx_fy:.4f}, hfov {fisheye.hfov_deg:.1f} deg, vfov {fisheye.vfov_deg:.1f} deg")
+    except ValueError as e:
+        raise SystemExit(f"[dpvo_run] {e}")
+    expect = 4 + (len(cam["D"]) if cam["model"] == "radtan" else 0)
+    if len(calib) != expect:
+        raise SystemExit(f"{prepared / 'calib.txt'}: {len(calib)} values, camera.json ({cam['model']}) needs {expect}")
     frames = read_frame_list(prepared)
     if a.reference is not None:
+        if fisheye is not None:
+            raise SystemExit("[dpvo_run] --reference runs DPVO's own demo.run, which has no fisheye model")
         import demo  # <dpvo-dir>/demo.py
         (poses, tstamps), _ = demo.run(cfg, weights, str(prepared / "rgb"), str(prepared / "calib.txt"),
                                        stride=a.stride, skip=0)
@@ -123,8 +163,11 @@ def main(argv=None):
     # ---- frame loop of demo.run (headless)
     slam = None
     queue = Queue(maxsize=8)
-    reader = Process(target=image_stream, args=(queue, str(prepared / "rgb"), str(prepared / "calib.txt"),
-                                                a.stride, 0))
+    if fisheye is None:
+        reader = Process(target=image_stream, args=(queue, str(prepared / "rgb"), str(prepared / "calib.txt"),
+                                                    a.stride, 0))
+    else:
+        reader = Process(target=fisheye_stream, args=(queue, str(prepared / "rgb"), cam, a.stride, 0))
     reader.start()
     with torch.no_grad():
         while True:
@@ -140,7 +183,11 @@ def main(argv=None):
                 k_in = [float(x) for x in intrinsics.cpu().tolist()]   # image_stream: no resize, crop to /16
                 setup = {"width": int(Wd), "height": int(H), "fx": k_in[0], "fy": k_in[1], "cx": k_in[2],
                          "cy": k_in[3], "undistorted": True, "calibrated": True,
-                         "calib_file": str(prepared / "calib.txt")}
+                         "calib_file": str(prepared / "calib.txt"), "camera_model": cam["model"],
+                         "undistortion": ("wrapper" if fisheye else
+                                          "system" if camera_mod.has_distortion(cam) else "none")}
+                if fisheye is not None:
+                    setup["wrapper_undistortion"] = fisheye.setup()
 
             torch.cuda.synchronize()
             t0 = time.perf_counter()
