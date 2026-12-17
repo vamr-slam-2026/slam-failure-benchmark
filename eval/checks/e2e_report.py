@@ -34,6 +34,9 @@ GT_ASSOC_S = 0.02                      # TUM associate.py default max difference
 EXPECTED_RUNS = {"A": {"orbslam3": [1, 2], "dpvo": [1], "mast3r": [1]}, "B": {"orbslam3": [1]}, "C": {}}
 NEVER_INIT = "tum/fr3_nostructure_notexture_far"
 MANY_EPISODES = "tum/fr1_floor"
+# preparation version the smoke test expects (3: raw distorted images, every system undistorts itself)
+PREP_VERSION = int(re.search(r"^UNDISTORTION_VERSION = (\d+)", (REPO / "scripts" / "convert" / "prepare_sequence.py")
+                             .read_text(), re.M).group(1))
 
 
 # =========================================================================== setup
@@ -299,29 +302,48 @@ class Report:
             c.add(False, f"{meta_p} missing (preparation incomplete)", log=t["log"] if t is not None else None)
             return
         m = yaml.safe_load(meta_p.read_text())
-        c.add(m.get("undistortion_version") == 2, f"meta.yaml undistortion_version = {m.get('undistortion_version')}")
+        c.add(m.get("undistortion_version") == PREP_VERSION,
+              f"meta.yaml undistortion_version = {m.get('undistortion_version')} (expected {PREP_VERSION})")
         Kin, Kout = np.array(m["calibration_in"]["K"], float), np.array(m["K_out"], float)
         c.add(bool(np.allclose(Kin, Kout, rtol=1e-9, atol=1e-9)),
               f"K_out {Kout.round(4).tolist()} == input K {Kin.round(4).tolist()} (model {m['calibration_in']['model']})")
         dev = abs(Kout[0] / Kout[1] - 1)
         c.add(dev < 0.01, f"|fx/fy - 1| = {dev:.4f} (< 0.01)")
-        if sid.startswith("uzhfpv/"):
-            c.add(None, "UZH-FPV: K_out is the Kalibr cam0 K (cv2.fisheye.initUndistortRectifyMap with newK = K); "
-                        "the pipeline has no separately chosen fisheye K")
-            self.mismatch.append("UZH-FPV: no 'explicitly chosen fisheye K' exists; the undistorted fisheye images "
-                                 "keep the original Kalibr K like every other dataset (prepare_sequence.undistort_maps).")
+        # version 3: camera.json = the dataset calibration; every system gets the distortion in its own format
+        cam_p = P / "camera.json"
+        if not cam_p.exists():
+            c.add(False, f"{cam_p} missing (prepared by an older version?)")
+            return
+        cam = json.loads(cam_p.read_text())
+        D = [float(v) for v in cam["D"]]
+        Din = [float(v) for v in m["calibration_in"].get("D") or []]
+        c.add(bool(np.allclose(cam["K"], Kout, atol=1e-9)) and (D == Din or not any(Din)),
+              f"camera.json {cam['model']} K == K_out, D {D} == dataset D")
         orb = (P / "orbslam3.yaml").read_text()
         val = {k: float(v) for k, v in re.findall(r"^(Camera1\.\w+):\s*([-\d.eE]+)", orb, re.M)}
-        dist = [val.get(f"Camera1.{k}", math.nan) for k in ("k1", "k2", "p1", "p2")]
-        c.add(all(d == 0 for d in dist), f"orbslam3.yaml distortion {dist}")
+        ctype = (re.search(r'^Camera\.type:\s*"?(\w+)"?', orb, re.M) or [None, None])[1]
+        if cam["model"] == "equidistant":
+            want_type, keys, want_d = "KannalaBrandt8", ("k1", "k2", "k3", "k4"), D[:4]
+        else:
+            keys = ("k1", "k2", "p1", "p2") + (("k3",) if len(D) > 4 else ())
+            want_type, want_d = "PinHole", (D or [0.0] * 4)
+        dist = [val.get(f"Camera1.{k}", math.nan) for k in keys]
+        c.add(ctype == want_type and bool(np.allclose(dist, want_d, atol=1e-7)),
+              f"orbslam3.yaml {ctype} distortion {dist} (expected {want_type} {want_d}: ORB-SLAM3 undistorts natively)")
         Korb = np.array([val.get(f"Camera1.{k}", math.nan) for k in ("fx", "fy", "cx", "cy")])
         c.add(bool(np.allclose(Korb, Kout, atol=1e-5)), f"orbslam3.yaml K == K_out")
-        Kc = np.array((P / "calib.txt").read_text().split()[:4], float)
-        c.add(bool(np.allclose(Kc, Kout, atol=1e-5)) and len((P / "calib.txt").read_text().split()) == 4,
-              "calib.txt = 4 values == K_out (no distortion)")
-        mc = yaml.safe_load((P / "mast3r_calib.yaml").read_text())
-        c.add(bool(np.allclose(mc["calibration"], Kout, atol=1e-6)) and len(mc["calibration"]) == 4,
-              "mast3r_calib.yaml calibration = 4 values == K_out")
+        # radtan: K + D (DPVO / DROID-SLAM / MASt3R-SLAM undistort themselves); pinhole and fisheye: K only
+        # (fisheye: the wrappers undistort with eval/prep/fisheye.py, target K = K_out)
+        want = list(Kout) + (D if cam["model"] == "radtan" else [])
+        kc = [float(x) for x in (P / "calib.txt").read_text().split()]
+        c.add(len(kc) == len(want) and bool(np.allclose(kc, want, atol=1e-6)),
+              f"calib.txt {len(kc)} values == K_out" + (" + D" if cam["model"] == "radtan" else " (no D)"))
+        mc = yaml.safe_load((P / "mast3r_calib.yaml").read_text())["calibration"]
+        c.add(len(mc) == len(want) and bool(np.allclose(mc, want, atol=1e-6)),
+              f"mast3r_calib.yaml {len(mc)} values == K_out" + (" + D" if cam["model"] == "radtan" else " (no D)"))
+        if cam["model"] == "equidistant":
+            c.add(None, "fisheye: ORB-SLAM3 KannalaBrandt8 natively; DPV-SLAM / MASt3R-SLAM get images remapped by "
+                        "eval/prep/fisheye.py to the Kalibr K (meta.json wrapper_undistortion: target K, fx/fy, FOV)")
         ts = frames_of(P)
         c.add(len(ts) == m.get("n_frames"), f"rgb.txt {len(ts)} frames == meta n_frames {m.get('n_frames')}")
         if s["group"] == "C":
@@ -329,6 +351,7 @@ class Report:
         import cv2
         files = [l.split()[1] for l in (P / "rgb.txt").read_text().splitlines() if l.strip() and not l.startswith("#")]
         for f in (files[0], files[-1]):
+            c.add((P / f).is_symlink(), f"{f} is a link to the raw image (nothing resampled)")
             img = cv2.imread(str(P / f), cv2.IMREAD_UNCHANGED)
             ok = img is not None and img.shape[1] == m["calibration_in"]["width"] and img.shape[0] == m["calibration_in"]["height"]
             c.add(ok, f"{f} decodes, {None if img is None else img.shape[1::-1]} == calib size")
@@ -367,6 +390,7 @@ class Report:
         """A: same images and K for every system (run meta.json written by meta_setup.py)."""
         c, P = self.cell(s["id"], "-", 1), self.prepared / s["id"]
         Kout = np.array(yaml.safe_load((P / "meta.yaml").read_text())["K_out"], float)
+        cam = json.loads((P / "camera.json").read_text()) if (P / "camera.json").exists() else {}
         want = hashlib.sha256((P / "rgb.txt").read_bytes()).hexdigest()
         h = hashlib.sha256()
         for line in (P / "rgb.txt").read_text().splitlines():
@@ -380,6 +404,17 @@ class Report:
                 continue
             m = json.loads(mp.read_text())
             c.add(m.get("frames_sha256") == want, f"{sysn}: frames_sha256 (rgb.txt) == prepared rgb.txt")
+            model = cam.get("model")
+            exp_u = ("none" if model == "pinhole" else
+                     "wrapper" if model == "equidistant" and sysn != "orbslam3" else "system")
+            c.add(m.get("camera_model") == model and m.get("undistortion") == exp_u,
+                  f"{sysn}: meta.json camera_model {m.get('camera_model')}, undistortion {m.get('undistortion')} "
+                  f"(expected {model}, {exp_u})")
+            if exp_u == "wrapper":
+                w = m.get("wrapper_undistortion") or {}
+                c.add(bool(w) and bool(np.allclose(w.get("K_target", [np.nan] * 4), Kout, atol=1e-6)),
+                      f"{sysn}: wrapper_undistortion K_target {w.get('K_target')}, fx/fy {w.get('fx_fy')}, "
+                      f"hfov {w.get('hfov_deg')} deg")
             Kin = np.array([m.get(k) if m.get(k) is not None else np.nan for k in ("input_fx", "input_fy", "input_cx", "input_cy")], float)
             if sysn == "mast3r":
                 c.add(bool(m.get("calibrated")), f"mast3r: calibrated={m.get('calibrated')}, works with K_frame "
@@ -506,7 +541,8 @@ class Report:
         c.add(not missing, f"{tag}: meta.json has {', '.join(k for k in req if k not in missing)}"
               + (f"; MISSING {missing}" if missing else ""),
               fix="add the missing keys in the runner (jobs/scripts/*_run.py) or jobs/scripts/meta_setup.py")
-        c.add(req["undistortion_version"] == 2, f"{tag}: meta.json undistortion_version = {req['undistortion_version']}")
+        c.add(req["undistortion_version"] == PREP_VERSION,
+              f"{tag}: meta.json undistortion_version = {req['undistortion_version']} (expected {PREP_VERSION})")
         if sysn == "orbslam3":
             c.add(None, f"{tag}: ORB-SLAM3 has no seed (not in meta.json); exit status only in status.txt")
         if sysn == "mast3r":
@@ -753,7 +789,7 @@ class Report:
         mine = R[(R["dataset"] == ds) & (R["sequence"] == seq)]
         c.add(len(mine) == len(runs), f"summary_runs.csv: {len(mine)} rows for {sid} (expected {len(runs)})")
         vers = sorted(R["undistortion_version"].dropna().unique().tolist()) if "undistortion_version" in R else "column missing"
-        c.add(vers == [2], f"summary_runs.csv undistortion_version values {vers}")
+        c.add(vers == [PREP_VERSION], f"summary_runs.csv undistortion_version values {vers} (expected [{PREP_VERSION}])")
         sc = [x for x in R.columns if x in ("S_run", "s_run")]
         c.add(None, f"summary_runs.csv: S_run column {'present' if sc else 'absent'}; "
                     f"{len([x for x in R.columns if x.startswith(('sa_', 'anch_'))])} sa_*/anch_* columns")
@@ -844,8 +880,11 @@ def build(rep: Report):
 
 
 STATIC_MISMATCH = [
-    "Prepared sequences carry meta.yaml (not meta.json); undistortion_version 2 is in meta.yaml and, per run, in "
-    "out/meta.json (jobs/scripts/meta_setup.py).",
+    f"Prepared sequences carry meta.yaml (not meta.json); undistortion_version {PREP_VERSION} is in meta.yaml and, "
+    "per run, in out/meta.json (jobs/scripts/meta_setup.py) and out/status.txt.",
+    "Version 3: the prepared rgb/ holds links to the raw distorted images; each system undistorts itself "
+    "(fisheye in the DPV-SLAM / MASt3R-SLAM wrappers with eval/prep/fisheye.py), so there are no prepared "
+    "undistorted images to compare.",
     "scripts/convert/prepare_sequence.py has no frame limit: the 100-frame subsets (C) use a mirrored raw tree "
     "under results_smoke/data/raw whose frame list is cut to 100 rows.",
     "eval/checks/verify_pipeline.py has no 'every 10th frame' option: --pixel-frames N checks the first N frames "
