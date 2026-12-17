@@ -3,7 +3,8 @@
 Writes into <run>/eval/plots/:
   cause_<sequence>_run<n>.png          the five cause categories on one time axis (seconds; frame index on top),
                                        panels grouped by a coloured bar left: ORB (tracking state, ORB-SLAM3 only),
-                                       Episodes (pose available, episode bars with IDs), Lighting, Pure rotation,
+                                       Episodes (pose available, episode bars with IDs; DPV-SLAM / MASt3R-SLAM: pose
+                                       available only, group "Pose"), Lighting, Pure rotation,
                                        Fast / jerky motion, Blur, Texture, ORB support (ORB-SLAM3 only). Every
                                        signal panel: pre-episode window grey, episode light red, threshold dashed
                                        and filled where exceeded inside the pre-episode window (thresholds.yaml)
@@ -234,7 +235,7 @@ def frame_axis(ax, t, frame):
 
 # --------------------------------------------------------------------------- the cause figure
 # Rows (group, kind, signal): cause groups as in thresholds.yaml 'causes'; ORB rows for ORB-SLAM3 runs only.
-GROUP_COLOURS = {"ORB": "#4e79a7", "Episodes": "#c0392b", "Lighting": "#d39b00", "Pure rotation": "#7b3294",
+GROUP_COLOURS = {"ORB": "#4e79a7", "Episodes": "#c0392b", "Pose": "#c0392b", "Lighting": "#d39b00", "Pure rotation": "#7b3294",
                  "Fast / jerky motion": "#e8601c", "Blur": "#1b9e77", "Texture": "#8c564b",
                  "ORB support": "#4e79a7"}
 SIGNAL_ROWS = [("Lighting", "brightness"), ("Lighting", "brightness_change"), ("Lighting", "exposure"),
@@ -328,7 +329,8 @@ def group_bar(fig, x0: float, top: float, bot: float, group: str, dx: float = 0.
 
 
 def top_strips(axes, t, e_t, states, st, tl_eps, spans, system):
-    """ORB tracking state (ORB-SLAM3 only), pose available, episode bars: the strips of every cause figure."""
+    """Strips of every cause figure: ORB tracking state, pose available, episode bars (ORB-SLAM3); pose available
+    only (DPV-SLAM, MASt3R-SLAM). Returns the number of strips."""
     from matplotlib.patches import Patch
     from eval.plots.common import STATE_COLOURS, OTHER_STATE
     k = 0
@@ -347,6 +349,9 @@ def top_strips(axes, t, e_t, states, st, tl_eps, spans, system):
     _strip_axis(ax, "pose")
     _side_legend(ax, [Patch(color=OK_COLOUR, label="valid online pose"), Patch(color=NOPOSE_COLOUR, label="no pose"),
                       Patch(color=INIT_COLOUR, label="initialising")])
+    if system != "orbslam3":
+        axes[k].yaxis.set_label_coords(-0.012, 0.5)
+        return k + 1
     ax = axes[k + 1]
     colour = GROUP_COLOURS["Episodes"]
     ax.axvspan(e_t[0], e_t[-1], color="#f4f4f4", lw=0)
@@ -376,7 +381,8 @@ def cause_figure(path, t, frame, states, st, eps, sig, sup, system, smeta, ids, 
     from matplotlib.lines import Line2D
     from eval.causes.classify import pre_window
     orb = system == "orbslam3"
-    rows = ([("ORB", "state", None)] if orb else []) + [("Episodes", "pose", None), ("Episodes", "episodes", None)]
+    rows = ([("ORB", "state", None), ("Episodes", "pose", None), ("Episodes", "episodes", None)] if orb
+            else [("Pose", "pose", None)])
     rows += [(g, "signal", n) for g, n in SIGNAL_ROWS]
     if orb:
         rows.append(("ORB support", "support", None))
@@ -487,7 +493,7 @@ def heatmap_figure(path, t, frame, states, st, eps, sig, system, smeta, ids, met
     plt = mpl()
     tl_eps = [e for e in eps if e["kind"] == "tracking_loss"]
     spans = [classify.pre_window(t, e, cfg)[1:] for e in tl_eps]
-    n_strips = 3 if system == "orbslam3" else 2
+    n_strips = 3 if system == "orbslam3" else 1
     n = len(SIGNAL_ROWS)
     heights = [0.42] * n_strips + [0.62 * n]            # rows tall enough for the vertical group names
     H = 1.12 * sum(heights) + 1.6
@@ -536,8 +542,12 @@ def heatmap_figure(path, t, frame, states, st, eps, sig, system, smeta, ids, met
         p = a.get_position()
         if a is axes[0] and system == "orbslam3":
             group_bar(fig, p.x0, p.y1, p.y0, "ORB", dx=0.093)
-    p0, p1 = axes[n_strips - 2].get_position(), axes[n_strips - 1].get_position()
-    group_bar(fig, p0.x0, p0.y1, p1.y0, "Episodes", dx=0.093)
+    if system == "orbslam3":
+        p0, p1 = axes[1].get_position(), axes[2].get_position()
+        group_bar(fig, p0.x0, p0.y1, p1.y0, "Episodes", dx=0.093)
+    else:
+        p0 = axes[0].get_position()
+        group_bar(fig, p0.x0, p0.y1, p0.y0, "Pose", dx=0.093)
     cax = fig.add_axes([pos.x1 + 0.01, pos.y0, 0.01, pos.height])
     cb = fig.colorbar(im, cax=cax)
     cb.set_label(f"robust z, worse side (0 .. ≥ {zmax:g})", fontsize=7)
