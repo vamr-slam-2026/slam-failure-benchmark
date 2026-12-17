@@ -6,8 +6,8 @@ Writes into <run>/eval/plots/:
                                        Episodes (pose available, episode bars with IDs; DPV-SLAM / MASt3R-SLAM: pose
                                        available only, group "Pose"), Lighting, Pure rotation,
                                        Fast / jerky motion, Blur, Texture, ORB support (ORB-SLAM3 only). Every
-                                       signal panel: pre-episode window grey, episode light red, threshold dashed
-                                       and filled where exceeded inside the pre-episode window (thresholds.yaml)
+                                       signal panel: pre-episode window grey, episode light red, the median over the
+                                       run's baseline dashed (thresholds: classification only)
   causes_<sequence>_run<n>.csv         classification of every tracking-loss episode (eval/causes/classify.py)
   cause_heatmap_<sequence>_run<n>.png  same strips and group bars, one row per signal of thresholds.yaml coloured by
                                        its robust z on the worse side against the run's baseline (the z of the
