@@ -81,3 +81,70 @@ def test_scale_episodes(tmp_path):
     assert [e["id"] for e in eps] == ["s1", "s2"]
     assert eps[0]["direction"] == "shrunk" and eps[0]["n_windows"] == 2 and eps[1]["direction"] == "grown"
     assert eps[0]["t_start"] == pytest.approx(2 + step - step / 2)
+
+
+# ---------------------------------------------------------------- classification (eval/causes/classify.py)
+def _quiet_signals(n, rng):
+    """Signals well inside every threshold, with some noise (baseline)."""
+    return pd.DataFrame({
+        "brightness": 120 + rng.normal(0, 3, n), "brightness_change_02s": np.abs(rng.normal(2, 1, n)),
+        "exposure_bad_pct": np.abs(rng.normal(3, 1, n)), "gt_w_dps": np.abs(rng.normal(10, 3, n)),
+        "parallax_deg": np.exp(rng.normal(np.log(8), 0.2, n)), "image_motion_px": np.abs(rng.normal(10, 2, n)),
+        "gt_alpha_radps2": np.abs(rng.normal(2, 0.5, n)), "sharpness_rel": np.exp(rng.normal(0, 0.1, n)),
+        "fast_rel": np.exp(rng.normal(0, 0.1, n)), "feature_coverage": np.clip(rng.normal(0.8, 0.03, n), 0, 1)})
+
+
+def _one_episode(n=600, fps=30.0, a=300, b=360):
+    t = np.arange(n) / fps
+    st = np.ones(n, int)
+    st[:30] = 0
+    st[a:b] = 2
+    return t, st, [{"kind": "tracking_loss", "id": "e1", "start": a, "end": b, "t_start": t[a], "t_end": t[b],
+                    "recovered": True}]
+
+
+def test_classify_flags_motion_blur_and_primary():
+    from eval.causes import classify as cl
+    rng = np.random.default_rng(1)
+    t, st, eps = _one_episode()
+    S = _quiet_signals(len(t), rng)
+    win = (t >= t[299] - 1.0) & (t <= t[299] + 0.5)
+    S.loc[win, "sharpness_rel"] = 0.2           # blurred
+    S.loc[win, "gt_w_dps"] = 90.0               # while rotating fast: motion blur
+    R = cl.classify(S, t, st, eps)
+    r = R.iloc[0]
+    assert r["n_window_frames"] == win.sum()
+    assert r["flag_sharpness"] and r["flag_angular_speed"] and not r["flag_brightness"]
+    assert set(r["causes"].split(";")) == {"blur", "pure_rotation"}
+    assert r["blur_subtype"] == "motion blur"
+    assert r["primary_cause"] == max(("blur", r["z_sharpness"]), ("pure_rotation", r["z_angular_speed"]),
+                                     key=lambda x: x[1])[0]
+
+
+def test_classify_needs_threshold_and_z_and_texture_dependency():
+    from eval.causes import classify as cl
+    rng = np.random.default_rng(2)
+    t, st, eps = _one_episode()
+    S = _quiet_signals(len(t), rng)
+    assert cl.classify(S, t, st, eps).iloc[0]["causes"] == "unexplained"
+    S2 = S.copy()                                # whole run dark (below 40) -> beyond threshold but z small
+    S2["brightness"] = 30 + rng.normal(0, 3, len(t))
+    r = cl.classify(S2, t, st, eps).iloc[0]
+    assert not r["flag_brightness"] and abs(r["z_brightness"]) < 3
+    S3 = S.copy()                                # few corners but blurred: texture not counted
+    win = (t >= t[299] - 1.0) & (t <= t[299] + 0.5)
+    S3.loc[win, "fast_rel"] = 0.1
+    S3.loc[win, "sharpness_rel"] = 0.6           # < 0.7 (dependency) but > 0.5 (no blur flag)
+    r = cl.classify(S3, t, st, eps).iloc[0]
+    assert r["flag_fast_corners"] and "texture" not in r["causes"] and "sharpness_rel" in r["texture_suppressed"]
+    S3.loc[win, "sharpness_rel"] = 1.0
+    assert "texture" in cl.classify(S3, t, st, eps).iloc[0]["causes"]
+
+
+def test_new_signals_helpers():
+    t = np.arange(0, 2, 0.05)
+    x = np.where(t < 1.0, 100.0, 140.0)
+    c = ss.change_over(ss.running_mean(x, t, 0.05), t, 0.2)
+    assert np.isnan(c[0]) and np.nanmax(c) == pytest.approx(40) and c[-1] == 0
+    m = ss.image_motion(np.array([np.degrees(1.0)]), np.array([2.0]), np.array([4.0]), 500.0, 0.05)
+    assert m[0] == pytest.approx(500 * 1.0 * 0.05 + 500 * 2.0 * 0.05 / 4.0)
