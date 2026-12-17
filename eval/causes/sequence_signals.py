@@ -18,8 +18,15 @@ Signals (NaN where they cannot be computed; z_<signal> = robust z-score, positiv
                 depth_img_m, depth_img_feat_m median of the dataset depth image (TUM, Bonn, ETH3D: depth.txt in
                                               the raw sequence): whole image / at the triangulated features
   image         brightness, brightness_change (|diff| to the previous frame), saturated_pct, black_pct,
+                brightness_change_02s         |change over brightness_dt_s (0.2 s)| of the brightness smoothed
+                                              with a running mean of +-brightness_smooth_half_s
+                exposure_bad_pct              under- or overexposed pixels: black_pct + saturated_pct
                 sharpness (Laplacian variance), sharpness_rel (/ running median +-LOCAL_HALF_S)
-  texture       fast_count, grad_mean, feature_coverage (share of the GRID cells with >= 1 FAST corner)
+  texture       fast_count, grad_mean, feature_coverage (share of the GRID cells with >= 1 FAST corner),
+                fast_rel                      fast_count / its sequence median
+  motion (GT)   image_motion_px               expected image motion per frame f w dt + f v dt / d (f = fx [px],
+                                              w [rad/s], v [m/s] of the GT, d = scene_depth_m, dt = median frame
+                                              interval); NaN where the GT or the scene depth is missing
   dynamics      dynamic_share                 share of matches farther than max(epi_thresh_px, epi_rel x the
                                               pair's median distance) from the epipolar line of the GT relative
                                               pose (sampled frames with >= min_matches_dyn matches, interpolated).
@@ -77,6 +84,8 @@ SETTINGS = {
     "fast_threshold": 20,                 # FAST corners, fixed threshold, non-max suppression
     "grid": [8, 6],                       # feature_coverage cells (x, y)
     "local_half_s": 1.0,                  # sharpness_rel: running median +- this
+    "brightness_dt_s": 0.2,               # brightness_change_02s: change over this time
+    "brightness_smooth_half_s": 0.05,     # of the brightness smoothed with a running mean +- this
     "sample_dt_s": 0.25,                  # sampled frames for matching / triangulation
     "pair_gaps": [1, 2, 4],               # in sampled frames
     "sift_features": 1500, "ratio": 0.6, "mutual": True, "max_matches": 600,   # 0.75 / no mutual: ~9 % mismatches
@@ -104,9 +113,11 @@ Z_SPEC = {
     "saturated_pct": (+1, "lin", 0.5), "black_pct": (+1, "lin", 0.5), "sharpness": (-1, "log", 0.05),
     "sharpness_rel": (-1, "log", 0.05), "fast_count": (-1, "log1p", 0.05), "grad_mean": (-1, "lin", 0.5),
     "feature_coverage": (-1, "lin", 0.03), "dynamic_share": (+1, "lin", 0.02),
+    "brightness_change_02s": (+1, "lin", 1.0), "exposure_bad_pct": (+1, "lin", 0.5),
+    "fast_rel": (-1, "log", 0.05), "image_motion_px": (+1, "lin", 0.5),
 }
 EPIPOLAR_SIGNALS = ["dynamic_share", "scene_depth_m", "parallax_deg", "rot_parallax_ratio",
-                    "depth_img_feat_m"]
+                    "depth_img_feat_m", "image_motion_px"]
 
 # Which frame gt_tum.txt is in, per dataset (preparation: eval/gt_convert.py + configs/sequences.yaml).
 GT_FRAME = {
@@ -144,6 +155,37 @@ def robust_z(x: np.ndarray, sign: int = 1, transform: str = "lin", min_scale: fl
     if s <= 1e-12:
         return np.where(np.isfinite(x), 0.0, np.nan)
     return sign * (x - med) / s
+
+
+def running_mean(x: np.ndarray, t: np.ndarray, half: float) -> np.ndarray:
+    """Mean of the finite values within +-half seconds of every frame (NaN where there is none)."""
+    x = np.asarray(x, float)
+    ok = np.isfinite(x)
+    c = np.concatenate([[0.0], np.cumsum(np.where(ok, x, 0.0))])
+    k = np.concatenate([[0], np.cumsum(ok)])
+    lo, hi = np.searchsorted(t, t - half, "left"), np.searchsorted(t, t + half, "right")
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(k[hi] - k[lo] > 0, (c[hi] - c[lo]) / (k[hi] - k[lo]), np.nan)
+
+
+def change_over(x: np.ndarray, t: np.ndarray, dt: float) -> np.ndarray:
+    """|x(t) - x(t - dt)| with x(t - dt) interpolated in time; NaN for the first dt seconds."""
+    x = np.asarray(x, float)
+    ok = np.isfinite(x)
+    out = np.full(len(x), np.nan)
+    if ok.sum() < 2:
+        return out
+    prev = np.interp(t - dt, t[ok], x[ok])
+    good = ok & (t - dt >= t[0] - 1e-9)
+    out[good] = np.abs(x[good] - prev[good])
+    return out
+
+
+def image_motion(w_dps, v_mps, depth_m, f_px: float, dt: float) -> np.ndarray:
+    """Expected image motion per frame [px]: f w dt + f v dt / d."""
+    with np.errstate(invalid="ignore", divide="ignore"):
+        d = np.where(np.asarray(depth_m, float) > 0, depth_m, np.nan)
+        return f_px * np.radians(np.asarray(w_dps, float)) * dt + f_px * np.asarray(v_mps, float) * dt / d
 
 
 def interp_sampled(ts: np.ndarray, v: np.ndarray, t: np.ndarray, max_gap: float) -> np.ndarray:
@@ -459,6 +501,11 @@ def compute(prepared: Path, raw: Path | None = None, s: dict = SETTINGS, log=pri
     out["timestamp"] = fr["timestamp_text"]
     out[img_cols] = V
     out["brightness_change"] = np.abs(out["brightness"].diff())
+    out["brightness_change_02s"] = change_over(
+        running_mean(out["brightness"].to_numpy(), t_img, s["brightness_smooth_half_s"]), t_img, s["brightness_dt_s"])
+    out["exposure_bad_pct"] = out["saturated_pct"] + out["black_pct"]
+    fmed = np.nanmedian(out["fast_count"]) if np.isfinite(out["fast_count"]).any() else np.nan
+    out["fast_rel"] = out["fast_count"] / fmed if np.isfinite(fmed) and fmed > 0 else np.nan
     loc = running_median(out["sharpness"].to_numpy(), t_img, s["local_half_s"])
     out["sharpness_rel"] = out["sharpness"] / np.where(loc > 0, loc, np.nan)
 
@@ -467,7 +514,8 @@ def compute(prepared: Path, raw: Path | None = None, s: dict = SETTINGS, log=pri
 
     # ---------------------------------------------------------------- GT signals
     gt_cols = ["gt_w_dps", "gt_v_mps", "gt_alpha_radps2", "gt_acc_mps2", "shake_index", "gt_rot_1s_deg",
-               "gt_trans_1s_m", "scene_depth_m", "parallax_deg", "rot_parallax_ratio", "dynamic_share"]
+               "gt_trans_1s_m", "scene_depth_m", "parallax_deg", "rot_parallax_ratio", "dynamic_share",
+               "image_motion_px"]
     for c in gt_cols:
         out[c] = np.nan
     info["epipolar"] = {"status": "no GT"}
@@ -575,6 +623,8 @@ def compute(prepared: Path, raw: Path | None = None, s: dict = SETTINGS, log=pri
         with np.errstate(divide="ignore", invalid="ignore"):
             out["parallax_deg"] = np.degrees(2 * np.arctan(out["gt_trans_1s_m"] / (2 * out["scene_depth_m"])))
             out["rot_parallax_ratio"] = out["gt_rot_1s_deg"] / out["parallax_deg"]
+        dt_frame = float(np.median(np.diff(t_img))) if n > 1 else 1.0 / fps
+        out["image_motion_px"] = image_motion(out["gt_w_dps"], out["gt_v_mps"], out["scene_depth_m"], fx, dt_frame)
         info["n_depth_samples"] = int(np.isfinite(dep).sum())
         info["n_dynamic_samples"] = int(np.isfinite(dyn).sum())
 
