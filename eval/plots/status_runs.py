@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from eval.plots.common import (EVENTS, INK, MUTED, OTHER_STATE, STATE_COLOURS, edges, fmt_m, label_maps,
-                               merge_label, mpl, plot_states, runs_of)
+                               merge_label, mpl, plot_states, runs_of, thin_events)
 from eval.runs.io import raw_dir, read_frames_csv
 
 NAME = "statusRuns.png"
@@ -59,7 +59,8 @@ def _run_info(run_dir: Path, system: str | None = None) -> dict:
         f = read_frames_csv(raw / "poses_per_image.csv")
         info["frames"] = (f["timestamp"].to_numpy(float), f["frame_idx"].to_numpy(), plot_states(f["state"]),
                           np.where(f["pose_valid"].to_numpy(bool), f["map_id"].to_numpy(), -1))
-        info["merges"] = [i for i, s in enumerate(f["events"]) if "map_merge" in str(s)]
+        info["merges"] = [i for i, _ in thin_events([(i, "map_merge") for i, s in enumerate(f["events"])
+                                                     if "map_merge" in str(s)], info["frames"][0])]
     except (FileNotFoundError, KeyError, ValueError) as e:
         info["text"] = f"no poses_per_image.csv ({type(e).__name__})"
     mp = run_dir / "eval" / "metrics.json"

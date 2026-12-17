@@ -25,6 +25,24 @@ OTHER_STATE = "#d9d4c7"
 STATE_ALIASES = {"NO_IMAGES_YET": "NOT_INITIALIZED"}   # drawn as: before the first image, nothing is initialised
 
 
+EVENT_MIN_GAP_S = 5.0   # an event repeated within this many seconds of the previous one of its kind is drawn once
+
+
+def thin_events(events, t, gap: float = EVENT_MIN_GAP_S) -> list:
+    """Events as drawn: [(frame row, name)] without the repeats of a burst. An event is dropped when the previous
+    event of the same name (drawn or not) is less than `gap` seconds earlier, so a burst of triggers, each within
+    `gap` of the last, is drawn once at its start. Display only: the metrics use every logged event."""
+    t = np.asarray(t, float)
+    last: dict = {}
+    out = []
+    for i, nm in sorted(events, key=lambda e: e[0]):
+        prev = last.get(nm)
+        last[nm] = t[i]
+        if prev is None or not (t[i] - prev < gap):
+            out.append((i, nm))
+    return out
+
+
 def plot_states(states) -> np.ndarray:
     """Tracking states as drawn in the strips (STATE_ALIASES applied)."""
     return np.array([STATE_ALIASES.get(s, s) for s in np.asarray(states).astype(str)])
@@ -55,7 +73,7 @@ class PlotData:
     state: np.ndarray
     online_map: np.ndarray
     events: list = field(default_factory=list)      # [(frame row, name)] of EVENTS (timeline)
-    event_frames: list = field(default_factory=list)  # [(frame row, name)] of every logged event
+    event_frames: list = field(default_factory=list)  # [(frame row, name)] of the logged events (thin_events)
     counts: dict = field(default_factory=dict)      # n_features / n_matches / n_inliers arrays
     n_features_cfg: int = DEFAULT_N_FEATURES
     n_features_src: str = "default"
@@ -160,7 +178,7 @@ def plot_data(run, signals, metrics: dict, ids: dict, prepared: Path | None = No
     lm = fin.get("largest_map") or {}
     M = lm.get("map_id")
     kf_lm = (metrics.get("ate", {}).get("kf", {}) or {}).get("largest_map") or {}
-    all_events = [(i, nm) for i, s in enumerate(f["events"]) for nm, _ in split_events(s)]
+    all_events = thin_events([(i, nm) for i, s in enumerate(f["events"]) for nm, _ in split_events(s)], ts)
     events = [(i, nm) for i, nm in all_events if nm in EVENTS]
     counts = {c: f[c].to_numpy(float) for c in ("n_features", "n_matches", "n_inliers") if c in f}
     nf, src = read_n_features(run, prepared)

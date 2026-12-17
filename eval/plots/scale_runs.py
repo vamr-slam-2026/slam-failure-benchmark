@@ -21,7 +21,8 @@ import numpy as np
 import pandas as pd
 
 from eval.plots import scale_drift as sd
-from eval.plots.common import EVENTS, INK, MUTED, alignment_text, fmt_m, merge_label, mpl, stack_level
+from eval.plots.common import (EVENTS, INK, MUTED, alignment_text, fmt_m, merge_label, mpl, stack_level,
+                               thin_events)
 from eval.plots.status_runs import ATE_SHOWN, _run_no, _status, sequences
 from eval.runs.io import raw_dir, read_frames_csv, split_events
 
@@ -48,8 +49,9 @@ def _run(run_dir: Path, system: str | None = None) -> dict:
         d["t"], d["frame"] = f["timestamp"].to_numpy(float), f["frame_idx"].to_numpy()
         om = np.where(f["pose_valid"].to_numpy(bool), f["map_id"].to_numpy(), -1)
         final_of = {int(k): v for k, v in (info or {}).get("online_to_final", {}).items()}
-        d["events"] = [(d["t"][i], nm, merge_label(i, om, final_of) if nm == "map_merge" else "")
-                       for i, s in enumerate(f["events"]) for nm, _ in split_events(s) if nm in EVENTS]
+        ev = thin_events([(i, nm) for i, s in enumerate(f["events"]) for nm, _ in split_events(s) if nm in EVENTS],
+                         d["t"])
+        d["events"] = [(d["t"][i], nm, merge_label(i, om, final_of) if nm == "map_merge" else "") for i, nm in ev]
     except (FileNotFoundError, KeyError, ValueError):
         pass
     return d

@@ -380,3 +380,14 @@ def test_collapsed_scale_windows_keep_their_r():
                       "s_k": [1.0, 2.0, 1.0], "s_map": [1.0, 0.05, 1.0], "valid": [1, 0, 0]})
     C = collapsed_r(W)
     assert len(C) == 1 and C["r_static"].iloc[0] == pytest.approx(40)
+
+
+def test_thin_events_draws_a_burst_once():
+    from eval.plots.common import thin_events
+    t = [0.0, 1.0, 2.0, 3.0, 4.0, 12.0, 20.0, 24.0, 28.0]   # seconds
+    ev = [(0, "relocalized"), (1, "relocalized"), (2, "new_map"), (3, "relocalized"),
+          (5, "relocalized"), (6, "relocalized"), (7, "relocalized"), (8, "relocalized")]
+    # 0-3 s: one burst; 12 s: new; 20, 24, 28: each within 5 s of the previous one -> one burst at 20 s;
+    # new_map is counted on its own
+    assert thin_events(ev, t) == [(0, "relocalized"), (2, "new_map"), (5, "relocalized"), (6, "relocalized")]
+    assert thin_events([], t) == []
