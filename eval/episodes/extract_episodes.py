@@ -23,6 +23,10 @@ Grouping: episodes of different runs are the same episode if their [start, end] 
 IoU >= IOU_MIN or their starts are within START_TOL_S; at most one episode per run per group (best match).
 Groups get IDs ep01, ep02, ... ordered by median start. Representative run: start closest to the
 group's median start (ties: lowest run number).
+Causes (representative run): the classification of eval/causes/classify.py, read from
+<run>/eval/plots/causes_<sequence>_run<n>.csv (written with the cause figure, step 2 of run_all.sh) and matched by
+the episode start (same definition, within CAUSE_MATCH_S): columns causes, primary_cause, primary_z, blur_subtype,
+texture_suppressed, z_<signal>; empty (cause_note says why) if the run has no classification yet.
 Clip (representative run): from CLIP_PRE_S before the last valid pose before the episode to CLIP_POST_S
 after the recovery, but at most CLIP_MAX_S after the episode start (truncated = yes); clamped to the sequence.
 
@@ -61,6 +65,7 @@ CLIP_PRE_S = 2.0      # before the last valid pose before the episode
 CLIP_POST_S = 1.0     # after the recovery
 CLIP_MAX_S = 8.0      # clip never ends later than this after the episode start
 MAJOR_FRAC = 0.8      # "occurs in >= 4/5 runs"
+CAUSE_MATCH_S = 0.05  # classification row of the representative run: same episode start within this
 
 VERSION_WARNING = "WARNING: --allow-version-mismatch: runs of any undistortion_version are used (local test only)"
 EPISODE_DIR = "episodes"
@@ -254,6 +259,27 @@ def representative(g: list[Episode]) -> Episode:
     return min(g, key=lambda e: (abs(e.t_start - med), e.run))
 
 
+def cause_columns() -> list[str]:
+    from eval.causes import classify
+    return (["causes", "primary_cause", "primary_z", "blur_subtype", "texture_suppressed"]
+            + [c for c in classify.signal_columns() if c.startswith("z_")] + ["cause_note"])
+
+
+def causes_of(run_dir: Path, sequence: str, run: int, t_start: float) -> dict:
+    """Classification of one episode of one run (eval/causes/classify.py), from causes_<sequence>_run<n>.csv."""
+    p = run_dir / "eval" / "plots" / f"causes_{sequence}_run{run}.csv"
+    if not p.exists():
+        return {"cause_note": f"no {p.name} (cause step not run)"}
+    C = pd.read_csv(p, keep_default_na=False)
+    if C.empty:
+        return {"cause_note": f"{p.name}: no episode"}
+    d = (pd.to_numeric(C["t_start_s"], errors="coerce") - t_start).abs()
+    if d.min() > CAUSE_MATCH_S:
+        return {"cause_note": f"{p.name}: no episode starting at {t_start:.2f} s"}
+    r = C.loc[d.idxmin()]
+    return {c: r[c] for c in cause_columns() if c in r} | {"cause_note": ""}
+
+
 def extract_sequence(results_root: Path, dataset: str, sequence: str, allow_mismatch: bool = False) -> dict:
     """Episodes of one sequence. Returns {'rows': episode-group rows, 'summary': row, 'runs': per-run rows,
     'clips': render info per group, 'warning': str}."""
@@ -309,7 +335,8 @@ def extract_sequence(results_root: Path, dataset: str, sequence: str, allow_mism
             "merged": "yes" if rep.merged else "no", "truncated": "yes" if trunc else "no",
             "clip_start_frame": c0, "clip_end_frame": c1,
             "clip_start_s": round(float(t[c0]), 3), "clip_end_s": round(float(t[c1]), 3),
-            "video": video_relpath(dataset, sequence, ep_id), "warning": warning})
+            "video": video_relpath(dataset, sequence, ep_id),
+            **causes_of(seq_dir / f"run_{rep.run}", sequence, rep.run, rep.t_start), "warning": warning})
         clips.append({"episode": ep_id, "run": rep.run, "first": c0, "last": c1})
     no_pose = [r["no_pose_s"] for r in per_run]
     summary = {"dataset": dataset, "sequence": sequence, "n_runs": n_runs, "runs": ",".join(str(r["run"]) for r in per_run),
@@ -325,7 +352,7 @@ def extract_sequence(results_root: Path, dataset: str, sequence: str, allow_mism
 EPISODE_COLUMNS = ["dataset", "sequence", "episode", "occurrence", "runs", "representative_run", "start_frame",
                    "end_frame", "start_s", "end_s", "duration_s", "no_pose_s", "median_start_s", "median_end_s",
                    "median_duration_s", "outcome_per_run", "merged", "truncated", "clip_start_frame",
-                   "clip_end_frame", "clip_start_s", "clip_end_s", "video", "warning"]
+                   "clip_end_frame", "clip_start_s", "clip_end_s", "video"] + cause_columns() + ["warning"]
 SUMMARY_COLUMNS = ["dataset", "sequence", "n_runs", "runs", "n_episodes", "n_episodes_major", "no_pose_s_median",
                    "blips_per_run", "runs_without_episode", "warning"]
 
