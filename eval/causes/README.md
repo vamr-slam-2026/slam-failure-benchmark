@@ -6,7 +6,9 @@ Two steps, CPU only:
    every system: `$RESULTS_ROOT/signals_v2/<dataset>/<sequence>.csv` (one row per image of `rgb.txt`:
    `frame_idx, timestamp, image_file`, the signals, `z_<signal>`) and `<sequence>.meta.json`.
 2. **Per-run figures** (`eval/causes/plot_causes.py`), cheap, from the cached signals:
-   `<run>/eval/plots/cause_<sequence>_run<n>.png`, `cause_heatmap_…png`, `cause_profile_…png/.csv`.
+   `<run>/eval/plots/cause_<sequence>_run<n>.png`, `cause_heatmap_…png`, `cause_profile_…png/.csv`, and the
+   episode classification `causes_<sequence>_run<n>.csv` (`eval/causes/classify.py`; its columns also go into the
+   episode table `episodes_orbslam3.{xlsx,csv}`, representative run). All thresholds: `eval/causes/thresholds.yaml`.
    Also drawn by `eval.runs.postprocess` for every new run once the signals exist (skipped with a note before).
 
 ## Inputs
@@ -46,7 +48,8 @@ Two steps, CPU only:
 | GT motion | `gt_w_dps`, `gt_v_mps`, `gt_alpha_radps2`, `gt_acc_mps2`, `shake_index` | high |
 | parallax | `scene_depth_m` (median depth of matches triangulated with the GT pose), `parallax_deg` = 2 atan(translation over 1 s / 2 depth), `rot_parallax_ratio` = rotation over 1 s / parallax | parallax low, ratio high |
 | image | `brightness`, `brightness_change` (\|Δ\|), `saturated_pct` (> 250), `black_pct` (< 5), `sharpness` (Laplacian variance), `sharpness_rel` (/ running median ±1 s) | dark, change high, saturated/black high, sharpness low |
-| texture | `fast_count` (FAST, threshold 20), `grad_mean`, `feature_coverage` (share of 8×6 cells with a corner) | low |
+| texture | `fast_count` (FAST, threshold 20), `fast_rel` (/ sequence median), `grad_mean`, `feature_coverage` (share of 8×6 cells with a corner) | low |
+| derived | `brightness_change_02s` (\|Δ\| over 0.2 s of the brightness smoothed ±0.05 s), `exposure_bad_pct` (black + saturated), `image_motion_px` = f ω Δt + f v Δt / d | high |
 | dynamics | `dynamic_share`: share of matches > max(3 px, 3 × the pair's median) from the GT epipolar line, pairs with ≥ 40 matches | high |
 
 z = sign · (x − median) / max(1.4826 MAD, min_scale), on log for sharpness / parallax / ratio and log1p for
@@ -101,3 +104,16 @@ python -m eval.causes.plot_causes --sequence-dir $RESULTS_ROOT/orbslam3/euroc/V2
 ORB-SLAM3: `n_features`, `n_matches`, `n_inliers` (30-inlier line) and inlier ratio; DPV-SLAM: `n_edges`,
 `conf_median`; MASt3R-SLAM: `match_frac`, `kf_overlap` (poses_per_image.csv extras). The heatmap row
 "low system support" is the z of `n_inliers` / `conf_median` / `match_frac` within the run.
+
+## Cause figure and classification
+
+Cause figure: the five cause categories (Lighting, Pure rotation, Fast / jerky motion, Blur, Texture), each a group
+of panels with its own colour; ORB-SLAM3 runs also get the tracking state and the ORB support (features / matches /
+inliers). Grey: pre-episode window (1.0 s before the last valid pose before the episode to 0.5 s after it); light red:
+the episode. Dashed: thresholds (`thresholds.yaml`), filled where exceeded inside the pre-episode window.
+
+Classification (`classify.py`, not drawn): per episode and signal, the window's 90th percentile in the worse
+direction must be beyond the threshold and its robust z against the run's baseline (frames with an online pose
+outside episodes, median / MAD) ≥ 3. Low texture counts only if the window's median sharpness_rel ≥ 0.7 and its
+median brightness is within thresholds; blur is "motion blur" if image motion or angular speed is above threshold
+in the window. Primary cause: the highest z; "unexplained" if nothing is flagged.

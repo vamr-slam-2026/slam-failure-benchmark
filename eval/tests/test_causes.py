@@ -148,3 +148,11 @@ def test_new_signals_helpers():
     assert np.isnan(c[0]) and np.nanmax(c) == pytest.approx(40) and c[-1] == 0
     m = ss.image_motion(np.array([np.degrees(1.0)]), np.array([2.0]), np.array([4.0]), 500.0, 0.05)
     assert m[0] == pytest.approx(500 * 1.0 * 0.05 + 500 * 2.0 * 0.05 / 4.0)
+
+
+def test_status_skipped_images_are_not_no_pose():
+    f = pd.DataFrame({"state": ["NOT_INITIALIZED", "", "OK", "", "OK", "", "LOST", "", "OK", ""],
+                      "pose_valid": [0, 0, 1, 0, 1, 0, 0, 0, 1, 0],
+                      "processed": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0]})
+    assert pc.status(f).tolist() == [0, 0, 1, 1, 1, 1, 2, 2, 1, 1]
+    assert pc.status(f.drop(columns="processed")).tolist() == [0, 0, 1, 2, 1, 2, 2, 2, 1, 2]
