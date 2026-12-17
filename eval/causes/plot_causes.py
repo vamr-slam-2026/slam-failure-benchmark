@@ -250,8 +250,8 @@ SIGNAL_STYLE = {
     "exposure": ("exposure\n[%]", "under- / overexposed pixels (< 5 or > 250) [%]", False, False, False),
     "angular_speed": ("ω\n[°/s]", "GT angular speed [°/s]", False, True, False),
     "parallax": ("parallax\n[°] (log)", "parallax angle over 1 s at the median scene depth [°]", True, True, True),
-    "image_motion": ("image motion\n[px/frame]", "expected image motion f·ω·Δt + f·v·Δt/d [px/frame]", False, True,
-                     True),
+    "image_motion": ("image motion\n[px/frame]", "expected image motion f·ω·Δt + f·v·Δt/d [px/frame] "
+                     "(translation term 0 where the scene depth d is missing)", False, True, False),
     "angular_accel": ("α\n[rad/s²]", "GT angular acceleration [rad/s²]", False, True, False),
     "sharpness": ("sharpness\n(rel., log)", "sharpness (Laplacian variance) / local running median (±1 s)", True,
                   False, False),
@@ -298,12 +298,10 @@ def _side_legend(ax, handles):
               handlelength=1.2, borderaxespad=0.0, labelspacing=0.25)
 
 
-def _signal_panel(ax, name, spec, t, sig, colour, smeta):
+def _signal_panel(ax, name, spec, t, sig, colour, smeta, base):
     ylab, desc, logy, need_gt, need_epi = SIGNAL_STYLE[name]
     style(ax, ylab)
-    lines = [f"{spec['low']:g}" if "low" in spec else None, f"{spec['high']:g}" if "high" in spec else None]
-    ax.set_title(f"{desc} · threshold {' / '.join(x for x in lines if x)}", loc="left", fontsize=7, color=INK,
-                 pad=2)
+    ax.set_title(desc, loc="left", fontsize=7, color=INK, pad=2)
     col = spec["column"]
     if not has(sig, [col]):
         note = (gt_note(smeta) if need_gt else None) or (epi_note(smeta) if need_epi else None) or \
@@ -315,9 +313,9 @@ def _signal_panel(ax, name, spec, t, sig, colour, smeta):
     ax.plot(t, y, color=INK, lw=0.7, zorder=3)
     if logy:
         _log_axis(ax)
-    for side in ("low", "high"):
-        if side in spec:
-            ax.axhline(spec[side], color=colour, lw=1.0, ls="--", zorder=4)
+    yb = y[base & np.isfinite(y)]
+    if yb.size:                                          # median of the run's baseline (reference of the z)
+        ax.axhline(float(np.median(yb)), color=colour, lw=1.1, ls="--", zorder=4)
 
 
 def group_bar(fig, x0: float, top: float, bot: float, group: str, dx: float = 0.083, fontsize: float = 8):
@@ -390,11 +388,12 @@ def cause_figure(path, t, frame, states, st, eps, sig, sup, system, smeta, ids, 
     e_t = edges(t)
     tl_eps = [e for e in eps if e["kind"] == "tracking_loss"]
     spans = [pre_window(t, e, cfg)[1:] for e in tl_eps]
+    base = classify.baseline_mask(st, t, tl_eps)
     n_top = top_strips(axes, t, e_t, states, st, tl_eps, spans, system)
     for ax, (g, kind, name) in list(zip(axes, rows))[n_top:]:
         colour = GROUP_COLOURS[g]
         if kind == "signal":
-            _signal_panel(ax, name, cfg["signals"][name], t, sig, colour, smeta)
+            _signal_panel(ax, name, cfg["signals"][name], t, sig, colour, smeta, base)
         else:   # ORB support
             style(ax, "per frame\n(log)")
             ax.set_title("ORB-SLAM3 features, matches and inliers per frame", loc="left", fontsize=7, color=INK,
@@ -406,8 +405,8 @@ def cause_figure(path, t, frame, states, st, eps, sig, sup, system, smeta, ids, 
                     hs.append(ax.plot(t, sup[c], color=lc, lw=0.8, label=lab)[0])
             if hs:
                 thr_in = cfg.get("orb_tracking_min_inliers", TRACK_MIN_INLIERS)
-                ax.axhline(thr_in, color=colour, lw=1.0, ls="--")
-                hs.append(Line2D([], [], color=colour, lw=1.0, ls="--",
+                ax.axhline(thr_in, color=colour, lw=1.0)
+                hs.append(Line2D([], [], color=colour, lw=1.0,
                                  label=f"ORB tracking threshold ({thr_in} inliers)"))
                 ax.set_yscale("symlog", linthresh=10, linscale=0.4)
                 from matplotlib.ticker import FixedLocator, NullFormatter
@@ -445,8 +444,8 @@ def cause_figure(path, t, frame, states, st, eps, sig, sup, system, smeta, ids, 
              va="bottom", color=INK)
     fig.text(0.125, y_top + 0.42 / fig.get_figheight(),
              f"Grey: pre-episode window ({w['before_last_pose_s']:g} s before the last valid pose to "
-             f"{w['after_last_pose_s']:g} s after it); light red: episode (no pose). Dashed lines: thresholds "
-             f"(eval/causes/thresholds.yaml).",
+             f"{w['after_last_pose_s']:g} s after it); light red: episode (no pose). Dashed lines: median of the "
+             f"signal over the run's baseline (online pose, outside episodes), the reference of the z-scores.",
              fontsize=7.5, ha="left", va="bottom", color=MUTED)
     foot = f"episodes: {ep_src}. Signals: {smeta.get('code_version', '?')}, GT time offset " \
            f"{round(1e3 * (smeta.get('gt_time_offset_s') or 0)) + 0:+d} ms, epipolar check " \
@@ -514,7 +513,7 @@ def heatmap_figure(path, t, frame, states, st, eps, sig, system, smeta, ids, met
             ax.text(e_t[0] + 0.01 * (e_t[-1] - e_t[0]), k + 0.5, note, fontsize=6.5, va="center", color=INK,
                     style="italic")
     for a, b in spans:                                   # pre-episode window and episode: outlines over the rows
-        ax.axvspan(a, b, fill=False, ec=PRE_SHADE, lw=1.0, ls="--")
+        ax.axvspan(a, b, fill=False, ec=PRE_SHADE, lw=1.0)
     for e in tl_eps:
         for x in (e["t_start"], e["t_end"]):
             ax.axvline(x, color=GROUP_COLOURS["Episodes"], lw=0.9)
@@ -549,7 +548,7 @@ def heatmap_figure(path, t, frame, states, st, eps, sig, system, smeta, ids, met
     w = cfg["pre_episode_window"]
     fig.text(0.125, y_top + 0.42 / H,
              f"z against this run's baseline (online pose, outside episodes; median / MAD), the z of the "
-             f"classification. Dashed grey: pre-episode window ({w['before_last_pose_s']:g} s before the last valid "
+             f"classification. Grey outline: pre-episode window ({w['before_last_pose_s']:g} s before the last valid "
              f"pose to {w['after_last_pose_s']:g} s after it); red lines: episode start / end; grey cells: not "
              f"available.", fontsize=7.5, ha="left", va="bottom", color=MUTED)
     fig.text(0.125, pos.y0 - 0.75 / H, f"episodes: {ep_src}." + (f" {warn}" if warn else ""), fontsize=6.5,
@@ -632,7 +631,7 @@ def profile_figure(path, P: pd.DataFrame, R: pd.DataFrame, eps, ids, metrics, ep
                 ax.bar(j, z, width=0.6, fill=False, edgecolor=c, lw=1.0)
         ax.plot(x, dur["z"].to_numpy(float), "o", color=MUTED, ms=4, ls="", zorder=5)
         ax.axhline(0, color=INK, lw=0.7)
-        ax.axhline(zmin, color=INK, lw=0.8, ls="--")
+        ax.axhline(zmin, color=INK, lw=0.8)
         lo = np.nanmin(q["z"].to_numpy(float)) if q["z"].notna().any() else 0.0
         ax.set_ylim(min(-2.0, lo * 1.1), max(zmin + 1, lim * 1.05))
         ax.set_xlim(-0.6, len(names) - 0.4)
@@ -648,7 +647,7 @@ def profile_figure(path, P: pd.DataFrame, R: pd.DataFrame, eps, ids, metrics, ep
           Patch(color=INK, alpha=0.35, label="beyond threshold, z too small"),
           Patch(fill=False, ec=INK, label="within threshold"),
           Line2D([], [], marker="o", ls="", color=MUTED, label="median z during the episode"),
-          Line2D([], [], color=INK, ls="--", label=f"z_min = {zmin:g}")]
+          Line2D([], [], color=INK, label=f"z_min = {zmin:g}")]
     fig.legend(handles=hs, loc="upper left", bbox_to_anchor=(0.06, 1 - 0.75 / (2.5 * k + 1.4)), ncol=5, fontsize=7,
                frameon=False)
     fig.suptitle(cause_title(ids, metrics) + " · cause profile (bar colours: cause groups)", fontsize=11, x=0.06,

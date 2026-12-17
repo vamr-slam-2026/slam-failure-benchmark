@@ -26,7 +26,8 @@ Signals (NaN where they cannot be computed; z_<signal> = robust z-score, positiv
                 fast_rel                      fast_count / its sequence median
   motion (GT)   image_motion_px               expected image motion per frame f w dt + f v dt / d (f = fx [px],
                                               w [rad/s], v [m/s] of the GT, d = scene_depth_m, dt = median frame
-                                              interval); NaN where the GT or the scene depth is missing
+                                              interval); where the scene depth is missing the translation term
+                                              is 0 (rotation only); NaN without GT
   dynamics      dynamic_share                 share of matches farther than max(epi_thresh_px, epi_rel x the
                                               pair's median distance) from the epipolar line of the GT relative
                                               pose (sampled frames with >= min_matches_dyn matches, interpolated).
@@ -117,7 +118,7 @@ Z_SPEC = {
     "fast_rel": (-1, "log", 0.05), "image_motion_px": (+1, "lin", 0.5),
 }
 EPIPOLAR_SIGNALS = ["dynamic_share", "scene_depth_m", "parallax_deg", "rot_parallax_ratio",
-                    "depth_img_feat_m", "image_motion_px"]
+                    "depth_img_feat_m"]
 
 # Which frame gt_tum.txt is in, per dataset (preparation: eval/gt_convert.py + configs/sequences.yaml).
 GT_FRAME = {
@@ -182,10 +183,11 @@ def change_over(x: np.ndarray, t: np.ndarray, dt: float) -> np.ndarray:
 
 
 def image_motion(w_dps, v_mps, depth_m, f_px: float, dt: float) -> np.ndarray:
-    """Expected image motion per frame [px]: f w dt + f v dt / d."""
+    """Expected image motion per frame [px]: f w dt + f v dt / d; translation term 0 where d is missing."""
     with np.errstate(invalid="ignore", divide="ignore"):
         d = np.where(np.asarray(depth_m, float) > 0, depth_m, np.nan)
-        return f_px * np.radians(np.asarray(w_dps, float)) * dt + f_px * np.asarray(v_mps, float) * dt / d
+        trans = f_px * np.asarray(v_mps, float) * dt / d
+        return f_px * np.radians(np.asarray(w_dps, float)) * dt + np.where(np.isfinite(trans), trans, 0.0)
 
 
 def interp_sampled(ts: np.ndarray, v: np.ndarray, t: np.ndarray, max_gap: float) -> np.ndarray:

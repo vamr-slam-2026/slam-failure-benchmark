@@ -49,7 +49,7 @@ Two steps, CPU only:
 | parallax | `scene_depth_m` (median depth of matches triangulated with the GT pose), `parallax_deg` = 2 atan(translation over 1 s / 2 depth), `rot_parallax_ratio` = rotation over 1 s / parallax | parallax low, ratio high |
 | image | `brightness`, `brightness_change` (\|Δ\|), `saturated_pct` (> 250), `black_pct` (< 5), `sharpness` (Laplacian variance), `sharpness_rel` (/ running median ±1 s) | dark, change high, saturated/black high, sharpness low |
 | texture | `fast_count` (FAST, threshold 20), `fast_rel` (/ sequence median), `grad_mean`, `feature_coverage` (share of 8×6 cells with a corner) | low |
-| derived | `brightness_change_02s` (\|Δ\| over 0.2 s of the brightness smoothed ±0.05 s), `exposure_bad_pct` (black + saturated), `image_motion_px` = f ω Δt + f v Δt / d | high |
+| derived | `brightness_change_02s` (\|Δ\| over 0.2 s of the brightness smoothed ±0.05 s), `exposure_bad_pct` (black + saturated), `image_motion_px` = f ω Δt + f v Δt / d (translation term 0 where d is missing) | high |
 | dynamics | `dynamic_share`: share of matches > max(3 px, 3 × the pair's median) from the GT epipolar line, pairs with ≥ 40 matches | high |
 
 z = sign · (x − median) / max(1.4826 MAD, min_scale), on log for sharpness / parallax / ratio and log1p for
@@ -110,7 +110,8 @@ ORB-SLAM3: `n_features`, `n_matches`, `n_inliers` (30-inlier line) and inlier ra
 Cause figure: the five cause categories (Lighting, Pure rotation, Fast / jerky motion, Blur, Texture), each a group
 of panels with its own colour; ORB-SLAM3 runs also get the tracking state and the ORB support (features / matches /
 inliers). Grey: pre-episode window (1.0 s before the last valid pose before the episode to 0.5 s after it); light red:
-the episode. Dashed: thresholds (`thresholds.yaml`), filled where exceeded inside the pre-episode window.
+the episode. Dashed: the median of each signal over the run's baseline (online pose, outside episodes), the
+reference of the z-scores; the thresholds (`thresholds.yaml`) are used by the classification only.
 
 Classification (`classify.py`, not drawn): per episode and signal, the window's 90th percentile in the worse
 direction must be beyond the threshold and its robust z against the run's baseline (frames with an online pose

@@ -132,6 +132,8 @@ def test_new_signals_helpers():
     assert np.isnan(c[0]) and np.nanmax(c) == pytest.approx(40) and c[-1] == 0
     m = ss.image_motion(np.array([np.degrees(1.0)]), np.array([2.0]), np.array([4.0]), 500.0, 0.05)
     assert m[0] == pytest.approx(500 * 1.0 * 0.05 + 500 * 2.0 * 0.05 / 4.0)
+    m = ss.image_motion(np.array([np.degrees(1.0), np.nan]), np.array([2.0, 1.0]), np.array([np.nan, 4.0]), 500.0, 0.05)
+    assert m[0] == pytest.approx(500 * 1.0 * 0.05) and np.isnan(m[1])    # no depth: rotation only; no GT: NaN
 
 
 def test_status_skipped_images_are_not_no_pose():
