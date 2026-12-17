@@ -453,10 +453,6 @@ def cause_figure(path, t, frame, states, st, eps, sig, sup, system, smeta, ids, 
              f"{w['after_last_pose_s']:g} s after it); light red: episode (no pose). Dashed lines: median of the "
              f"signal over the run's baseline.",
              fontsize=7.5, ha="left", va="bottom", color=MUTED)
-    foot = f"episodes: {ep_src}. Signals: {smeta.get('code_version', '?')}, GT time offset " \
-           f"{round(1e3 * (smeta.get('gt_time_offset_s') or 0)) + 0:+d} ms, epipolar check " \
-           f"{(smeta.get('epipolar') or {}).get('status', '?')}." + (f" {warn}" if warn else "")
-    fig.text(0.125, 0.04 - 0.55 / fig.get_figheight(), foot, fontsize=6.5, color=MUTED, va="top")
     fig.savefig(path, dpi=110, bbox_inches="tight")
     plt.close(fig)
 
@@ -561,8 +557,6 @@ def heatmap_figure(path, t, frame, states, st, eps, sig, system, smeta, ids, met
              f"classification. Grey outline: pre-episode window ({w['before_last_pose_s']:g} s before the last valid "
              f"pose to {w['after_last_pose_s']:g} s after it); red lines: episode start / end; grey cells: not "
              f"available.", fontsize=7.5, ha="left", va="bottom", color=MUTED)
-    fig.text(0.125, pos.y0 - 0.75 / H, f"episodes: {ep_src}." + (f" {warn}" if warn else ""), fontsize=6.5,
-             color=MUTED, va="top")
     fig.savefig(path, dpi=110, bbox_inches="tight")
     plt.close(fig)
 
@@ -662,7 +656,6 @@ def profile_figure(path, P: pd.DataFrame, R: pd.DataFrame, eps, ids, metrics, ep
                frameon=False)
     fig.suptitle(cause_title(ids, metrics) + " · cause profile (bar colours: cause groups)", fontsize=11, x=0.06,
                  ha="left", y=1 - 0.2 / (2.5 * k + 1.4))
-    fig.text(0.06, 0.005, f"episodes: {ep_src}." + (f" {warn}" if warn else ""), fontsize=6.5, color=MUTED)
     fig.tight_layout(rect=(0.03, 0.03, 1, 1 - 1.0 / (2.5 * k + 1.4)))
     fig.savefig(path, dpi=110)
     plt.close(fig)
