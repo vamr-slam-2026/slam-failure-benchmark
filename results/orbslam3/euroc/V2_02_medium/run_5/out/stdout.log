@@ -6,7 +6,7 @@ This is free software, and you are welcome to redistribute it
 under certain conditions. See LICENSE.txt.
 
 Input sensor was set to: Monocular
-Loading settings from /mnt/d/VAMR - Monocular SLAM benchmark/Undistorted/euroc/V2_02_medium/orbslam3.yaml
+Loading settings from /data/storage/vamr_2026_1/vamr_data/prepared/euroc/V2_02_medium/orbslam3.yaml
 Camera1.k3 optional parameter does not exist...
 	-Loaded camera 1
 Camera.newHeight optional parameter does not exist...
@@ -49,28 +49,24 @@ Start processing sequence ...
 Images in the sequence: 2348
 
 First KF:0; Map init KF:0
-New Map created with 154 points
+New Map created with 153 points
+Fail to track local map!
+SYSTEM-> Reseting active map in monocular case
+LM: Active map reset recieved
+LM: Active map reset, waiting...
+LM: Reseting current map in Local Mapping...
+LM: End reseting Local Mapping...
+LM: Reset free the mutex
+LM: Active map reset, Done!!!
+mnFirstFrameId = 71
+mnInitialFrameId = 0
+6 Frames set to lost
+First KF:7; Map init KF:0
+New Map created with 180 points
 *Loop detected
 Local Mapping STOP
 Local Mapping RELEASE
 Local Mapping STOP
 Local Mapping RELEASE
-Shutdown
--------
-
-median tracking time: 0.0226007
-mean tracking time: 0.0230624
-
-Saving trajectory of all maps to /home/daniel/eth-courses/vision-algorithms/miniproject/slam-failure-benchmark/results/orbslam3/euroc/V2_02_medium/run_5/traj_final.txt ...
-2277 poses saved
-
-Saving keyframe trajectory of all maps to /home/daniel/eth-courses/vision-algorithms/miniproject/slam-failure-benchmark/results/orbslam3/euroc/V2_02_medium/run_5/traj_kf.txt ...
-253 keyframes saved
-
-Saving keyframe trajectory to /home/daniel/eth-courses/vision-algorithms/miniproject/slam-failure-benchmark/results/orbslam3/euroc/V2_02_medium/run_5/KeyFrameTrajectory.txt ...
-
-Saving trajectory to /home/daniel/eth-courses/vision-algorithms/miniproject/slam-failure-benchmark/results/orbslam3/euroc/V2_02_medium/run_5/FrameTrajectory_euroc.txt ...
-There are 1 maps in the atlas
-  Map 0 has 253 KFs
-
-End of saving trajectory to /home/daniel/eth-courses/vision-algorithms/miniproject/slam-failure-benchmark/results/orbslam3/euroc/V2_02_medium/run_5/FrameTrajectory_euroc.txt ...
+Sophus ensure failed in function 'static Sophus::SO3<Scalar_> Sophus::SO3<Scalar_, Options>::expAndTheta(const Tangent&, Sophus::SO3<Scalar_, Options>::Scalar*) [with Scalar_ = float; int Options = 0; Sophus::SO3<Scalar_, Options>::Tangent = Eigen::Matrix<float, 3, 1>; Sophus::SO3<Scalar_, Options>::Scalar = float]', file '/data/storage/vamr_2026_1/slam-failure-benchmark/systems/ORB_SLAM3/Thirdparty/Sophus/sophus/so3.hpp', line 614.
+SO3::exp failed! omega: -nan -nan -nan, real: -nan, img: -nan

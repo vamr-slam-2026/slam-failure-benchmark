@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import json
 import os
 import sys
 from pathlib import Path
@@ -87,6 +88,20 @@ def load_calib(entry: dict, raw: Path) -> dict:
         return dict(model=c.get("model", "pinhole"), width=int(c["width"]), height=int(c["height"]),
                     K=list(map(float, c["intrinsics"])), D=list(map(float, c.get("distortion", []))))
     f = resolve(raw, c["file"])
+    if src == "eth3d_txt":           # ETH3D calibration.txt 'fx fy cx cy' (images already undistorted)
+        K = list(map(float, f.read_text().split()[:4]))
+        first = next(iter(list_frames(entry, raw)))[1]
+        img = cv2.imread(str(first), cv2.IMREAD_UNCHANGED)
+        if img is None:
+            raise IOError(f"cannot read {first}")
+        return dict(model="pinhole", width=int(img.shape[1]), height=int(img.shape[0]), K=K, D=[], file=str(f))
+    if src == "lamaria_json":        # LaMAria pinhole_calibrations/<seq>.json, cam0 = left (PINHOLE, rectified)
+        cam = json.loads(f.read_text())[c.get("camera", "cam0")]
+        if cam["model"] != "PINHOLE":
+            raise ValueError(f"{f}: expected a PINHOLE camera, got {cam['model']}")
+        return dict(model="pinhole", width=int(cam["resolution"]["width"]),
+                    height=int(cam["resolution"]["height"]), K=list(map(float, cam["params"][:4])), D=[],
+                    file=str(f))
     d = yaml.safe_load(f.read_text())
     if src == "sensor_yaml":         # ASL sensor.yaml
         model = {"radial-tangential": "radtan", "radtan": "radtan", "equidistant": "equidistant",
@@ -175,7 +190,7 @@ def body_to_cam(entry: dict, raw: Path, cal: dict):
 def prepare(entry: dict, data_root: Path, force: bool = False) -> Path:
     raw = data_root / "raw" / entry["path"]
     out = data_root / "prepared" / entry["dataset"] / entry["sequence"]
-    if (out / "rgb.txt").exists() and not force:
+    if (out / "meta.yaml").exists() and not force:   # meta.yaml is written last: complete
         print(f"[skip] {out} exists (use --force)")
         return out
     if not raw.is_dir():
@@ -185,6 +200,10 @@ def prepare(entry: dict, data_root: Path, force: bool = False) -> Path:
         raise RuntimeError(f"no frames found for {entry['dataset']}/{entry['sequence']}")
     cal = load_calib(entry, raw)
     K_new, mx, my = undistort_maps(cal)
+    fps = entry.get("fps", 30)
+    if fps == "auto":                # median frame interval (LaMAria, ETH3D)
+        ts = np.array([t for t, _ in frames])
+        fps = float(1.0 / np.median(np.diff(ts))) if len(ts) > 1 else 30.0
 
     (out / "rgb").mkdir(parents=True, exist_ok=True)
     lines = []
@@ -210,15 +229,23 @@ def prepare(entry: dict, data_root: Path, force: bool = False) -> Path:
     (out / "calib.txt").write_text(f"{fx:.6f} {fy:.6f} {cx:.6f} {cy:.6f}\n")
     (out / "mast3r_calib.yaml").write_text(yaml.safe_dump(
         {"width": W, "height": H, "calibration": [float(fx), float(fy), float(cx), float(cy)]}))
-    (out / "orbslam3.yaml").write_text(orbslam3_yaml(K_new, W, H, entry.get("fps", 30)))
+    (out / "orbslam3.yaml").write_text(orbslam3_yaml(K_new, W, H, fps))
 
     gt_path = resolve(raw, entry["gt"])
-    traj = gt_convert.convert(entry["format"], gt_path, body_to_cam(entry, raw, cal), fps=float(entry.get("fps", 10)))
+    traj = gt_convert.convert(entry["format"], gt_path, body_to_cam(entry, raw, cal), fps=float(fps))
     gt_convert.write_tum(traj, out / "gt_tum.txt")
+    # frames and GT must share a time base, otherwise every evaluation silently fails
+    ts = np.array([t for t, _ in frames])
+    g0, g1 = float(traj.timestamps[0]), float(traj.timestamps[-1])
+    gt_cover = float(np.mean((ts >= g0) & (ts <= g1)))
+    if gt_cover < 0.5:
+        print(f"[warn] {entry['dataset']}/{entry['sequence']}: only {gt_cover:.0%} of the frames lie in the GT time "
+              f"range (frames {ts[0]:.3f}-{ts[-1]:.3f} s, GT {g0:.3f}-{g1:.3f} s): check the time base")
 
     (out / "meta.yaml").write_text(yaml.safe_dump({
         "entry": entry, "raw": str(raw), "n_frames": len(frames), "calibration_in": cal,
-        "K_out": [float(fx), float(fy), float(cx), float(cy)], "gt_poses": int(traj.num_poses),
+        "K_out": [float(fx), float(fy), float(cx), float(cy)], "fps": float(fps), "gt_poses": int(traj.num_poses),
+        "frames_in_gt_range": round(gt_cover, 4),
     }, sort_keys=False))
     print(f"[ok] {out}: {len(frames)} frames, {traj.num_poses} GT poses, model={cal['model']}")
     return out
@@ -235,7 +262,14 @@ def main(argv=None):
     if not a.data_root:
         ap.error("--data-root or $DATA_ROOT required")
     entries = load_config(a.config)
-    todo = entries if a.all else [find_entry(entries, a.dataset, a.sequence)]
+    if a.all:
+        todo = entries
+    elif a.dataset and not a.sequence:   # every sequence of one dataset
+        todo = [e for e in entries if e["dataset"] == a.dataset]
+        if not todo:
+            ap.error(f"no sequences of dataset {a.dataset!r} in {a.config}")
+    else:
+        todo = [find_entry(entries, a.dataset, a.sequence)]
     failed = []
     for e in todo:
         try:

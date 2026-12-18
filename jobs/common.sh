@@ -1,11 +1,20 @@
 #!/usr/bin/env bash
-# Shared environment for all Euler jobs. Source it, don't execute it:
+# Shared environment for all jobs (Euler, the snaga GPU server, local). Source it, don't execute it:
 #   source "$(dirname "$0")/common.sh"
 # Every variable can be overridden from the calling environment.
 
 # ---------------------------------------------------------------- paths
 export REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 export SYSTEMS_DIR="${SYSTEMS_DIR:-$REPO_ROOT/systems}"
+# snaga (RPG GPU server): data on /data/storage (the home quota is ~20 GB), results into the repo's
+# results/ (committed per dataset). Euler: $SCRATCH.
+SNAGA_STORAGE="${SNAGA_STORAGE:-/data/storage/vamr_2026_1}"
+if [[ -z "${SCRATCH:-}" && -d "$SNAGA_STORAGE/vamr_data" ]]; then
+    export DATA_ROOT="${DATA_ROOT:-$SNAGA_STORAGE/vamr_data}"
+    export RESULTS_ROOT="${RESULTS_ROOT:-$REPO_ROOT/results}"
+    export LOG_ROOT="${LOG_ROOT:-$SNAGA_STORAGE/vamr_data/logs}"
+    export CONDA_ROOT="${CONDA_ROOT:-$SNAGA_STORAGE/miniforge3}"
+fi
 export DATA_ROOT="${DATA_ROOT:-$SCRATCH/data}"
 export RESULTS_ROOT="${RESULTS_ROOT:-$SCRATCH/results}"
 export LOG_ROOT="${LOG_ROOT:-$SCRATCH/logs}"
@@ -36,6 +45,17 @@ conda_activate() {
         return 1
     fi
     conda activate "$1"
+}
+
+# Evaluation env: the repo's .venv (requirements-eval.txt) if it exists, else the conda env.
+export EVAL_VENV="${EVAL_VENV:-$REPO_ROOT/.venv}"
+eval_activate() {
+    if [[ -f "$EVAL_VENV/bin/activate" ]]; then
+        # shellcheck disable=SC1091
+        source "$EVAL_VENV/bin/activate"
+    else
+        conda_activate "$CONDA_ENV_EVAL"
+    fi
 }
 
 # ---------------------------------------------------------------- systems

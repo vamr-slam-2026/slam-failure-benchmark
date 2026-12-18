@@ -1,0 +1,305 @@
+{
+  "system": "orbslam3",
+  "dataset": "eth3d",
+  "sequence": "camera_shake_3",
+  "run": 1,
+  "evaluated": {
+    "headline": "final",
+    "alignment": "sim3 per final map",
+    "min_poses_per_map": 10,
+    "trajectories": {
+      "headline": "final",
+      "also": [
+        "kf",
+        "online",
+        "refined"
+      ]
+    },
+    "scale": 1.6118802038446374,
+    "gt_source": "signals file /data/storage/vamr_2026_1/vamr_data/prepared/eth3d/camera_shake_3/sequence_signals.csv",
+    "gt_at_images": "interpolated (position linear, rotation slerp) between GT samples <= gt_max_gap apart (sequence_signals --gt-max-gap, default 0.1 s)",
+    "association_tolerance_s": 0.0001,
+    "filtering": "none"
+  },
+  "ok": true,
+  "ate": {
+    "final": {
+      "largest_map": {
+        "map_id": 0,
+        "n_poses": 26,
+        "n_gt": 26,
+        "scale": 1.6118802038446374,
+        "aligned": true,
+        "rmse": 0.01483164491598014,
+        "mean": 0.012556537060276908,
+        "median": 0.011467180388678392,
+        "max": 0.040758176411740316,
+        "n": 26
+      },
+      "maps": [
+        {
+          "map_id": 0,
+          "n_poses": 26,
+          "n_gt": 26,
+          "scale": 1.6118802038446374,
+          "aligned": true,
+          "rmse": 0.01483164491598014,
+          "mean": 0.012556537060276908,
+          "median": 0.011467180388678392,
+          "max": 0.040758176411740316,
+          "n": 26
+        }
+      ],
+      "pooled_rmse": 0.01483164491598014,
+      "pooled_n": 26,
+      "n_maps": 1,
+      "n_maps_aligned": 1
+    },
+    "kf": {
+      "largest_map": {
+        "map_id": 0,
+        "n_poses": 13,
+        "n_gt": 13,
+        "scale": 1.612094961099178,
+        "aligned": true,
+        "rmse": 0.010600545552321892,
+        "mean": 0.009520937071240656,
+        "median": 0.00814696985423323,
+        "max": 0.018791011583931656,
+        "n": 13
+      },
+      "maps": [
+        {
+          "map_id": 0,
+          "n_poses": 13,
+          "n_gt": 13,
+          "scale": 1.612094961099178,
+          "aligned": true,
+          "rmse": 0.010600545552321892,
+          "mean": 0.009520937071240656,
+          "median": 0.00814696985423323,
+          "max": 0.018791011583931656,
+          "n": 13
+        }
+      ],
+      "pooled_rmse": 0.010600545552321892,
+      "pooled_n": 13,
+      "n_maps": 1,
+      "n_maps_aligned": 1
+    },
+    "online": {
+      "largest_map": {
+        "map_id": 0,
+        "n_poses": 26,
+        "n_gt": 26,
+        "scale": 1.749818220546228,
+        "aligned": true,
+        "rmse": 0.01891972141000245,
+        "mean": 0.015656875286302725,
+        "median": 0.01222796900800109,
+        "max": 0.052966594324593844,
+        "n": 26
+      },
+      "maps": [
+        {
+          "map_id": 0,
+          "n_poses": 26,
+          "n_gt": 26,
+          "scale": 1.749818220546228,
+          "aligned": true,
+          "rmse": 0.01891972141000245,
+          "mean": 0.015656875286302725,
+          "median": 0.01222796900800109,
+          "max": 0.052966594324593844,
+          "n": 26
+        }
+      ],
+      "pooled_rmse": 0.01891972141000245,
+      "pooled_n": 26,
+      "n_maps": 1,
+      "n_maps_aligned": 1
+    },
+    "refined": {
+      "largest_map": {
+        "map_id": 0,
+        "n_poses": 25,
+        "n_gt": 25,
+        "scale": 1.5981150570758549,
+        "aligned": true,
+        "rmse": 0.011871472420785487,
+        "mean": 0.01031154030901369,
+        "median": 0.008877563177181592,
+        "max": 0.022854756497614672,
+        "n": 25
+      },
+      "maps": [
+        {
+          "map_id": 0,
+          "n_poses": 25,
+          "n_gt": 25,
+          "scale": 1.5981150570758549,
+          "aligned": true,
+          "rmse": 0.011871472420785487,
+          "mean": 0.01031154030901369,
+          "median": 0.008877563177181592,
+          "max": 0.022854756497614672,
+          "n": 25
+        }
+      ],
+      "pooled_rmse": 0.011871472420785487,
+      "pooled_n": 25,
+      "n_maps": 1,
+      "n_maps_aligned": 1
+    }
+  },
+  "coverage": {
+    "n_images": 285,
+    "processed": 1.0,
+    "online_valid": 0.0912280701754386,
+    "final": 0.0912280701754386,
+    "largest_final_map": 0.0912280701754386,
+    "gt": 1.0,
+    "init_frame": 249,
+    "init_time_s": 9.436995983000088
+  },
+  "rpe_consecutive": {
+    "trans_mpm": {
+      "mean": 0.9445983555738999,
+      "median": 0.7863206460194626,
+      "max": 3.7741944694186813,
+      "n": 25
+    },
+    "rot_dps": {
+      "mean": 14.915676445179512,
+      "median": 9.17548293836502,
+      "max": 53.05063024816667,
+      "n": 25
+    },
+    "n_spanning_gaps": 0
+  },
+  "rpe_1s": null,
+  "rpe_1m": null,
+  "scale_drift": null,
+  "counts": {
+    "recently_lost": 1,
+    "tracking_lost": 0,
+    "new_map": 0,
+    "loop_closure": 0,
+    "map_merge": 0,
+    "reset": 0,
+    "init_done": 1,
+    "relocalized": 0,
+    "maps_final": 1,
+    "keyframes": 14,
+    "episodes": 2
+  },
+  "meta": {
+    "program": "mono_tum (vamr)",
+    "vocabulary": "/data/storage/vamr_2026_1/slam-failure-benchmark/systems/ORB_SLAM3/Vocabulary/ORBvoc.txt",
+    "settings": "/data/storage/vamr_2026_1/vamr_data/prepared/eth3d/camera_shake_3/orbslam3.yaml",
+    "sequence_dir": "/data/storage/vamr_2026_1/vamr_data/prepared/eth3d/camera_shake_3",
+    "timestamps": "/data/storage/vamr_2026_1/vamr_data/prepared/eth3d/camera_shake_3/rgb.txt",
+    "viewer": false,
+    "hostname": "snaga",
+    "start_time": "2026-12-13T12:48:53+0100",
+    "end_time": "2026-12-13T12:49:18+0100",
+    "runtime_s": 24.909,
+    "n_images": 285,
+    "n_valid_poses": 26,
+    "n_keyframes_created": 14,
+    "n_maps_created": 1,
+    "n_maps_final": 1,
+    "n_loop_closures": 0,
+    "n_map_merges": 0,
+    "n_resets": 0,
+    "track_time_median_ms": 16.079,
+    "track_time_mean_ms": 17.787,
+    "refinement": {
+      "method": "re-extract ORB, SearchByProjection on the local map of the bracketing keyframes, PoseOptimization (2 passes)",
+      "settings": {
+        "min_inliers": 30,
+        "max_kf_gap_s": 2.0,
+        "n_covisibles": 10,
+        "search_th": [
+          3.0,
+          1.0
+        ]
+      },
+      "counts": {
+        "ok": 24,
+        "one_sided": 1,
+        "cross_map": 0,
+        "failed": 1,
+        "skipped": 259
+      },
+      "n_refined": 25,
+      "runtime_s": 1.05,
+      "existing_files_fnv1a64": {
+        "poses_per_image.csv": "925cb0ae50a44082",
+        "traj_final.txt": "5a13e5ce4c80307c",
+        "traj_final_maps.csv": "279cc4b1b143e683",
+        "traj_kf.txt": "8e142c0e9065ee06",
+        "traj_kf_maps.csv": "7c00566c8cf6f500",
+        "KeyFrameTrajectory.txt": "236aa927c1e370df",
+        "FrameTrajectory_euroc.txt": "d86c1d13aadc56e5",
+        "meta.json": "283b3b1f75412595"
+      }
+    },
+    "dataset": "eth3d",
+    "sequence": "camera_shake_3",
+    "system_commit": "85e64c2",
+    "bench_commit": "fdde068",
+    "slurm_job_id": "",
+    "run_id": "1",
+    "settings_sha256": "cc5220e4af909ded3c94841ac0e54330fbba1a6a903e666c10cf911d7ec170b1",
+    "gpu_model": "Quadro RTX 8000, Quadro RTX 8000, Quadro RTX 8000, Quadro RTX 8000, Quadro RTX 8000",
+    "cpu_model": "Intel(R) Xeon(R) Gold 6252 CPU @ 2.10GHz",
+    "n_threads": 96,
+    "input_width": 739,
+    "input_height": 458,
+    "input_fx": 726.287415,
+    "input_fy": 726.287415,
+    "input_cx": 354.649689,
+    "input_cy": 186.465668,
+    "undistorted": true,
+    "calibrated": true,
+    "calib_sha256": "cc5220e4af909ded3c94841ac0e54330fbba1a6a903e666c10cf911d7ec170b1",
+    "frames_sha256": "10faaf9fca059e41647ac320d92df48b3df569329b30a4a41be41873a77f69e8",
+    "system_specific": {
+      "system": "orbslam3",
+      "ORBextractor": {
+        "nFeatures": 1500,
+        "scaleFactor": 1.2,
+        "nLevels": 8,
+        "iniThFAST": 20,
+        "minThFAST": 7
+      }
+    }
+  },
+  "tracking_error": {
+    "trans_m": {
+      "mean": 0.01201544919649276,
+      "median": 0.009807528369873239,
+      "max": 0.031408915485052286,
+      "n": 25
+    },
+    "rot_deg": {
+      "mean": 5.623721637463359,
+      "median": 5.65059857535697,
+      "max": 5.893375438557329,
+      "n": 25
+    }
+  },
+  "run_info": {
+    "system": "orbslam3",
+    "instrumented": true,
+    "stride": 1,
+    "n_processed": 285,
+    "n_images_sequence": 285,
+    "init_frame_idx": 249,
+    "init_time_s": 9.436995983000088,
+    "n_keyframes_final": 13,
+    "seed": null,
+    "gpu_peak_mem_mb": null
+  }
+}

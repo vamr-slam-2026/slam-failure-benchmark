@@ -64,6 +64,14 @@ def test_lamaria_ns_comma(tmp_path):
     np.testing.assert_allclose(traj.positions_xyz[1], [1, 0, 0])
 
 
+def test_lamaria_ns_below_1000s(tmp_path):
+    # R_05_medium / R_06_medium end before 1000 s device time; still ns, not seconds
+    p = tmp_path / "pGT.txt"
+    p.write_text("12500000000 0 0 0 0 0 0 1\n457000000000 1 0 0 0 0 0 1\n")
+    traj = gc.read_lamaria(p)
+    np.testing.assert_allclose(traj.timestamps, [12.5, 457.0])
+
+
 def test_tum_cli_roundtrip(tmp_path):
     src = tmp_path / "groundtruth.txt"
     src.write_text("# ground truth\n1305031098.6659 1.3 0.6 1.6 0.66 0.62 -0.29 -0.31\n")
