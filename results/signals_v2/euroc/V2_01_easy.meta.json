@@ -1,0 +1,215 @@
+{
+  "dataset": "euroc",
+  "sequence": "V2_01_easy",
+  "prepared": "/data/storage/vamr_2026_1/vamr_data/prepared/euroc/V2_01_easy",
+  "raw": "/data/storage/vamr_2026_1/vamr_data/raw/euroc/V2_01_easy",
+  "undistortion_version": 3,
+  "n_frames": 2280,
+  "image_size": [
+    752,
+    480
+  ],
+  "K": [
+    458.654,
+    457.296,
+    367.215,
+    248.375
+  ],
+  "fps": 20.0,
+  "gt": {
+    "file": "/data/storage/vamr_2026_1/vamr_data/prepared/euroc/V2_01_easy/gt_tum.txt",
+    "frame": "cam0: GT body (Vicon/Leica on the IMU body) moved to cam0 with T_BS of mav0/cam0/sensor.yaml (T_W_C = T_W_B T_BS, eval/gt_convert.read_euroc)",
+    "format": "euroc",
+    "T_body_cam": "auto",
+    "transform_applied_at_preparation": true
+  },
+  "settings": {
+    "saturated_level": 250,
+    "black_level": 5,
+    "fast_threshold": 20,
+    "grid": [
+      8,
+      6
+    ],
+    "local_half_s": 1.0,
+    "brightness_dt_s": 0.2,
+    "brightness_smooth_half_s": 0.05,
+    "sample_dt_s": 0.25,
+    "pair_gaps": [
+      1,
+      2,
+      4
+    ],
+    "sift_features": 1500,
+    "ratio": 0.6,
+    "mutual": true,
+    "max_matches": 600,
+    "epi_thresh_px": 3.0,
+    "epi_rel": 3.0,
+    "min_matches_dyn": 40,
+    "min_baseline_m": 0.02,
+    "min_matches": 20,
+    "tri_min_angle_deg": 1.0,
+    "tri_max_reproj_px": 2.0,
+    "tri_min_points": 20,
+    "interp_max_gap_samples": 3,
+    "parallax_window_s": 1.0,
+    "gt_max_gap_s": 0.1,
+    "gt_grid_hz": 100.0,
+    "gt_smooth_s": 0.11,
+    "time_offset_grid_s": [
+      -0.05,
+      0.05,
+      0.005
+    ],
+    "time_offset_pairs": 150,
+    "epi_gate_px": 3.0,
+    "depth_factor": 5000.0,
+    "depth_max_dt_s": 0.02,
+    "depth_max_m": 20.0
+  },
+  "z_spec": {
+    "gt_w_dps": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 1.0
+    },
+    "gt_v_mps": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.02
+    },
+    "gt_alpha_radps2": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.1
+    },
+    "gt_acc_mps2": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.1
+    },
+    "shake_index": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.25
+    },
+    "parallax_deg": {
+      "sign": -1,
+      "transform": "log",
+      "min_scale": 0.05
+    },
+    "rot_parallax_ratio": {
+      "sign": 1,
+      "transform": "log",
+      "min_scale": 0.05
+    },
+    "brightness": {
+      "sign": -1,
+      "transform": "lin",
+      "min_scale": 2.0
+    },
+    "brightness_change": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 1.0
+    },
+    "saturated_pct": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.5
+    },
+    "black_pct": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.5
+    },
+    "sharpness": {
+      "sign": -1,
+      "transform": "log",
+      "min_scale": 0.05
+    },
+    "sharpness_rel": {
+      "sign": -1,
+      "transform": "log",
+      "min_scale": 0.05
+    },
+    "fast_count": {
+      "sign": -1,
+      "transform": "log1p",
+      "min_scale": 0.05
+    },
+    "grad_mean": {
+      "sign": -1,
+      "transform": "lin",
+      "min_scale": 0.5
+    },
+    "feature_coverage": {
+      "sign": -1,
+      "transform": "lin",
+      "min_scale": 0.03
+    },
+    "dynamic_share": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.02
+    },
+    "brightness_change_02s": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 1.0
+    },
+    "exposure_bad_pct": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.5
+    },
+    "fast_rel": {
+      "sign": -1,
+      "transform": "log",
+      "min_scale": 0.05
+    },
+    "image_motion_px": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.5
+    }
+  },
+  "code_version": "c92deb300ee2ea02",
+  "code_commit": "9f0979c7e15c0983acc38f17a8f31dc7ee27ba9d",
+  "input_fingerprint": "6da55003a7fbeca802345469f5ff7847dd4d34b5c0ae610dad41a352a9f650d7",
+  "created": "2026-12-18T14:13:28+0100",
+  "gt_available": true,
+  "sample_step": 5,
+  "n_sampled": 456,
+  "n_pairs_matched": 1361,
+  "images_sha256": "87783fad48e7d8b24039aa311c56a48ae086431a034ead21b2bfcc73aaccb8a3",
+  "epipolar": {
+    "status": "PASS",
+    "median_px_slow_half": 0.2642959968756996,
+    "median_px_all": 0.32416525665577706,
+    "n_pairs": 417,
+    "gate_px": 3.0,
+    "note": "median over pairs of the per-pair median symmetric epipolar distance (GT relative pose, prepared K); pairs with the slower half of the GT rotation speeds"
+  },
+  "gt_time_offset_s": -2.7755575615628914e-17,
+  "n_depth_samples": 417,
+  "n_dynamic_samples": 417,
+  "depth_comparison": null,
+  "runtime_s": {
+    "sift": 29.56,
+    "read_decode": 10.33,
+    "matching": 8.48,
+    "sharpness": 7.06,
+    "gradient": 5.84,
+    "fast_coverage": 4.89,
+    "brightness_saturation": 3.66,
+    "gt_time_offset": 2.7,
+    "epipolar_triangulation": 1.53,
+    "gt_motion": 0.18,
+    "valid_mask": 0.1,
+    "zscores": 0.01
+  },
+  "runtime_total_s": 74.3,
+  "wall_time_s": 74.9
+}

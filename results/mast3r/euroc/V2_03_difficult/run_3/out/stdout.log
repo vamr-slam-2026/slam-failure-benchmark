@@ -1,0 +1,135 @@
+/data/storage/vamr_2026_1/vamr_data/prepared/euroc/V2_03_difficult
+{'use_calib': True, 'single_thread': True, 'dataset': {'subsample': 1, 'img_downsample': 1, 'center_principle_point': True}, 'matching': {'max_iter': 10, 'lambda_init': 1e-08, 'convergence_thresh': 1e-06, 'dist_thresh': 0.1, 'radius': 3, 'dilation_max': 5}, 'tracking': {'min_match_frac': 0.05, 'max_iters': 50, 'C_conf': 0.0, 'Q_conf': 1.5, 'rel_error': 0.001, 'delta_norm': 0.001, 'huber': 1.345, 'match_frac_thresh': 0.333, 'sigma_ray': 0.003, 'sigma_dist': 10.0, 'sigma_pixel': 1.0, 'sigma_depth': 10.0, 'sigma_point': 0.05, 'pixel_border': -10, 'depth_eps': 1e-06, 'filtering_mode': 'weighted_pointmap', 'filtering_score': 'median'}, 'local_opt': {'pin': 1, 'window_size': 1000000.0, 'C_conf': 0.0, 'Q_conf': 1.5, 'min_match_frac': 0.1, 'pixel_border': -10, 'depth_eps': 1e-06, 'max_iters': 10, 'sigma_ray': 0.003, 'sigma_dist': 10.0, 'sigma_pixel': 1.0, 'sigma_depth': 10.0, 'sigma_point': 0.05, 'delta_norm': 1e-08, 'use_cuda': True}, 'retrieval': {'k': 3, 'min_thresh': 0.005}, 'reloc': {'min_match_frac': 0.3, 'strict': True}, 'inherit': '/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/config/eval_calib.yaml', 'vamr_log_dir': '/data/storage/vamr_2026_1/slam-failure-benchmark/results/mast3r/euroc/V2_03_difficult/run_3/out/raw'}
+/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/thirdparty/mast3r/mast3r/model.py:24: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  ckpt = torch.load(model_path, map_location='cpu')
+... loading model from checkpoints/MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric.pth
+instantiating : AsymmetricMASt3R(enc_depth=24, dec_depth=12, enc_embed_dim=1024, dec_embed_dim=768, enc_num_heads=16, dec_num_heads=12, pos_embed='RoPE100',img_size=(512, 512), head_type='catmlp+dpt', output_mode='pts3d+desc24', depth_mode=('exp', -inf, inf), conf_mode=('exp', 1, inf), patch_embed_cls='PatchEmbedDust3R', two_confs=True, desc_conf_mode=('exp', 0, inf), landscape_only=False)
+<All keys matched successfully>
+/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/thirdparty/mast3r/mast3r/retrieval/processor.py:70: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  ckpt = torch.load(modelname, 'cpu')  # TODO from pretrained to download it automatically
+/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/mast3r_slam/frame.py:116: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at ../torch/csrc/utils/tensor_numpy.cpp:206.)
+  uimg = torch.from_numpy(img["unnormalized_img"]) / 255.0
+Loading retrieval model from checkpoints/MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric_retrieval_trainingfree.pth
+Database retrieval 9 :  {7}
+Database retrieval 10 :  {6, 7}
+Database retrieval 11 :  {5, 6, 7}
+Database retrieval 12 :  {10}
+Database retrieval 13 :  {11, 5, 6}
+Database retrieval 14 :  {12, 4}
+Database retrieval 15 :  {13, 5, 6}
+Database retrieval 16 :  {5, 6}
+Database retrieval 17 :  {9, 6, 7}
+Database retrieval 18 :  {8, 9}
+Database retrieval 28 :  {3, 2}
+Database retrieval 29 :  {2, 3}
+Database retrieval 30 :  {3, 4, 15}
+Database retrieval 31 :  {16, 5, 15}
+Database retrieval 41 :  {10, 12}
+Database retrieval 42 :  {16, 11, 6}
+Database retrieval 43 :  {12, 14}
+Database retrieval 45 :  {43}
+Database retrieval 47 :  {34}
+Database retrieval 48 :  {20, 46}
+Database retrieval 49 :  {20, 21}
+Database retrieval 50 :  {21, 1}
+Database retrieval 51 :  {49}
+Database retrieval 52 :  {49, 50}
+Database retrieval 53 :  {51, 47}
+Database retrieval 54 :  {46, 47}
+Database retrieval 55 :  {51, 53}
+Database retrieval 56 :  {52, 53}
+Database retrieval 57 :  {0, 1}
+Database retrieval 58 :  {2, 3, 29}
+Database retrieval 59 :  {3, 4, 30}
+Database retrieval 60 :  {43, 13, 14}
+Database retrieval 61 :  {16, 42, 13}
+Database retrieval 62 :  {16, 10}
+Database retrieval 63 :  {17, 10, 9}
+Database retrieval 64 :  {8, 9, 18}
+Database retrieval 66 :  {18}
+Database retrieval 67 :  {40, 41, 9}
+Database retrieval 68 :  {42, 43, 44}
+Database retrieval 69 :  {44, 45}
+Database retrieval 70 :  {45, 46}
+Database retrieval 71 :  {46, 45}
+Database retrieval 72 :  {70, 55}
+Database retrieval 73 :  {0, 57, 56}
+Database retrieval 74 :  {1, 50}
+Database retrieval 75 :  {0, 73}
+Database retrieval 76 :  {46, 54, 47}
+Database retrieval 77 :  {52, 54}
+Database retrieval 78 :  {52, 22, 23}
+Database retrieval 79 :  {24, 52}
+Database retrieval 80 :  {74, 52}
+Database retrieval 81 :  {74, 52}
+Database retrieval 82 :  {0, 1, 74}
+Database retrieval 83 :  {81}
+Database retrieval 84 :  {81}
+Database retrieval 87 :  {85}
+Database retrieval 88 :  {85, 86}
+FPS: 4.315855909702732
+FPS: 4.511905042147415
+FPS: 4.560892196930527
+FPS: 4.6052930551773725
+FPS: 4.620276523666266
+FPS: 4.617569845865373
+FPS: 4.532366785287609
+FPS: 4.514230405466594
+FPS: 4.492743737872533
+FPS: 4.474953784478665
+FPS: 4.488734544326256
+FPS: 4.492070955582593
+FPS: 4.482885255433261
+FPS: 4.438654419917514
+FPS: 4.445295604109476
+FPS: 4.396164997876777
+FPS: 4.36782578841424
+FPS: 4.318536943720854
+FPS: 4.329945263046924
+FPS: 4.313302487411667
+FPS: 4.326883182832748
+FPS: 4.305923244932455
+FPS: 4.265477277855765
+FPS: 4.235829994651146
+FPS: 4.219559532206976
+FPS: 4.203727209647994
+FPS: 4.206576755196245
+FPS: 4.196777975635816
+FPS: 4.190074774515321
+FPS: 4.201535697247221
+FPS: 4.1916436088728855
+FPS: 4.180835994289197
+FPS: 4.185539881131627
+FPS: 4.172958169354686
+FPS: 4.161552632307723
+FPS: 4.156196381837787
+FPS: 4.131633165989621
+FPS: 4.120412590414538
+FPS: 4.087561632144021
+FPS: 4.084273259744474
+FPS: 4.05910236248376
+FPS: 4.017342776738688
+FPS: 4.029261455864383
+FPS: 4.027863568870082
+FPS: 4.023676547560855
+FPS: 4.034447442722054
+FPS: 4.029988638724439
+FPS: 4.025412262821774
+FPS: 4.010334081656485
+FPS: 3.9929368638468583
+FPS: 3.9972988604387303
+FPS: 3.985985730858844
+FPS: 3.9714437039971124
+FPS: 3.9705436823532927
+FPS: 3.946052328334322
+FPS: 3.946081796396177
+FPS: 3.9438702242283936
+FPS: 3.931317740592081
+FPS: 3.9092940792570747
+FPS: 3.909188235603604
+FPS: 3.907155907569034
+FPS: 3.916022983156694
+FPS: 3.910244061535713
+FPS: 3.8922225750338324
+done
+[mast3r_run] 1922 frames, 89 keyframes, 0 tracking failures, 51 loop closures -> /data/storage/vamr_2026_1/slam-failure-benchmark/results/mast3r/euroc/V2_03_difficult/run_3/out
