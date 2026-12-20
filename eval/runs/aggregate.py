@@ -13,13 +13,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from eval.run_format import INSTRUMENTED
-from eval.runs.io import undistortion_version
+from eval.runs.io import raw_dir, undistortion_version
 
 RUN_FIELDS = {
     "ate_final_rmse": "ate.final.largest_map.rmse",
@@ -85,6 +86,31 @@ def _get(d, dotted):
     return d
 
 
+def _status(run_dir: Path) -> dict:
+    p = run_dir / "out" / "status.txt"
+    if not p.exists():
+        return {}
+    return dict(line.split("=", 1) for line in p.read_text().splitlines() if "=" in line)
+
+
+def _failed_run(run_dir: Path) -> dict | None:
+    """Row for a run that never got an eval/metrics.json (crashed, killed, no trajectory): not successful,
+    no metrics; identity, version and runtime from out/status.txt. None if the folder holds no run."""
+    st = _status(run_dir)
+    if not st:
+        return None
+    row = {"system": st.get("system"), "dataset": st.get("dataset"), "sequence": st.get("sequence"),
+           "run": int(run_dir.name.split("_", 1)[1]), "ok": False}
+    row |= {k: None for k in RUN_FIELDS}
+    row["runtime_s"] = pd.to_numeric(st.get("runtime_s"), errors="coerce")
+    row["run_dir"] = str(run_dir)
+    v = undistortion_version(run_dir)
+    if not (raw_dir(run_dir) / "meta.json").exists() and st.get("undistortion_version", "").isdigit():
+        v = int(st["undistortion_version"])           # crashed before meta.json was written
+    row["undistortion_version"] = v
+    return row
+
+
 def collect(root: Path) -> pd.DataFrame:
     runs = []
     for mp in sorted(root.glob("**/eval/metrics.json")):
@@ -95,6 +121,10 @@ def collect(root: Path) -> pd.DataFrame:
         row["run_dir"] = str(mp.parent.parent)
         row["undistortion_version"] = undistortion_version(mp.parent.parent)
         runs.append(row)
+    # runs without metrics count as failed (otherwise a crashed run vanishes from 'x/N successful')
+    for d in sorted(p for p in root.glob("**/run_*") if p.is_dir() and re.fullmatch(r"run_\d+", p.name)):
+        if not (d / "eval" / "metrics.json").exists() and (row := _failed_run(d)) is not None:
+            runs.append(row)
     return pd.DataFrame(runs)
 
 

@@ -65,6 +65,21 @@ def test_aggregate_never_mixes_versions(tmp_path):
     assert sorted(R["run"]) == [1, 2] and set(R["undistortion_version"]) == {1}
 
 
+def test_aggregate_counts_runs_without_metrics_as_failed(tmp_path):
+    _run(tmp_path, "dpvo", 1, 2)
+    crashed = tmp_path / "dpvo" / "ds" / "seq" / "run_2" / "out"          # crashed before meta.json / eval
+    crashed.mkdir(parents=True)
+    (crashed / "status.txt").write_text("status=failed\nexit_code=134\nsystem=dpvo\ndataset=ds\nsequence=seq\n"
+                                        "runtime_s=101\nundistortion_version=2\n")
+    root = tmp_path / "dpvo"
+    aggregate.main(["--results-root", str(root), "--no-status-plots"])
+    R = pd.read_csv(root / "summary_runs.csv").sort_values("run")
+    assert R["run"].tolist() == [1, 2] and R["ok"].tolist() == [True, False] and R["runtime_s"].iloc[1] == 101
+    S = pd.read_csv(root / "summary.csv")
+    assert S["successful"].tolist() == ["1/2"] and S["n_runs"].tolist() == [2]
+    assert S["ate_final_rmse"].tolist() == [0.1]                          # accuracy over successful runs only
+
+
 def test_sha256_file_reads_in_chunks(tmp_path):
     blob = bytes(range(256)) * 9000 + b"tail"                         # > two 1 MiB chunks
     (tmp_path / "w.pth").write_bytes(blob)
