@@ -1,0 +1,82 @@
+/data/storage/vamr_2026_1/vamr_data/prepared/tum/fr2_pioneer_360
+{'use_calib': True, 'single_thread': True, 'dataset': {'subsample': 1, 'img_downsample': 1, 'center_principle_point': True}, 'matching': {'max_iter': 10, 'lambda_init': 1e-08, 'convergence_thresh': 1e-06, 'dist_thresh': 0.1, 'radius': 3, 'dilation_max': 5}, 'tracking': {'min_match_frac': 0.05, 'max_iters': 50, 'C_conf': 0.0, 'Q_conf': 1.5, 'rel_error': 0.001, 'delta_norm': 0.001, 'huber': 1.345, 'match_frac_thresh': 0.333, 'sigma_ray': 0.003, 'sigma_dist': 10.0, 'sigma_pixel': 1.0, 'sigma_depth': 10.0, 'sigma_point': 0.05, 'pixel_border': -10, 'depth_eps': 1e-06, 'filtering_mode': 'weighted_pointmap', 'filtering_score': 'median'}, 'local_opt': {'pin': 1, 'window_size': 1000000.0, 'C_conf': 0.0, 'Q_conf': 1.5, 'min_match_frac': 0.1, 'pixel_border': -10, 'depth_eps': 1e-06, 'max_iters': 10, 'sigma_ray': 0.003, 'sigma_dist': 10.0, 'sigma_pixel': 1.0, 'sigma_depth': 10.0, 'sigma_point': 0.05, 'delta_norm': 1e-08, 'use_cuda': True}, 'retrieval': {'k': 3, 'min_thresh': 0.005}, 'reloc': {'min_match_frac': 0.3, 'strict': True}, 'inherit': '/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/config/eval_calib.yaml', 'vamr_log_dir': '/data/storage/vamr_2026_1/slam-failure-benchmark/results/mast3r/tum/fr2_pioneer_360/run_1/out/raw'}
+/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/thirdparty/mast3r/mast3r/model.py:24: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  ckpt = torch.load(model_path, map_location='cpu')
+... loading model from checkpoints/MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric.pth
+instantiating : AsymmetricMASt3R(enc_depth=24, dec_depth=12, enc_embed_dim=1024, dec_embed_dim=768, enc_num_heads=16, dec_num_heads=12, pos_embed='RoPE100',img_size=(512, 512), head_type='catmlp+dpt', output_mode='pts3d+desc24', depth_mode=('exp', -inf, inf), conf_mode=('exp', 1, inf), patch_embed_cls='PatchEmbedDust3R', two_confs=True, desc_conf_mode=('exp', 0, inf), landscape_only=False)
+<All keys matched successfully>
+/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/thirdparty/mast3r/mast3r/retrieval/processor.py:70: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  ckpt = torch.load(modelname, 'cpu')  # TODO from pretrained to download it automatically
+/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/mast3r_slam/frame.py:116: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at ../torch/csrc/utils/tensor_numpy.cpp:206.)
+  uimg = torch.from_numpy(img["unnormalized_img"]) / 255.0
+Loading retrieval model from checkpoints/MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric_retrieval_trainingfree.pth
+Database retrieval 2 :  {0}
+Database retrieval 5 :  {3}
+Database retrieval 6 :  {3, 4}
+Database retrieval 7 :  {3, 4}
+Database retrieval 8 :  {2, 3}
+Database retrieval 9 :  {3, 7}
+Database retrieval 10 :  {4, 6}
+Database retrieval 11 :  {4, 5}
+Database retrieval 13 :  {11, 5}
+Database retrieval 14 :  {11, 12}
+Database retrieval 15 :  {13, 11, 5}
+Database retrieval 16 :  {11, 13}
+Database retrieval 17 :  {11, 4}
+Database retrieval 18 :  {16, 1}
+Database retrieval 19 :  {16, 17}
+Database retrieval 20 :  {17, 18}
+Database retrieval 21 :  {16, 17}
+Database retrieval 23 :  {17, 21}
+Database retrieval 24 :  {0, 2}
+Database retrieval 25 :  {14, 22}
+Database retrieval 26 :  {24, 23}
+Database retrieval 27 :  {0, 24, 1}
+Database retrieval 28 :  {0, 1, 2}
+Database retrieval 29 :  {1, 2}
+Database retrieval 30 :  {9, 3, 7}
+Database retrieval 31 :  {4, 6}
+Database retrieval 32 :  {3, 30, 7}
+Database retrieval 33 :  {4, 31}
+FPS: 3.7125412574264254
+FPS: 3.8879987734317836
+FPS: 3.806147764645148
+FPS: 3.7878819726796915
+FPS: 3.756452385735923
+FPS: 3.74577053615768
+FPS: 3.726830364268789
+FPS: 3.7004143799055536
+FPS: 3.6784160171930993
+FPS: 3.6197091391045713
+FPS: 3.6116385214929325
+FPS: 3.640221629031594
+FPS: 3.583440510270916
+FPS: 3.5690937473494286
+FPS: 3.5644491530364273
+FPS: 3.561809535103062
+FPS: 3.5843775936989073
+FPS: 3.6034013391171396
+FPS: 3.5969038610188044
+FPS: 3.61489949263024
+FPS: 3.611104165775875
+FPS: 3.6039588384575
+FPS: 3.5997395428572574
+FPS: 3.6051195304451062
+FPS: 3.5998917178871737
+FPS: 3.6111418108302433
+FPS: 3.6083970277360145
+FPS: 3.5872461651187653
+FPS: 3.5990152634329644
+FPS: 3.5905189195213802
+FPS: 3.6031813319042105
+FPS: 3.6146997141874646
+FPS: 3.6236888031691423
+FPS: 3.6146421919353955
+FPS: 3.59378715346372
+FPS: 3.5896528638019634
+FPS: 3.5836278369039896
+FPS: 3.591842674835433
+FPS: 3.5884889733284333
+FPS: 3.5973892034722077
+done
+[mast3r_run] 1225 frames, 34 keyframes, 0 tracking failures, 24 loop closures -> /data/storage/vamr_2026_1/slam-failure-benchmark/results/mast3r/tum/fr2_pioneer_360/run_1/out
