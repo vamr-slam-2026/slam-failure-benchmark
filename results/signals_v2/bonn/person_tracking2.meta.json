@@ -1,0 +1,224 @@
+{
+  "dataset": "bonn",
+  "sequence": "person_tracking2",
+  "prepared": "/data/storage/vamr_2026_1/vamr_data/prepared/bonn/person_tracking2",
+  "raw": "/data/storage/vamr_2026_1/vamr_data/raw/bonn/rgbd_bonn_person_tracking2",
+  "undistortion_version": 3,
+  "n_frames": 567,
+  "image_size": [
+    640,
+    480
+  ],
+  "K": [
+    542.822841,
+    542.57687,
+    315.59352,
+    237.756098
+  ],
+  "fps": 30.0,
+  "gt": {
+    "file": "/data/storage/vamr_2026_1/vamr_data/prepared/bonn/person_tracking2/gt_tum.txt",
+    "frame": "RGB camera: groundtruth.txt is the pose of the mocap markers; converted at preparation with T_W_C = T_ROS T_gt T_ROS T_m (dataset page / compute_global_transformation.py, T_m projected to the nearest rotation; eval/gt_convert.read_bonn, meta.yaml gt_version 2). Older preparations (gt_version 1) are the marker poses: the epipolar gate fails on them",
+    "format": "bonn",
+    "T_body_cam": null,
+    "transform_applied_at_preparation": false
+  },
+  "settings": {
+    "saturated_level": 250,
+    "black_level": 5,
+    "fast_threshold": 20,
+    "grid": [
+      8,
+      6
+    ],
+    "local_half_s": 1.0,
+    "brightness_dt_s": 0.2,
+    "brightness_smooth_half_s": 0.05,
+    "sample_dt_s": 0.25,
+    "pair_gaps": [
+      1,
+      2,
+      4
+    ],
+    "sift_features": 1500,
+    "ratio": 0.6,
+    "mutual": true,
+    "max_matches": 600,
+    "epi_thresh_px": 3.0,
+    "epi_rel": 3.0,
+    "min_matches_dyn": 40,
+    "min_baseline_m": 0.02,
+    "min_matches": 20,
+    "tri_min_angle_deg": 1.0,
+    "tri_max_reproj_px": 2.0,
+    "tri_min_points": 20,
+    "interp_max_gap_samples": 3,
+    "parallax_window_s": 1.0,
+    "gt_max_gap_s": 0.1,
+    "gt_grid_hz": 100.0,
+    "gt_smooth_s": 0.11,
+    "time_offset_grid_s": [
+      -0.05,
+      0.05,
+      0.005
+    ],
+    "time_offset_pairs": 150,
+    "epi_gate_px": 3.0,
+    "depth_factor": 5000.0,
+    "depth_max_dt_s": 0.02,
+    "depth_max_m": 20.0
+  },
+  "z_spec": {
+    "gt_w_dps": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 1.0
+    },
+    "gt_v_mps": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.02
+    },
+    "gt_alpha_radps2": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.1
+    },
+    "gt_acc_mps2": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.1
+    },
+    "shake_index": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.25
+    },
+    "parallax_deg": {
+      "sign": -1,
+      "transform": "log",
+      "min_scale": 0.05
+    },
+    "rot_parallax_ratio": {
+      "sign": 1,
+      "transform": "log",
+      "min_scale": 0.05
+    },
+    "brightness": {
+      "sign": -1,
+      "transform": "lin",
+      "min_scale": 2.0
+    },
+    "brightness_change": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 1.0
+    },
+    "saturated_pct": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.5
+    },
+    "black_pct": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.5
+    },
+    "sharpness": {
+      "sign": -1,
+      "transform": "log",
+      "min_scale": 0.05
+    },
+    "sharpness_rel": {
+      "sign": -1,
+      "transform": "log",
+      "min_scale": 0.05
+    },
+    "fast_count": {
+      "sign": -1,
+      "transform": "log1p",
+      "min_scale": 0.05
+    },
+    "grad_mean": {
+      "sign": -1,
+      "transform": "lin",
+      "min_scale": 0.5
+    },
+    "feature_coverage": {
+      "sign": -1,
+      "transform": "lin",
+      "min_scale": 0.03
+    },
+    "dynamic_share": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.02
+    },
+    "brightness_change_02s": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 1.0
+    },
+    "exposure_bad_pct": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.5
+    },
+    "fast_rel": {
+      "sign": -1,
+      "transform": "log",
+      "min_scale": 0.05
+    },
+    "image_motion_px": {
+      "sign": 1,
+      "transform": "lin",
+      "min_scale": 0.5
+    }
+  },
+  "code_version": "c92deb300ee2ea02",
+  "code_commit": "6dda10c8b4ad384f9973f24365fdd29bf732b877",
+  "input_fingerprint": "50049b83d6322404ebd82ace4989e9dc344567e47523e9013f932fa98e9139b2",
+  "created": "2026-12-21T03:54:04+0100",
+  "gt_available": true,
+  "sample_step": 8,
+  "n_sampled": 71,
+  "n_pairs_matched": 206,
+  "images_sha256": "dedc6750e19f53a7403c8d1e6a765931b8c977e95129c95616be62f0cd728a92",
+  "epipolar": {
+    "status": "PASS",
+    "median_px_slow_half": 1.1644627087695616,
+    "median_px_all": 1.8326655810181944,
+    "n_pairs": 67,
+    "gate_px": 3.0,
+    "note": "median over pairs of the per-pair median symmetric epipolar distance (GT relative pose, prepared K); pairs with the slower half of the GT rotation speeds"
+  },
+  "gt_time_offset_s": 0.00499999999999997,
+  "n_depth_samples": 45,
+  "n_dynamic_samples": 67,
+  "depth_comparison": {
+    "n_samples": 45,
+    "triangulated_over_depthimg_at_features_median": 1.04547584108259,
+    "abs_rel_diff_at_features_median": 0.1469997232233986,
+    "abs_rel_diff_at_features_p90": 0.44418132734044524,
+    "triangulated_over_depthimg_whole_median": 1.087886512794128,
+    "spearman_whole_image": 0.7008767959289227,
+    "depth_images": "/data/storage/vamr_2026_1/vamr_data/raw/bonn/rgbd_bonn_person_tracking2/depth.txt"
+  },
+  "runtime_s": {
+    "read_decode": 6.9,
+    "sift": 4.32,
+    "sharpness": 1.65,
+    "gradient": 1.4,
+    "matching": 1.1,
+    "fast_coverage": 0.94,
+    "brightness_saturation": 0.81,
+    "depth_images": 0.7,
+    "gt_time_offset": 0.51,
+    "valid_mask": 0.26,
+    "epipolar_triangulation": 0.14,
+    "gt_motion": 0.02,
+    "zscores": 0.01
+  },
+  "runtime_total_s": 18.7,
+  "wall_time_s": 18.9
+}
