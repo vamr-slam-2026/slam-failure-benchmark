@@ -12,6 +12,14 @@ DPV-SLAM, median over runs (ATE/RPE/scale over successful runs only). ATE: large
 | bonn | placing_nonobstructing_box | 5/5 | 0.016 | 0.019 | 0.986 | 0.986 | 1.000 | 0.000 | 0.000 |
 | bonn | placing_obstructing_box | 5/5 | 0.134 | 0.126 | 0.994 | 0.994 | 1.000 | 0.000 | 1.000 |
 | bonn | removing_obstructing_box | 5/5 | 0.159 | 0.190 | 0.977 | 0.977 | 1.000 | 0.000 | 0.000 |
+| eth3d | cables_1 | 5/5 | 0.005 | 0.005 | 0.997 | 0.997 | 1.000 | 0.000 | 13.000 |
+| eth3d | camera_shake_2 | 0/5 | nan | nan | nan | nan | nan | nan | nan |
+| eth3d | desk_changing_1 | 5/5 | 0.011 | 0.010 | 1.000 | 1.000 | 1.000 | 0.000 | 31.000 |
+| eth3d | einstein_flashlight | 5/5 | 1.318 | 1.246 | 0.998 | 0.998 | 1.000 | 0.000 | 8.000 |
+| eth3d | einstein_global_light_changes_3 | 5/5 | 1.226 | 1.235 | 0.994 | 0.994 | 1.000 | 0.000 | 12.000 |
+| eth3d | kidnap_1 | 5/5 | 1.388 | 1.370 | 1.000 | 1.000 | 1.000 | 0.000 | 3.000 |
+| eth3d | mannequin_head | 5/5 | 0.077 | 0.075 | 1.000 | 1.000 | 1.000 | 0.000 | 10.000 |
+| eth3d | repetitive | 5/5 | 0.003 | 0.003 | 0.996 | 0.996 | 1.000 | 0.000 | 11.000 |
 | euroc | V1_03_difficult | 5/5 | 0.015 | 0.016 | 0.937 | 0.937 | 1.000 | 0.000 | 29.000 |
 | euroc | V2_01_easy | 5/5 | 0.021 | 0.021 | 0.956 | 0.956 | 1.000 | 0.000 | 6.000 |
 | euroc | V2_02_medium | 5/5 | 0.013 | 0.014 | 0.970 | 0.970 | 1.000 | 0.000 | 22.000 |
@@ -34,3 +42,9 @@ DPV-SLAM, median over runs (ATE/RPE/scale over successful runs only). ATE: large
 | tum | fr3_cabinet | 5/5 | 0.011 | 0.010 | 0.996 | 0.996 | 1.000 | 0.000 | 2.000 |
 | tum | fr3_nostructure_notexture_far | 5/5 | 0.025 | 0.022 | 0.949 | 0.949 | 1.000 | 0.000 | 0.000 |
 | tum | fr3_structure_notexture_near | 5/5 | 0.011 | 0.011 | 0.990 | 0.990 | 1.000 | 0.000 | 0.000 |
+| uzhfpv | indoor_45_13 | 5/5 | 0.979 | 0.951 | 0.883 | 0.883 | 1.000 | 0.000 | 43.000 |
+| uzhfpv | indoor_45_4 | 5/5 | 0.727 | 0.698 | 0.893 | 0.893 | 1.000 | 0.000 | 46.000 |
+| uzhfpv | indoor_forward_7 | 5/5 | 0.033 | 0.031 | 0.912 | 0.912 | 1.000 | 0.000 | 46.000 |
+| uzhfpv | outdoor_45_1 | 5/5 | 1.115 | 1.125 | 0.869 | 0.869 | 1.000 | 0.000 | 32.000 |
+| uzhfpv | outdoor_forward_1 | 5/5 | 0.222 | 0.231 | 0.926 | 0.926 | 1.000 | 0.000 | 21.000 |
+| uzhfpv | outdoor_forward_3 | 5/5 | 2.535 | 2.257 | 0.936 | 0.936 | 1.000 | 0.000 | 113.000 |

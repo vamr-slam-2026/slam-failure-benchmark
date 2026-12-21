@@ -12,6 +12,14 @@ MASt3R-SLAM, median over runs (ATE/RPE/scale over successful runs only). ATE: la
 | bonn | placing_nonobstructing_box | 5/5 | 0.013 | nan | 1.000 | 1.000 | 1.000 | 0.000 | 4.000 |
 | bonn | placing_obstructing_box | 5/5 | 0.182 | 0.195 | 1.000 | 1.000 | 1.000 | 0.000 | 7.000 |
 | bonn | removing_obstructing_box | 5/5 | 0.127 | nan | 1.000 | 1.000 | 1.000 | 0.000 | 4.000 |
+| eth3d | cables_1 | 5/5 | 0.038 | 0.025 | 1.000 | 1.000 | 1.000 | 0.000 | 17.000 |
+| eth3d | camera_shake_2 | 0/5 | nan | nan | nan | nan | nan | nan | nan |
+| eth3d | desk_changing_1 | 5/5 | 0.153 | 0.147 | 1.000 | 1.000 | 1.000 | 0.000 | 93.000 |
+| eth3d | einstein_flashlight | 5/5 | 0.069 | 0.072 | 0.063 | 0.063 | 1.000 | 1.000 | 3.000 |
+| eth3d | einstein_global_light_changes_3 | 5/5 | 0.047 | 0.040 | 0.512 | 0.512 | 1.000 | 3.000 | 28.000 |
+| eth3d | kidnap_1 | 0/5 | nan | nan | nan | nan | nan | nan | nan |
+| eth3d | mannequin_head | 5/5 | 0.071 | 0.062 | 1.000 | 1.000 | 1.000 | 0.000 | 55.000 |
+| eth3d | repetitive | 0/5 | nan | nan | nan | nan | nan | nan | nan |
 | euroc | V1_03_difficult | 5/5 | 0.038 | 0.031 | 1.000 | 1.000 | 1.000 | 0.000 | 66.000 |
 | euroc | V2_01_easy | 5/5 | 0.033 | 0.023 | 1.000 | 1.000 | 1.000 | 0.000 | 16.000 |
 | euroc | V2_02_medium | 5/5 | 0.034 | 0.030 | 1.000 | 1.000 | 1.000 | 0.000 | 68.000 |
@@ -34,3 +42,9 @@ MASt3R-SLAM, median over runs (ATE/RPE/scale over successful runs only). ATE: la
 | tum | fr3_cabinet | 5/5 | 0.013 | 0.014 | 0.999 | 0.999 | 1.000 | 0.000 | 7.000 |
 | tum | fr3_nostructure_notexture_far | 5/5 | 0.046 | nan | 1.000 | 1.000 | 1.000 | 0.000 | 3.000 |
 | tum | fr3_structure_notexture_near | 5/5 | 0.053 | nan | 1.000 | 1.000 | 1.000 | 0.000 | 1.000 |
+| uzhfpv | indoor_45_13 | 5/5 | 0.004 | nan | 0.352 | 0.352 | 1.000 | 1.000 | 8.000 |
+| uzhfpv | indoor_45_4 | 0/5 | nan | nan | nan | nan | nan | nan | nan |
+| uzhfpv | indoor_forward_7 | 5/5 | 0.062 | 0.054 | 1.000 | 1.000 | 1.000 | 0.000 | 253.000 |
+| uzhfpv | outdoor_45_1 | 5/5 | 0.009 | nan | 0.338 | 0.338 | 1.000 | 1.000 | 6.000 |
+| uzhfpv | outdoor_forward_1 | 5/5 | 12.989 | 13.744 | 1.000 | 1.000 | 1.000 | 0.000 | 504.000 |
+| uzhfpv | outdoor_forward_3 | 0/5 | nan | nan | nan | nan | nan | nan | nan |
