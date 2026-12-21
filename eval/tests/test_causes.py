@@ -169,3 +169,23 @@ def test_heatmap_and_profile_on_synthetic_run(tmp_path):
         pc.profile_figure(tmp_path / f"p_{system}.png", P, R, eps, ids, {}, "synthetic", "", cfg)
         assert (tmp_path / f"h_{system}.png").stat().st_size > 10_000
         assert (tmp_path / f"p_{system}.png").stat().st_size > 10_000
+
+
+def test_assign_ids_uses_the_runs_own_sequence_episode(tmp_path):
+    """A run's first loss can be the sequence's second episode (ep01 only in other runs): label it ep02, not e1."""
+    from eval.causes.plot_causes import assign_ids
+    ep = tmp_path / "episodes"
+    ep.mkdir()
+    pd.DataFrame({"episode": ["ep01", "ep02"], "runs": ["4,5", "1"], "median_start_s": [7.84, 19.338],
+                  "median_end_s": [13.25, 22.588]}).to_csv(ep / "episodes.csv", index=False)
+    pd.DataFrame({"run": [1, 4, 5], "episode": ["ep02", "ep01", "ep01"],
+                  "t_start": [19.338, 7.775, 7.909]}).to_csv(ep / "episodes_runs.csv", index=False)
+    eps = [{"t_start": 19.338, "t_end": 22.588}]
+    assign_ids(eps, ep / "episodes.csv", 1)
+    assert eps[0]["id"] == "ep02"
+    eps = [{"t_start": 50.0, "t_end": 51.0}]                       # not in the table: per-run fallback
+    assign_ids(eps, ep / "episodes.csv", 1)
+    assert eps[0]["id"] == "e1"
+    eps = [{"t_start": 19.338, "t_end": 22.588}]
+    assign_ids(eps, tmp_path / "none.csv", 1)                      # no table at all
+    assert eps[0]["id"] == "e1"

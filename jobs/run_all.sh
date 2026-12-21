@@ -22,7 +22,8 @@
 #   2  causes   jobs/causes/run_causes.sh per sequence: cause signals ($RESULTS_ROOT/signals_v2/) and the cause
 #               figures (cause_*.png) of every run of SYSTEMS
 #   3  comp     eval.comp_refined_vs_kf (ORB-SLAM3 only): run_<n>/comp/ and $RESULTS_ROOT/orbslam3/comp_summary/
-#   4  episodes jobs/episodes/run_episodes.sh per sequence (ORB-SLAM3 only): episodes/ tables, <seq>_epXX.mp4 clips,
+#   4  episodes jobs/episodes/run_episodes.sh per sequence (ORB-SLAM3 only): episodes/ tables, cause figures of step 2
+#               redrawn with the sequence episode IDs (ep01, ...), <seq>_epXX.mp4 clips,
 #               contact sheet; then the global table $RESULTS_ROOT/orbslam3/episodes_orbslam3.{xlsx,csv}
 #
 # Env (all optional):

@@ -139,16 +139,28 @@ def detect_episodes(st: np.ndarray, t: np.ndarray) -> list[dict]:
 
 
 def assign_ids(eps: list[dict], table: Path | None, run_no: int) -> str:
-    """Episode IDs from the episode table (matched by run, overlap or start within MATCH_START_S), else e1, e2..."""
+    """Sequence episode IDs (ep01, ...) from the episode table, else e1, e2... Matched on this run's own episodes in
+    episodes_runs.csv (next to the table: nearest start within MATCH_START_S), else on the group intervals of
+    episodes.csv (run listed, overlap or start within MATCH_START_S)."""
     src = "detected here (no episode table)"
     T = None
     if table is not None and table.exists():
         T = pd.read_csv(table)
         src = f"episode table {table}"
+    runs_csv = table.parent / "episodes_runs.csv" if T is not None else None
+    RR = None
+    if runs_csv is not None and runs_csv.exists():
+        RR = pd.read_csv(runs_csv)
+        RR = RR[pd.to_numeric(RR["run"], errors="coerce") == run_no]
     for k, e in enumerate(eps, 1):
         e["id"] = f"e{k}"
         if T is None:
             continue
+        if RR is not None and len(RR):
+            d = (pd.to_numeric(RR["t_start"], errors="coerce") - e["t_start"]).abs()
+            if d.min() <= MATCH_START_S:
+                e["id"] = str(RR.loc[d.idxmin(), "episode"])
+                continue
         best, score = None, -np.inf
         for _, r in T.iterrows():
             runs = {int(x) for x in str(r["runs"]).split(",") if x.strip().isdigit()}
@@ -694,7 +706,7 @@ def plot_run(run_dir: Path, signals_csv: Path | None = None, episodes_csv: Path 
     written = []
     R = classify.classify(sig, t, st, eps, cfg)
     p = out / f"causes_{stem}.csv"
-    R.to_csv(p, index=False, float_format="%.4g")
+    R.to_csv(p, index=False, float_format="%.6g")   # %.4g cut 108.55 s to 108.5
     written.append(p)
     if "cause" in figures:
         p = out / f"cause_{stem}.png"
@@ -707,7 +719,7 @@ def plot_run(run_dir: Path, signals_csv: Path | None = None, episodes_csv: Path 
     if "profile" in figures:
         P = profile_table(sig, t, st, eps, cfg)
         p = out / f"cause_profile_{stem}.csv"
-        P.to_csv(p, index=False, float_format="%.4g")
+        P.to_csv(p, index=False, float_format="%.6g")
         written.append(p)
         p = out / f"cause_profile_{stem}.png"
         profile_figure(p, P, R, eps, ids, metrics, tl_src, warn, cfg)

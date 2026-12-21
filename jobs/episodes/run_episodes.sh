@@ -42,5 +42,9 @@ EOF
 
 echo "[run_episodes] host=$(hostname) job=${SLURM_JOB_ID:-local} task=${SLURM_ARRAY_TASK_ID:-} $DATASET/$SEQ"
 python -m eval.episodes.extract_episodes sequence --results-root "$RESULTS_ROOT" --dataset "$DATASET" --sequence "$SEQ"
+# cause figures again, now with the sequence episode IDs (ep01, ...) of the table just written: step 2 of run_all.sh
+# draws them before the table exists (IDs e1, e2, ...). The classification itself does not change.
+python -m eval.causes.plot_causes --sequence-dir "$RESULTS_ROOT/orbslam3/$DATASET/$SEQ" \
+    || echo "[run_episodes] WARNING: cause figures not relabelled (no cause signals?)"
 python -m eval.episodes.render_videos --results-root "$RESULTS_ROOT" --prepared-root "$PREPARED_ROOT" \
     --dataset "$DATASET" --sequence "$SEQ"
