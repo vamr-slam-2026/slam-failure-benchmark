@@ -1,0 +1,341 @@
+{
+  "system": "mast3r",
+  "dataset": "eth3d",
+  "sequence": "einstein_global_light_changes_3",
+  "run": 3,
+  "evaluated": {
+    "headline": "final",
+    "alignment": "sim3 per final map",
+    "min_poses_per_map": 10,
+    "online_gauge": null,
+    "trajectories": {
+      "headline": "final",
+      "also": [
+        "kf",
+        "online"
+      ]
+    },
+    "scale": 1.3518255382750723,
+    "gt_source": "signals file /data/storage/vamr_2026_1/vamr_data/prepared/eth3d/einstein_global_light_changes_3/sequence_signals.csv",
+    "gt_at_images": "interpolated (position linear, rotation slerp) between GT samples <= gt_max_gap apart (sequence_signals --gt-max-gap, default 0.1 s)",
+    "association_tolerance_s": 0.0001,
+    "filtering": "none"
+  },
+  "ok": true,
+  "ate": {
+    "final": {
+      "largest_map": {
+        "map_id": 0,
+        "n_poses": 1271,
+        "n_gt": 1169,
+        "scale": 1.3518255382750723,
+        "aligned": true,
+        "rmse": 0.0470843800702135,
+        "mean": 0.04037595401348189,
+        "median": 0.03670909421785363,
+        "max": 0.12479150448889768,
+        "n": 1169
+      },
+      "maps": [
+        {
+          "map_id": 0,
+          "n_poses": 1271,
+          "n_gt": 1169,
+          "scale": 1.3518255382750723,
+          "aligned": true,
+          "rmse": 0.0470843800702135,
+          "mean": 0.04037595401348189,
+          "median": 0.03670909421785363,
+          "max": 0.12479150448889768,
+          "n": 1169
+        }
+      ],
+      "pooled_rmse": 0.0470843800702135,
+      "pooled_n": 1169,
+      "n_maps": 1,
+      "n_maps_aligned": 1
+    },
+    "kf": {
+      "largest_map": {
+        "map_id": 0,
+        "n_poses": 48,
+        "n_gt": 47,
+        "scale": 1.3456074385941406,
+        "aligned": true,
+        "rmse": 0.03998044371124448,
+        "mean": 0.03418144993434894,
+        "median": 0.02898138136007607,
+        "max": 0.08771763469944288,
+        "n": 47
+      },
+      "maps": [
+        {
+          "map_id": 0,
+          "n_poses": 48,
+          "n_gt": 47,
+          "scale": 1.3456074385941406,
+          "aligned": true,
+          "rmse": 0.03998044371124448,
+          "mean": 0.03418144993434894,
+          "median": 0.02898138136007607,
+          "max": 0.08771763469944288,
+          "n": 47
+        }
+      ],
+      "pooled_rmse": 0.03998044371124448,
+      "pooled_n": 47,
+      "n_maps": 1,
+      "n_maps_aligned": 1
+    },
+    "online": {
+      "largest_map": {
+        "map_id": 0,
+        "n_poses": 1270,
+        "n_gt": 1168,
+        "scale": 1.3449811740701618,
+        "aligned": true,
+        "rmse": 0.13926369748615536,
+        "mean": 0.10465359534147732,
+        "median": 0.08592665138745255,
+        "max": 0.4775684552243111,
+        "n": 1168
+      },
+      "maps": [
+        {
+          "map_id": 0,
+          "n_poses": 1270,
+          "n_gt": 1168,
+          "scale": 1.3449811740701618,
+          "aligned": true,
+          "rmse": 0.13926369748615536,
+          "mean": 0.10465359534147732,
+          "median": 0.08592665138745255,
+          "max": 0.4775684552243111,
+          "n": 1168
+        }
+      ],
+      "pooled_rmse": 0.13926369748615536,
+      "pooled_n": 1168,
+      "n_maps": 1,
+      "n_maps_aligned": 1
+    }
+  },
+  "coverage": {
+    "n_images": 2481,
+    "processed": 1.0,
+    "online_valid": 0.5118903667875857,
+    "final": 0.5122934300685208,
+    "largest_final_map": 0.5122934300685208,
+    "gt": 0.9508262797259169,
+    "init_frame": 1,
+    "init_time_s": 0.03686356500020338
+  },
+  "rpe_consecutive": {
+    "trans_mpm": {
+      "mean": 0.4977944965446659,
+      "median": 0.27614271404400836,
+      "max": 9.678504796302578,
+      "n": 1152
+    },
+    "rot_dps": {
+      "mean": 5.176871214073025,
+      "median": 3.496694209364847,
+      "max": 104.93561252099342,
+      "n": 1168
+    },
+    "n_spanning_gaps": 19
+  },
+  "rpe_1s": {
+    "trans_mpm": {
+      "mean": 0.11136370254621016,
+      "median": 0.07482159985690784,
+      "max": 1.2034785107139279,
+      "n": 1080
+    },
+    "rot_dps": {
+      "mean": 1.2159298455975138,
+      "median": 1.0663775232538115,
+      "max": 4.299689898802211,
+      "n": 1080
+    }
+  },
+  "rpe_1m": {
+    "trans_m": {
+      "mean": 0.05081938019303457,
+      "median": 0.042555552575688674,
+      "max": 0.18385642225724846,
+      "n": 935
+    },
+    "rot_deg": {
+      "mean": 1.8795073493004717,
+      "median": 1.6769829608415416,
+      "max": 5.116144428056617,
+      "n": 935
+    }
+  },
+  "scale_drift": {
+    "min": 0.9594801711214453,
+    "max": 1.0413694092717067,
+    "max_over_min": 1.0853475044247645
+  },
+  "counts": {
+    "recently_lost": 3,
+    "tracking_lost": 3,
+    "new_map": 0,
+    "loop_closure": 28,
+    "map_merge": 0,
+    "reset": 0,
+    "init_done": 1,
+    "relocalized": 3,
+    "global_opt": 45,
+    "reloc_attempt": 1210,
+    "reloc_failed": 1207,
+    "maps_final": 1,
+    "keyframes": 48
+  },
+  "meta": {
+    "program": "mast3r_run.py (vamr)",
+    "vocabulary": null,
+    "settings": "/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/config/eval_calib.yaml",
+    "sequence_dir": "/data/storage/vamr_2026_1/vamr_data/prepared/eth3d/einstein_global_light_changes_3",
+    "timestamps": "/data/storage/vamr_2026_1/vamr_data/prepared/eth3d/einstein_global_light_changes_3/rgb.txt",
+    "viewer": false,
+    "hostname": "snaga",
+    "start_time": "2026-12-21T11:14:32+01:00",
+    "end_time": "2026-12-21T11:30:50+01:00",
+    "runtime_s": 977.9082984924316,
+    "n_images": 2481,
+    "n_valid_poses": 1270,
+    "n_keyframes_created": 48,
+    "n_maps_created": 1,
+    "n_maps_final": 1,
+    "n_loop_closures": 28,
+    "n_map_merges": 0,
+    "n_resets": 0,
+    "track_time_median_ms": 213.36536202579737,
+    "track_time_mean_ms": 245.5113329033111,
+    "dataset": "eth3d",
+    "sequence": "einstein_global_light_changes_3",
+    "system_commit": "7855498",
+    "bench_commit": "afcdadbd0",
+    "slurm_job_id": "",
+    "run_id": "3",
+    "settings_sha256": "0e9f00b95ced36c4ad640e9665145e734a22a4d1a34d1f3beab63d2df8faf22e",
+    "gpu_model": "Quadro RTX 8000, Quadro RTX 8000, Quadro RTX 8000, Quadro RTX 8000, Quadro RTX 8000",
+    "cpu_model": "Intel(R) Xeon(R) Gold 6252 CPU @ 2.10GHz",
+    "n_threads": 96,
+    "input_width": 512,
+    "input_height": 304,
+    "input_fx": 616.6253356255793,
+    "input_fy": 616.0126441374483,
+    "input_cx": 255.6535859269283,
+    "input_cy": 151.6539301310044,
+    "undistorted": true,
+    "calibrated": true,
+    "calib_sha256": "f657db6794daadd827a943aff2e04866426cf79b9666a2f9047a0d0f423e427b",
+    "frames_sha256": "a54964de0797adc8aa53e66b1bc4666b56daab443d832a87363c44b40b3e51c1",
+    "undistortion_version": 3,
+    "camera_model": "pinhole",
+    "undistortion": "none",
+    "system_specific": {
+      "system": "mast3r",
+      "weights_sha256": {
+        "MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric.pth": "e28f91b488554653e2b46ddae9c78c1143e0bcb2e27d3e26cdb0b717f1568eb2",
+        "MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric_retrieval_codebook.pkl": "700af9e31ad0ca6159955dc80b4fd6e14234780b52f5c91884f6553991933c1a",
+        "MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric_retrieval_trainingfree.pth": "000a324f06f9369ab3e32d03dd4b8a838d48e98e3f3bf9d7dd034dce1bfd4c50"
+      },
+      "subsample": 1,
+      "n_processed": 2481,
+      "n_images_sequence": 2481,
+      "n_tracking_failures": 3,
+      "n_reloc_attempts": 1210,
+      "n_reloc_successes": 3,
+      "n_global_opt": 45,
+      "n_loop_closure_candidates": 78,
+      "match_frac_median": 0.5861656069755554,
+      "match_frac_mean": 0.5989674541968155,
+      "mean_C_median": 5.766994953155518,
+      "mean_C_mean": null,
+      "n_keyframes_final": 48,
+      "gpu_peak_mem_mb": 6459.23291015625,
+      "input": {
+        "width": 512,
+        "height": 304,
+        "fx": 616.6253356255793,
+        "fy": 616.0126441374483,
+        "cx": 255.6535859269283,
+        "cy": 151.6539301310044,
+        "undistorted": true,
+        "calibrated": true,
+        "calib_file": "/data/storage/vamr_2026_1/vamr_data/prepared/eth3d/einstein_global_light_changes_3/mast3r_calib.yaml",
+        "camera_model": "pinhole",
+        "undistortion": "none"
+      },
+      "config": {
+        "use_calib": true,
+        "single_thread": true,
+        "dataset": {
+          "subsample": 1,
+          "img_downsample": 1,
+          "center_principle_point": true
+        },
+        "tracking": {
+          "min_match_frac": 0.05,
+          "max_iters": 50,
+          "C_conf": 0.0,
+          "Q_conf": 1.5,
+          "rel_error": 0.001,
+          "delta_norm": 0.001,
+          "huber": 1.345,
+          "match_frac_thresh": 0.333,
+          "sigma_ray": 0.003,
+          "sigma_dist": 10.0,
+          "sigma_pixel": 1.0,
+          "sigma_depth": 10.0,
+          "sigma_point": 0.05,
+          "pixel_border": -10,
+          "depth_eps": 1e-06,
+          "filtering_mode": "weighted_pointmap",
+          "filtering_score": "median"
+        },
+        "local_opt": {
+          "pin": 1,
+          "window_size": 1000000.0,
+          "C_conf": 0.0,
+          "Q_conf": 1.5,
+          "min_match_frac": 0.1,
+          "pixel_border": -10,
+          "depth_eps": 1e-06,
+          "max_iters": 10,
+          "sigma_ray": 0.003,
+          "sigma_dist": 10.0,
+          "sigma_pixel": 1.0,
+          "sigma_depth": 10.0,
+          "sigma_point": 0.05,
+          "delta_norm": 1e-08,
+          "use_cuda": true
+        },
+        "retrieval": {
+          "k": 3,
+          "min_thresh": 0.005
+        },
+        "reloc": {
+          "min_match_frac": 0.3,
+          "strict": true
+        }
+      }
+    }
+  },
+  "run_info": {
+    "system": "mast3r",
+    "instrumented": true,
+    "stride": 1,
+    "n_processed": 2481,
+    "n_images_sequence": 2481,
+    "init_frame_idx": 1,
+    "init_time_s": 0.03686356500020338,
+    "n_keyframes_final": 48,
+    "seed": null,
+    "gpu_peak_mem_mb": 6459.23291015625
+  }
+}

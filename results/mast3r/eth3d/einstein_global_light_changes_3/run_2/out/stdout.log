@@ -1,0 +1,1864 @@
+/data/storage/vamr_2026_1/vamr_data/prepared/eth3d/einstein_global_light_changes_3
+{'use_calib': True, 'single_thread': True, 'dataset': {'subsample': 1, 'img_downsample': 1, 'center_principle_point': True}, 'matching': {'max_iter': 10, 'lambda_init': 1e-08, 'convergence_thresh': 1e-06, 'dist_thresh': 0.1, 'radius': 3, 'dilation_max': 5}, 'tracking': {'min_match_frac': 0.05, 'max_iters': 50, 'C_conf': 0.0, 'Q_conf': 1.5, 'rel_error': 0.001, 'delta_norm': 0.001, 'huber': 1.345, 'match_frac_thresh': 0.333, 'sigma_ray': 0.003, 'sigma_dist': 10.0, 'sigma_pixel': 1.0, 'sigma_depth': 10.0, 'sigma_point': 0.05, 'pixel_border': -10, 'depth_eps': 1e-06, 'filtering_mode': 'weighted_pointmap', 'filtering_score': 'median'}, 'local_opt': {'pin': 1, 'window_size': 1000000.0, 'C_conf': 0.0, 'Q_conf': 1.5, 'min_match_frac': 0.1, 'pixel_border': -10, 'depth_eps': 1e-06, 'max_iters': 10, 'sigma_ray': 0.003, 'sigma_dist': 10.0, 'sigma_pixel': 1.0, 'sigma_depth': 10.0, 'sigma_point': 0.05, 'delta_norm': 1e-08, 'use_cuda': True}, 'retrieval': {'k': 3, 'min_thresh': 0.005}, 'reloc': {'min_match_frac': 0.3, 'strict': True}, 'inherit': '/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/config/eval_calib.yaml', 'vamr_log_dir': '/data/storage/vamr_2026_1/slam-failure-benchmark/results/mast3r/eth3d/einstein_global_light_changes_3/run_2/out/raw'}
+/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/thirdparty/mast3r/mast3r/model.py:24: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  ckpt = torch.load(model_path, map_location='cpu')
+... loading model from checkpoints/MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric.pth
+instantiating : AsymmetricMASt3R(enc_depth=24, dec_depth=12, enc_embed_dim=1024, dec_embed_dim=768, enc_num_heads=16, dec_num_heads=12, pos_embed='RoPE100',img_size=(512, 512), head_type='catmlp+dpt', output_mode='pts3d+desc24', depth_mode=('exp', -inf, inf), conf_mode=('exp', 1, inf), patch_embed_cls='PatchEmbedDust3R', two_confs=True, desc_conf_mode=('exp', 0, inf), landscape_only=False)
+<All keys matched successfully>
+/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/thirdparty/mast3r/mast3r/retrieval/processor.py:70: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  ckpt = torch.load(modelname, 'cpu')  # TODO from pretrained to download it automatically
+/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/mast3r_slam/frame.py:116: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at ../torch/csrc/utils/tensor_numpy.cpp:206.)
+  uimg = torch.from_numpy(img["unnormalized_img"]) / 255.0
+Loading retrieval model from checkpoints/MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric_retrieval_trainingfree.pth
+RELOCALIZING against kf  1  and  [0]
+Failed to relocalize
+RELOCALIZING against kf  1  and  [0]
+Failed to relocalize
+RELOCALIZING against kf  1  and  [0]
+Failed to relocalize
+RELOCALIZING against kf  1  and  [0]
+Failed to relocalize
+RELOCALIZING against kf  1  and  [0]
+Failed to relocalize
+RELOCALIZING against kf  1  and  [0]
+Success! Relocalized
+Database retrieval 2 :  {0}
+Database retrieval 3 :  {0, 1}
+Database retrieval 4 :  {0, 2}
+Database retrieval 5 :  {2, 3}
+Database retrieval 6 :  {2, 3}
+Database retrieval 7 :  {3, 5}
+Database retrieval 8 :  {3, 6}
+Database retrieval 9 :  {3, 7}
+Database retrieval 10 :  {8, 3}
+Database retrieval 11 :  {8, 9}
+Database retrieval 12 :  {9, 10}
+Database retrieval 13 :  {3, 4}
+Database retrieval 14 :  {3, 12}
+Database retrieval 15 :  {0, 2, 13}
+Database retrieval 16 :  {0, 13}
+Database retrieval 17 :  {0, 15}
+Database retrieval 18 :  {2, 12}
+Database retrieval 19 :  {5, 6}
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 3]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 3]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 3]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 3]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 3]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 3]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 3]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 3]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 3]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 2, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 18, 2]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 18, 2]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 18, 2]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 18, 2]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 18, 2]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [1, 18, 2]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [2, 1, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [2, 1, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [2, 1, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [2, 1, 0]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [2, 1, 0]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [2, 1, 0]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [2, 18, 0]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [2, 18, 0]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [2, 18, 0]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [2, 0, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [2, 0, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [2, 0, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 2, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 2, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 2, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 1, 2]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 1, 2]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 1, 2]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [2, 0, 1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [2, 0, 1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [2, 0, 1]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 18, 17]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 18, 17]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 18, 17]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [18, 17, 0]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [18, 17, 0]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [18, 17, 0]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [18, 0, 17]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [18, 0, 17]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [18, 0, 17]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [18, 17, 0]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [18, 17, 0]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [18, 17, 0]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [17, 0, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [17, 0, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [17, 0, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [17, 0, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [17, 0, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [17, 0, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 18, 17]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 18, 17]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 18, 17]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [18, 0, 17]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [18, 0, 17]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [18, 0, 17]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 18, 17]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 18, 17]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Failed to relocalize
+RELOCALIZING against kf  20  and  [0, 17, 18]
+Success! Relocalized
+Database retrieval 21 :  {0, 17}
+Database retrieval 22 :  {0}
+Database retrieval 25 :  {23}
+Database retrieval 27 :  {25}
+Database retrieval 28 :  {26}
+Database retrieval 29 :  {27}
+Database retrieval 30 :  {27, 28}
+Database retrieval 31 :  {28, 29}
+Database retrieval 32 :  {29, 30}
+Database retrieval 33 :  {30, 31}
+Database retrieval 34 :  {32, 31}
+Database retrieval 35 :  {32, 33}
+Database retrieval 36 :  {33, 34}
+Database retrieval 37 :  {25, 35}
+Database retrieval 38 :  {24, 25}
+Database retrieval 39 :  {24, 23}
+Database retrieval 40 :  {23, 22}
+Database retrieval 41 :  {21}
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [1]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [41, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [20, 21]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [20, 21]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [20, 21]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 20, 0]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 20, 0]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 20, 0]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 0, 20]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 20, 0]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 20, 0]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 20, 0]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 20, 0]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 20, 0]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 20, 7]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 20, 7]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 20, 7]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 20, 0]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 20, 0]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 20, 0]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 22, 0]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 22, 0]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 22, 0]
+Failed to relocalize
+RELOCALIZING against kf  42  and  [21, 22, 0]
+Success! Relocalized
+Database retrieval 43 :  {22, 23}
+Database retrieval 44 :  {24, 39, 23}
+Database retrieval 45 :  {25, 35}
+Database retrieval 46 :  {24, 44}
+Database retrieval 47 :  {0, 16, 42}
+Skipped frame 8
+FPS: 3.06369764864248
+FPS: 2.9925082129264275
+FPS: 2.9590762976769893
+FPS: 2.9652086371313398
+FPS: 3.0025045257769
+FPS: 3.023522499150692
+FPS: 3.0366441923798657
+FPS: 3.041201376480137
+FPS: 3.0429696943577325
+FPS: 3.041105001483682
+FPS: 3.044830362893882
+FPS: 3.0472348313913558
+FPS: 3.052072217579994
+FPS: 3.0506925479163804
+FPS: 3.0501517047584277
+FPS: 3.0515473919402565
+FPS: 3.052031041979939
+FPS: 3.051015569453703
+FPS: 3.0499491622681716
+FPS: 3.0539296277440897
+FPS: 3.0563696270886513
+FPS: 3.0573663869879053
+FPS: 3.039559644086942
+FPS: 3.035485710581666
+FPS: 3.0325908043111656
+FPS: 3.0264284375335375
+FPS: 3.0332797148780517
+FPS: 3.0695681418125376
+FPS: 3.088880841455873
+FPS: 3.1143087614372362
+FPS: 3.147228961715512
+FPS: 3.1696726406954583
+FPS: 3.18171868338676
+FPS: 3.170245026977442
+FPS: 3.1905457095298266
+FPS: 3.2080930163397117
+FPS: 3.233895596657879
+FPS: 3.248087059531511
+FPS: 3.2720598894530006
+FPS: 3.287171739486641
+FPS: 3.3098093781079623
+FPS: 3.3312399376953943
+FPS: 3.344957704556335
+FPS: 3.358556801988252
+FPS: 3.371747596703676
+Skipped frame 1378
+FPS: 3.3798392204158745
+FPS: 3.2320424194165165
+FPS: 3.099733117077762
+FPS: 2.983741224763174
+FPS: 2.883469998048856
+FPS: 2.6097863699639685
+FPS: 2.593492055795697
+FPS: 2.6121907265303355
+FPS: 2.631361864618173
+FPS: 2.650778920496262
+FPS: 2.6665457290922605
+FPS: 2.6804116765555763
+FPS: 2.689534367254248
+FPS: 2.7013182692871274
+FPS: 2.712602113105524
+FPS: 2.7193715384167
+FPS: 2.7297944569395907
+Skipped frame 1883
+FPS: 2.729917126197556
+FPS: 2.668049753992087
+FPS: 2.611628285801735
+FPS: 2.558148432164213
+FPS: 2.5207247589157316
+FPS: 2.5245555225328307
+FPS: 2.52721342727999
+FPS: 2.532664491723296
+FPS: 2.5272892130529643
+FPS: 2.459373523604553
+FPS: 2.4725154095164146
+FPS: 2.4847317870168757
+FPS: 2.497308257446686
+FPS: 2.5096170081861198
+FPS: 2.524292361239121
+FPS: 2.538693360075463
+FPS: 2.552781306177517
+FPS: 2.56387445979968
+FPS: 2.5777055490797007
+FPS: 2.591168650515614
+done
+[mast3r_run] 2481 frames, 48 keyframes, 3 tracking failures, 28 loop closures -> /data/storage/vamr_2026_1/slam-failure-benchmark/results/mast3r/eth3d/einstein_global_light_changes_3/run_2/out

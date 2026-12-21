@@ -1,0 +1,28 @@
+Traceback (most recent call last):
+  File "/data/storage/vamr_2026_1/slam-failure-benchmark/jobs/scripts/dpvo_run.py", line 341, in <module>
+    main()
+  File "/data/storage/vamr_2026_1/slam-failure-benchmark/jobs/scripts/dpvo_run.py", line 234, in main
+    poses, tstamps = slam.terminate()
+  File "/data/storage/vamr_2026_1/slam-failure-benchmark/systems/DPVO/dpvo/dpvo.py", line 207, in terminate
+    self.update()
+  File "/data/storage/vamr_2026_1/slam-failure-benchmark/systems/DPVO/dpvo/dpvo.py", line 367, in update
+    self.network.update(self.pg.net, ctx, corr, None, self.pg.ii, self.pg.jj, self.pg.kk)
+  File "/data/storage/vamr_2026_1/miniforge3/envs/dpvo/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1532, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/data/storage/vamr_2026_1/miniforge3/envs/dpvo/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1541, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/data/storage/vamr_2026_1/slam-failure-benchmark/systems/DPVO/dpvo/net.py", line 87, in forward
+    net = net + self.agg_kk(net, kk)
+  File "/data/storage/vamr_2026_1/miniforge3/envs/dpvo/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1532, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/data/storage/vamr_2026_1/miniforge3/envs/dpvo/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1541, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/data/storage/vamr_2026_1/slam-failure-benchmark/systems/DPVO/dpvo/blocks.py", line 42, in forward
+    w = torch_scatter.scatter_softmax(self.g(x), jx, dim=1)
+  File "/data/storage/vamr_2026_1/miniforge3/envs/dpvo/lib/python3.10/site-packages/torch_scatter/composite/softmax.py", line 18, in scatter_softmax
+    max_value_per_index = scatter_max(
+  File "/data/storage/vamr_2026_1/miniforge3/envs/dpvo/lib/python3.10/site-packages/torch_scatter/scatter.py", line 72, in scatter_max
+    return torch.ops.torch_scatter.scatter_max(src, index, dim, out, dim_size)
+  File "/data/storage/vamr_2026_1/miniforge3/envs/dpvo/lib/python3.10/site-packages/torch/_ops.py", line 854, in __call__
+    return self_._op(*args, **(kwargs or {}))
+torch.cuda.OutOfMemoryError: CUDA out of memory. Tried to allocate 402.00 MiB. GPU 

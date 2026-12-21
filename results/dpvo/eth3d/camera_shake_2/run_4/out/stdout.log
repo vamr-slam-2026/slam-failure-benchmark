@@ -1,0 +1,30 @@
+Traceback (most recent call last):
+  File "/data/storage/vamr_2026_1/slam-failure-benchmark/jobs/scripts/dpvo_run.py", line 341, in <module>
+    main()
+  File "/data/storage/vamr_2026_1/slam-failure-benchmark/jobs/scripts/dpvo_run.py", line 234, in main
+    poses, tstamps = slam.terminate()
+  File "/data/storage/vamr_2026_1/slam-failure-benchmark/systems/DPVO/dpvo/dpvo.py", line 207, in terminate
+    self.update()
+  File "/data/storage/vamr_2026_1/slam-failure-benchmark/systems/DPVO/dpvo/dpvo.py", line 367, in update
+    self.network.update(self.pg.net, ctx, corr, None, self.pg.ii, self.pg.jj, self.pg.kk)
+  File "/data/storage/vamr_2026_1/miniforge3/envs/dpvo/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1532, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/data/storage/vamr_2026_1/miniforge3/envs/dpvo/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1541, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/data/storage/vamr_2026_1/slam-failure-benchmark/systems/DPVO/dpvo/net.py", line 92, in forward
+    return net, (self.d(net), self.w(net), None)
+  File "/data/storage/vamr_2026_1/miniforge3/envs/dpvo/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1532, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/data/storage/vamr_2026_1/miniforge3/envs/dpvo/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1541, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/data/storage/vamr_2026_1/miniforge3/envs/dpvo/lib/python3.10/site-packages/torch/nn/modules/container.py", line 217, in forward
+    input = module(input)
+  File "/data/storage/vamr_2026_1/miniforge3/envs/dpvo/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1532, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/data/storage/vamr_2026_1/miniforge3/envs/dpvo/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1541, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/data/storage/vamr_2026_1/miniforge3/envs/dpvo/lib/python3.10/site-packages/torch/nn/modules/activation.py", line 103, in forward
+    return F.relu(input, inplace=self.inplace)
+  File "/data/storage/vamr_2026_1/miniforge3/envs/dpvo/lib/python3.10/site-packages/torch/nn/functional.py", line 1500, in relu
+    result = torch.relu(input)
+torch.cuda.OutOfMemoryError: CUDA out of memory. Tried to allocate 266.00 MiB. GPU 
