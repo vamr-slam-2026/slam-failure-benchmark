@@ -2,6 +2,16 @@ DPV-SLAM, median over runs (ATE/RPE/scale over successful runs only). ATE: large
 
 | dataset | sequence | successful | ate_final_rmse | ate_kf_rmse | coverage_final | coverage_largest_map | maps_final | tracking_lost | loop_closures |
 |---|---|---|---|---|---|---|---|---|---|
+| bonn | balloon2 | 5/5 | 0.029 | 0.025 | 0.962 | 0.962 | 1.000 | 0.000 | 0.000 |
+| bonn | crowd3 | 5/5 | 0.053 | 0.045 | 0.960 | 0.960 | 1.000 | 0.000 | 3.000 |
+| bonn | moving_nonobstructing_box | 5/5 | 0.014 | 0.014 | 0.992 | 0.992 | 1.000 | 0.000 | 0.000 |
+| bonn | moving_obstructing_box | 5/5 | 0.208 | 0.206 | 0.964 | 0.964 | 1.000 | 0.000 | 0.000 |
+| bonn | moving_obstructing_box2 | 5/5 | 0.179 | 0.188 | 0.983 | 0.983 | 1.000 | 0.000 | 0.000 |
+| bonn | person_tracking | 5/5 | 0.048 | 0.046 | 0.978 | 0.978 | 1.000 | 0.000 | 2.000 |
+| bonn | person_tracking2 | 5/5 | 0.040 | 0.036 | 0.982 | 0.982 | 1.000 | 0.000 | 1.000 |
+| bonn | placing_nonobstructing_box | 5/5 | 0.016 | 0.019 | 0.986 | 0.986 | 1.000 | 0.000 | 0.000 |
+| bonn | placing_obstructing_box | 5/5 | 0.134 | 0.126 | 0.994 | 0.994 | 1.000 | 0.000 | 1.000 |
+| bonn | removing_obstructing_box | 5/5 | 0.159 | 0.190 | 0.977 | 0.977 | 1.000 | 0.000 | 0.000 |
 | euroc | V1_03_difficult | 5/5 | 0.015 | 0.016 | 0.937 | 0.937 | 1.000 | 0.000 | 29.000 |
 | euroc | V2_01_easy | 5/5 | 0.021 | 0.021 | 0.956 | 0.956 | 1.000 | 0.000 | 6.000 |
 | euroc | V2_02_medium | 5/5 | 0.013 | 0.014 | 0.970 | 0.970 | 1.000 | 0.000 | 22.000 |
