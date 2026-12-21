@@ -1,0 +1,601 @@
+[mast3r_run] fisheye: undistorted by eval/prep/fisheye.py, target K [277.4786896484645, 277.42548548840034, 320.1052053576385, 242.10083077857894], fx/fy 1.0002, hfov 98.1 deg, vfov 81.7 deg
+/data/storage/vamr_2026_1/vamr_data/prepared/uzhfpv/outdoor_forward_1
+{'use_calib': True, 'single_thread': True, 'dataset': {'subsample': 1, 'img_downsample': 1, 'center_principle_point': True}, 'matching': {'max_iter': 10, 'lambda_init': 1e-08, 'convergence_thresh': 1e-06, 'dist_thresh': 0.1, 'radius': 3, 'dilation_max': 5}, 'tracking': {'min_match_frac': 0.05, 'max_iters': 50, 'C_conf': 0.0, 'Q_conf': 1.5, 'rel_error': 0.001, 'delta_norm': 0.001, 'huber': 1.345, 'match_frac_thresh': 0.333, 'sigma_ray': 0.003, 'sigma_dist': 10.0, 'sigma_pixel': 1.0, 'sigma_depth': 10.0, 'sigma_point': 0.05, 'pixel_border': -10, 'depth_eps': 1e-06, 'filtering_mode': 'weighted_pointmap', 'filtering_score': 'median'}, 'local_opt': {'pin': 1, 'window_size': 1000000.0, 'C_conf': 0.0, 'Q_conf': 1.5, 'min_match_frac': 0.1, 'pixel_border': -10, 'depth_eps': 1e-06, 'max_iters': 10, 'sigma_ray': 0.003, 'sigma_dist': 10.0, 'sigma_pixel': 1.0, 'sigma_depth': 10.0, 'sigma_point': 0.05, 'delta_norm': 1e-08, 'use_cuda': True}, 'retrieval': {'k': 3, 'min_thresh': 0.005}, 'reloc': {'min_match_frac': 0.3, 'strict': True}, 'inherit': '/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/config/eval_calib.yaml', 'vamr_log_dir': '/data/storage/vamr_2026_1/slam-failure-benchmark/results/mast3r/uzhfpv/outdoor_forward_1/run_1/out/raw'}
+/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/thirdparty/mast3r/mast3r/model.py:24: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  ckpt = torch.load(model_path, map_location='cpu')
+... loading model from checkpoints/MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric.pth
+instantiating : AsymmetricMASt3R(enc_depth=24, dec_depth=12, enc_embed_dim=1024, dec_embed_dim=768, enc_num_heads=16, dec_num_heads=12, pos_embed='RoPE100',img_size=(512, 512), head_type='catmlp+dpt', output_mode='pts3d+desc24', depth_mode=('exp', -inf, inf), conf_mode=('exp', 1, inf), patch_embed_cls='PatchEmbedDust3R', two_confs=True, desc_conf_mode=('exp', 0, inf), landscape_only=False)
+<All keys matched successfully>
+/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/thirdparty/mast3r/mast3r/retrieval/processor.py:70: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  ckpt = torch.load(modelname, 'cpu')  # TODO from pretrained to download it automatically
+/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/mast3r_slam/frame.py:116: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at ../torch/csrc/utils/tensor_numpy.cpp:206.)
+  uimg = torch.from_numpy(img["unnormalized_img"]) / 255.0
+Loading retrieval model from checkpoints/MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric_retrieval_trainingfree.pth
+Database retrieval 2 :  {0}
+Database retrieval 3 :  {0, 1}
+Database retrieval 4 :  {1, 2}
+Database retrieval 5 :  {2, 3}
+Database retrieval 6 :  {3, 4}
+Database retrieval 7 :  {3, 4}
+Database retrieval 8 :  {2, 3}
+Database retrieval 9 :  {6, 7}
+Database retrieval 10 :  {3, 6, 7}
+Database retrieval 11 :  {4, 6, 7}
+Database retrieval 12 :  {10, 6}
+Database retrieval 13 :  {9, 11, 6}
+Database retrieval 14 :  {9, 6}
+Database retrieval 15 :  {9, 13, 6}
+Database retrieval 16 :  {9, 13, 14}
+Database retrieval 17 :  {11, 4, 5}
+Database retrieval 18 :  {4, 5}
+Database retrieval 19 :  {16, 14, 15}
+Database retrieval 20 :  {16, 9}
+Database retrieval 21 :  {11, 13, 7}
+Database retrieval 22 :  {17, 18, 6}
+Database retrieval 23 :  {13, 14, 15}
+Database retrieval 24 :  {10, 12}
+Database retrieval 25 :  {10, 12}
+Database retrieval 26 :  {10, 12}
+Database retrieval 27 :  {17, 11, 22}
+Database retrieval 28 :  {16, 9, 20}
+Database retrieval 29 :  {24, 10, 12}
+Database retrieval 30 :  {17, 26, 12}
+Database retrieval 31 :  {2, 6, 7}
+Database retrieval 32 :  {0, 1, 2}
+Database retrieval 33 :  {1, 0}
+Database retrieval 34 :  {32, 0}
+Database retrieval 35 :  {0, 33}
+Database retrieval 36 :  {0, 34}
+Database retrieval 37 :  {0, 33}
+Database retrieval 38 :  {33, 36}
+Database retrieval 39 :  {33, 37}
+Database retrieval 40 :  {37, 38}
+Database retrieval 41 :  {38, 39}
+Database retrieval 42 :  {40, 39}
+Database retrieval 43 :  {40, 41}
+Database retrieval 44 :  {41, 42}
+Database retrieval 45 :  {43, 30}
+Database retrieval 46 :  {26, 30}
+Database retrieval 47 :  {26, 45}
+Database retrieval 48 :  {25, 46}
+Database retrieval 49 :  {25, 47}
+Database retrieval 50 :  {48, 25}
+Database retrieval 51 :  {48, 49}
+Database retrieval 52 :  {49, 50}
+Database retrieval 53 :  {50, 51}
+Database retrieval 54 :  {51, 52}
+Database retrieval 55 :  {52, 53}
+Database retrieval 56 :  {53, 54}
+Database retrieval 57 :  {54, 55}
+Database retrieval 58 :  {56, 55}
+Database retrieval 59 :  {56, 57}
+Database retrieval 60 :  {57, 58}
+Database retrieval 61 :  {58, 59}
+Database retrieval 62 :  {59, 60}
+Database retrieval 63 :  {60, 61}
+Database retrieval 64 :  {61, 62}
+Database retrieval 65 :  {62, 63}
+Database retrieval 66 :  {64, 62}
+Database retrieval 67 :  {64, 65}
+Database retrieval 68 :  {65, 66}
+Database retrieval 69 :  {66, 67}
+Database retrieval 70 :  {67, 68}
+Database retrieval 71 :  {68, 69}
+Database retrieval 72 :  {69, 70}
+Database retrieval 73 :  {70, 71}
+Database retrieval 74 :  {72, 71}
+Database retrieval 75 :  {72, 73}
+Database retrieval 76 :  {73, 74}
+Database retrieval 77 :  {74, 75}
+Database retrieval 78 :  {75, 76}
+Database retrieval 79 :  {76, 77}
+Database retrieval 80 :  {77, 78}
+Database retrieval 81 :  {78, 79}
+Database retrieval 82 :  {80, 79}
+Database retrieval 83 :  {80, 81}
+Database retrieval 84 :  {81, 82}
+Database retrieval 85 :  {82, 83}
+Database retrieval 86 :  {83, 84}
+Database retrieval 87 :  {84, 85}
+Database retrieval 88 :  {85, 86}
+Database retrieval 89 :  {86, 87}
+Database retrieval 90 :  {88, 87}
+Database retrieval 91 :  {88, 89}
+Database retrieval 92 :  {89, 90}
+Database retrieval 93 :  {90, 91}
+Database retrieval 94 :  {91, 92}
+Database retrieval 95 :  {92, 93}
+Database retrieval 96 :  {93, 94}
+Database retrieval 97 :  {94, 95}
+Database retrieval 98 :  {96, 95}
+Database retrieval 99 :  {96, 97}
+Database retrieval 100 :  {97, 98}
+Database retrieval 101 :  {98, 99}
+Database retrieval 102 :  {99, 100}
+Database retrieval 103 :  {100, 101}
+Database retrieval 104 :  {101, 102}
+Database retrieval 105 :  {102, 103}
+Database retrieval 106 :  {104, 103}
+Database retrieval 107 :  {104, 105}
+Database retrieval 108 :  {105, 106}
+Database retrieval 109 :  {106, 107}
+Database retrieval 110 :  {107, 108}
+Database retrieval 111 :  {108, 109}
+Database retrieval 112 :  {109, 110}
+Database retrieval 113 :  {110, 111}
+Database retrieval 114 :  {112, 111}
+Database retrieval 115 :  {112, 113}
+Database retrieval 116 :  {113, 114}
+Database retrieval 117 :  {114, 115}
+Database retrieval 118 :  {115, 116}
+Database retrieval 119 :  {116, 117}
+Database retrieval 120 :  {117, 118}
+Database retrieval 121 :  {118, 119}
+Database retrieval 122 :  {120, 119}
+Database retrieval 123 :  {120, 121}
+Database retrieval 124 :  {121, 122}
+Database retrieval 125 :  {122, 123}
+Database retrieval 126 :  {123, 124}
+Database retrieval 127 :  {124, 125}
+Database retrieval 128 :  {124, 126}
+Database retrieval 129 :  {126, 127}
+Database retrieval 130 :  {128, 127}
+Database retrieval 131 :  {128, 129}
+Database retrieval 132 :  {129, 130}
+Database retrieval 133 :  {130, 131}
+Database retrieval 134 :  {131, 132}
+Database retrieval 135 :  {132, 133}
+Database retrieval 136 :  {133, 134}
+Database retrieval 137 :  {132, 133}
+Database retrieval 138 :  {136, 132}
+Database retrieval 139 :  {136, 137}
+Database retrieval 140 :  {137, 138}
+Database retrieval 141 :  {137, 139}
+Database retrieval 142 :  {139, 140}
+Database retrieval 143 :  {140, 141}
+Database retrieval 144 :  {141, 142}
+Database retrieval 145 :  {141, 143}
+Database retrieval 146 :  {144, 143}
+Database retrieval 147 :  {144, 145}
+Database retrieval 148 :  {144, 146}
+Database retrieval 149 :  {146, 147}
+Database retrieval 150 :  {147, 148}
+Database retrieval 151 :  {148, 149}
+Database retrieval 152 :  {149, 150}
+Database retrieval 153 :  {150, 151}
+Database retrieval 154 :  {152, 151}
+Database retrieval 155 :  {152, 153}
+Database retrieval 156 :  {152, 153, 154}
+Database retrieval 157 :  {154, 155}
+Database retrieval 158 :  {155, 156}
+Database retrieval 159 :  {156, 157}
+Database retrieval 160 :  {156, 158}
+Database retrieval 161 :  {158, 159}
+Database retrieval 162 :  {160, 158}
+Database retrieval 163 :  {160, 161}
+Database retrieval 164 :  {160, 162}
+Database retrieval 165 :  {162, 163}
+Database retrieval 166 :  {163, 164}
+Database retrieval 167 :  {164, 165}
+Database retrieval 168 :  {165, 166}
+Database retrieval 169 :  {166, 167}
+Database retrieval 170 :  {168, 167}
+Database retrieval 171 :  {168, 169}
+Database retrieval 172 :  {169, 170}
+Database retrieval 173 :  {170, 171}
+Database retrieval 174 :  {171, 172}
+Database retrieval 175 :  {171, 173}
+Database retrieval 176 :  {173, 174}
+Database retrieval 177 :  {174, 175}
+Database retrieval 178 :  {176, 175}
+Database retrieval 179 :  {176, 177}
+Database retrieval 180 :  {177, 178}
+Database retrieval 181 :  {178, 179}
+Database retrieval 182 :  {179, 180}
+Database retrieval 183 :  {180, 181}
+Database retrieval 184 :  {181, 182}
+Database retrieval 185 :  {182, 183}
+Database retrieval 186 :  {184, 183}
+Database retrieval 187 :  {184, 185}
+Database retrieval 188 :  {185, 186}
+Database retrieval 189 :  {186, 187}
+Database retrieval 190 :  {187, 188}
+Database retrieval 191 :  {188, 189}
+Database retrieval 192 :  {189, 190}
+Database retrieval 193 :  {190, 191}
+Database retrieval 194 :  {91, 93}
+Database retrieval 195 :  {193, 91}
+Database retrieval 196 :  {91, 194}
+Database retrieval 197 :  {194, 195}
+Database retrieval 198 :  {195, 196}
+Database retrieval 199 :  {196, 197}
+Database retrieval 200 :  {98, 198}
+Database retrieval 201 :  {99, 199}
+Database retrieval 202 :  {200, 199}
+Database retrieval 203 :  {200, 201}
+Database retrieval 204 :  {201, 202}
+Database retrieval 205 :  {202, 203}
+Database retrieval 206 :  {116, 204}
+Database retrieval 207 :  {118, 205}
+Database retrieval 208 :  {118, 206}
+Database retrieval 209 :  {118, 207}
+Database retrieval 210 :  {208, 207}
+Database retrieval 211 :  {208, 209}
+Database retrieval 212 :  {209, 210}
+Database retrieval 213 :  {210, 211}
+Database retrieval 214 :  {211, 212}
+Database retrieval 215 :  {212, 213}
+Database retrieval 216 :  {213, 214}
+Database retrieval 217 :  {214, 215}
+Database retrieval 218 :  {216, 215}
+Database retrieval 219 :  {216, 217}
+Database retrieval 220 :  {216, 218}
+Database retrieval 221 :  {218, 219}
+Database retrieval 222 :  {219, 220}
+Database retrieval 223 :  {220, 221}
+Database retrieval 224 :  {221, 222}
+Database retrieval 225 :  {222, 223}
+Database retrieval 226 :  {224, 223}
+Database retrieval 227 :  {224, 225}
+Database retrieval 228 :  {225, 226}
+Database retrieval 229 :  {226, 227}
+Database retrieval 230 :  {227, 228}
+Database retrieval 231 :  {228, 229}
+Database retrieval 232 :  {229, 230}
+Database retrieval 233 :  {230, 231}
+Database retrieval 234 :  {232, 231}
+Database retrieval 235 :  {232, 233}
+Database retrieval 236 :  {233, 234}
+Database retrieval 237 :  {234, 235}
+Database retrieval 238 :  {235, 236}
+Database retrieval 239 :  {236, 237}
+Database retrieval 240 :  {237, 238}
+Database retrieval 241 :  {238, 239}
+Database retrieval 242 :  {240, 239}
+Database retrieval 243 :  {241, 238}
+Database retrieval 244 :  {241, 242}
+Database retrieval 245 :  {242, 243}
+Database retrieval 246 :  {243, 244}
+Database retrieval 247 :  {244, 245}
+Database retrieval 248 :  {244, 246}
+Database retrieval 249 :  {246, 247}
+Database retrieval 250 :  {248, 246}
+Database retrieval 251 :  {248, 249}
+Database retrieval 252 :  {249, 250}
+Database retrieval 253 :  {250, 251}
+Database retrieval 254 :  {251, 252}
+Database retrieval 255 :  {252, 253}
+Database retrieval 256 :  {253, 254}
+Database retrieval 257 :  {254, 255}
+Database retrieval 258 :  {256, 255}
+Database retrieval 259 :  {256, 257}
+Database retrieval 260 :  {257, 258}
+Database retrieval 261 :  {258, 259}
+Database retrieval 262 :  {259, 260}
+Database retrieval 263 :  {260, 261}
+Database retrieval 264 :  {261, 262}
+Database retrieval 265 :  {261, 263}
+Database retrieval 266 :  {264, 263}
+Database retrieval 267 :  {264, 263}
+Database retrieval 268 :  {265, 266}
+Database retrieval 269 :  {266, 267}
+Database retrieval 270 :  {267, 268}
+Database retrieval 271 :  {268, 269}
+Database retrieval 272 :  {269, 270}
+Database retrieval 273 :  {270, 271}
+Database retrieval 274 :  {272, 271}
+Database retrieval 275 :  {272, 273}
+Database retrieval 276 :  {273, 274}
+Database retrieval 277 :  {274, 275}
+Database retrieval 278 :  {275, 276}
+Database retrieval 279 :  {276, 277}
+Database retrieval 280 :  {277, 278}
+Database retrieval 281 :  {277, 279}
+Database retrieval 282 :  {280, 279}
+Database retrieval 283 :  {281, 279}
+Database retrieval 284 :  {281, 282}
+Database retrieval 285 :  {282, 283}
+Database retrieval 286 :  {283, 284}
+Database retrieval 287 :  {284, 285}
+Database retrieval 288 :  {285, 286}
+Database retrieval 289 :  {286, 287}
+Database retrieval 290 :  {288, 287}
+Database retrieval 291 :  {288, 289}
+Database retrieval 292 :  {289, 290}
+Database retrieval 293 :  {290, 291}
+Database retrieval 294 :  {291, 292}
+Database retrieval 295 :  {292, 293}
+Database retrieval 296 :  {293, 294}
+Database retrieval 297 :  {294, 295}
+Database retrieval 298 :  {296, 295}
+Database retrieval 299 :  {296, 297}
+Database retrieval 300 :  {296, 298}
+Database retrieval 301 :  {298, 299}
+Database retrieval 302 :  {299, 300}
+Database retrieval 303 :  {300, 301}
+Database retrieval 304 :  {301, 302}
+Database retrieval 305 :  {302, 303}
+Database retrieval 306 :  {304, 303}
+Database retrieval 307 :  {304, 305}
+Database retrieval 308 :  {304, 306}
+Database retrieval 309 :  {306, 307}
+Database retrieval 310 :  {307, 308}
+Database retrieval 311 :  {308, 309}
+Database retrieval 312 :  {309, 310}
+Database retrieval 313 :  {310, 311}
+Database retrieval 314 :  {312, 311}
+Database retrieval 315 :  {312, 313}
+Database retrieval 316 :  {313, 314}
+Database retrieval 317 :  {314, 315}
+Database retrieval 318 :  {315, 316}
+Database retrieval 319 :  {316, 317}
+Database retrieval 320 :  {317, 318}
+Database retrieval 321 :  {318, 319}
+Database retrieval 322 :  {320, 319}
+Database retrieval 323 :  {320, 321}
+Database retrieval 324 :  {321, 322}
+Database retrieval 325 :  {321, 323}
+Database retrieval 326 :  {323, 324}
+Database retrieval 327 :  {324, 325}
+Database retrieval 328 :  {324, 326}
+Database retrieval 329 :  {326, 327}
+Database retrieval 330 :  {328, 327}
+Database retrieval 331 :  {328, 329}
+Database retrieval 332 :  {329, 330}
+Database retrieval 333 :  {330, 331}
+Database retrieval 334 :  {331, 332}
+Database retrieval 335 :  {332, 333}
+Database retrieval 336 :  {333, 334}
+Database retrieval 337 :  {334, 335}
+Database retrieval 338 :  {336, 335}
+Database retrieval 339 :  {337, 335}
+Database retrieval 340 :  {337, 338}
+Database retrieval 341 :  {338, 339}
+Database retrieval 342 :  {339, 340}
+Database retrieval 343 :  {340, 341}
+Database retrieval 344 :  {341, 342}
+Database retrieval 345 :  {342, 343}
+Database retrieval 346 :  {344, 343}
+Database retrieval 347 :  {344, 345}
+Database retrieval 348 :  {345, 346}
+Database retrieval 349 :  {346, 347}
+Database retrieval 350 :  {347, 348}
+Database retrieval 351 :  {348, 349}
+Database retrieval 352 :  {349, 350}
+Database retrieval 353 :  {350, 351}
+Database retrieval 354 :  {352, 351}
+Database retrieval 355 :  {352, 353}
+Database retrieval 356 :  {353, 354}
+Database retrieval 357 :  {354, 355}
+Database retrieval 358 :  {355, 356}
+Database retrieval 359 :  {356, 357}
+Database retrieval 360 :  {356, 358}
+Database retrieval 361 :  {358, 359}
+Database retrieval 362 :  {360, 359}
+Database retrieval 363 :  {360, 361}
+Database retrieval 364 :  {361, 362}
+Database retrieval 365 :  {362, 363}
+Database retrieval 366 :  {363, 364}
+Database retrieval 367 :  {364, 365}
+Database retrieval 368 :  {365, 366}
+Database retrieval 369 :  {366, 367}
+Database retrieval 370 :  {368, 367}
+Database retrieval 371 :  {368, 369}
+Database retrieval 372 :  {369, 370}
+Database retrieval 373 :  {370, 371}
+Database retrieval 374 :  {371, 372}
+Database retrieval 375 :  {372, 373}
+Database retrieval 376 :  {373, 374}
+Database retrieval 377 :  {374, 375}
+Database retrieval 378 :  {376, 375}
+Database retrieval 379 :  {376, 377}
+Database retrieval 380 :  {377, 378}
+Database retrieval 381 :  {378, 379}
+Database retrieval 382 :  {379, 380}
+Database retrieval 383 :  {380, 381}
+Database retrieval 384 :  {381, 382}
+Database retrieval 385 :  {382, 383}
+Database retrieval 386 :  {384, 383}
+Database retrieval 387 :  {384, 385}
+Database retrieval 388 :  {385, 386}
+Database retrieval 389 :  {386, 387}
+Database retrieval 390 :  {387, 388}
+Database retrieval 391 :  {388, 389}
+Database retrieval 392 :  {389, 390}
+Database retrieval 393 :  {390, 391}
+Database retrieval 394 :  {392, 391}
+Database retrieval 395 :  {392, 393}
+Database retrieval 396 :  {393, 394}
+Database retrieval 397 :  {394, 395}
+Database retrieval 398 :  {395, 396}
+Database retrieval 399 :  {396, 397}
+Database retrieval 400 :  {397, 398}
+Database retrieval 401 :  {398, 399}
+Database retrieval 402 :  {400, 399}
+Database retrieval 403 :  {400, 401}
+Database retrieval 404 :  {401, 402}
+Database retrieval 405 :  {402, 403}
+Database retrieval 406 :  {403, 404}
+Database retrieval 407 :  {404, 405}
+Database retrieval 408 :  {405, 406}
+Database retrieval 409 :  {405, 407}
+Database retrieval 410 :  {408, 407}
+Database retrieval 411 :  {408, 409}
+Database retrieval 412 :  {409, 410}
+Database retrieval 413 :  {410, 411}
+Database retrieval 414 :  {411, 412}
+Database retrieval 415 :  {412, 413}
+Database retrieval 416 :  {413, 414}
+Database retrieval 417 :  {414, 415}
+Database retrieval 418 :  {416, 415}
+Database retrieval 419 :  {416, 417}
+Database retrieval 420 :  {417, 418}
+Database retrieval 421 :  {418, 419}
+Database retrieval 422 :  {419, 420}
+Database retrieval 423 :  {420, 421}
+Database retrieval 424 :  {421, 422}
+Database retrieval 425 :  {422, 423}
+Database retrieval 426 :  {424, 423}
+Database retrieval 427 :  {424, 425}
+Database retrieval 428 :  {424, 426}
+Database retrieval 429 :  {426, 427}
+Database retrieval 430 :  {426, 428}
+Database retrieval 431 :  {428, 429}
+Database retrieval 432 :  {429, 430}
+Database retrieval 433 :  {429, 431}
+Database retrieval 434 :  {432, 429}
+Database retrieval 435 :  {432, 433}
+Database retrieval 436 :  {433, 434}
+Database retrieval 437 :  {434, 435}
+Database retrieval 438 :  {435, 436}
+Database retrieval 439 :  {436, 437}
+Database retrieval 440 :  {255, 438}
+Database retrieval 441 :  {255, 439}
+Database retrieval 442 :  {440, 255}
+Database retrieval 443 :  {440, 441}
+Database retrieval 444 :  {441, 442}
+Database retrieval 445 :  {442, 443}
+Database retrieval 446 :  {443, 444}
+Database retrieval 447 :  {444, 445}
+Database retrieval 448 :  {445, 446}
+Database retrieval 449 :  {446, 447}
+Database retrieval 450 :  {448, 447}
+Database retrieval 451 :  {448, 449}
+Database retrieval 452 :  {449, 450}
+Database retrieval 453 :  {450, 451}
+Database retrieval 454 :  {451, 452}
+Database retrieval 455 :  {452, 453}
+Database retrieval 456 :  {453, 454}
+Database retrieval 457 :  {454, 455}
+Database retrieval 458 :  {456, 455}
+Database retrieval 459 :  {456, 457}
+Database retrieval 460 :  {457, 458}
+Database retrieval 461 :  {458, 459}
+Database retrieval 462 :  {459, 460}
+Database retrieval 463 :  {460, 461}
+Database retrieval 464 :  {461, 462}
+Database retrieval 465 :  {462, 463}
+Database retrieval 466 :  {464, 463}
+Database retrieval 467 :  {464, 465}
+Database retrieval 468 :  {465, 466}
+Database retrieval 469 :  {466, 467}
+Database retrieval 470 :  {467, 468}
+Database retrieval 471 :  {468, 469}
+Database retrieval 472 :  {469, 470}
+Database retrieval 473 :  {470, 471}
+Database retrieval 474 :  {472, 471}
+Database retrieval 475 :  {472, 473}
+Database retrieval 476 :  {473, 474}
+Database retrieval 477 :  {473, 475}
+Database retrieval 478 :  {475, 476}
+Database retrieval 479 :  {476, 477}
+Database retrieval 480 :  {477, 478}
+Database retrieval 481 :  {478, 479}
+Database retrieval 482 :  {480, 479}
+Database retrieval 483 :  {480, 481}
+Database retrieval 484 :  {481, 482}
+Database retrieval 485 :  {482, 483}
+Database retrieval 486 :  {483, 484}
+Database retrieval 487 :  {484, 485}
+Database retrieval 488 :  {485, 486}
+Database retrieval 489 :  {486, 487}
+Database retrieval 490 :  {488, 487}
+Database retrieval 491 :  {488, 489}
+Database retrieval 492 :  {489, 490}
+Database retrieval 493 :  {489, 490, 491}
+Database retrieval 494 :  {489, 490, 491}
+Database retrieval 495 :  {490, 493}
+Database retrieval 496 :  {490, 494}
+Database retrieval 497 :  {486, 495}
+Database retrieval 498 :  {496, 495}
+Database retrieval 499 :  {496, 497}
+Database retrieval 500 :  {496, 497}
+Database retrieval 501 :  {496, 499}
+Database retrieval 502 :  {499, 500}
+Database retrieval 503 :  {500, 501}
+Database retrieval 504 :  {491, 492}
+Database retrieval 505 :  {492, 503}
+Database retrieval 506 :  {492, 503}
+Database retrieval 507 :  {502, 503}
+Database retrieval 508 :  {504, 506}
+FPS: 3.3243991627623264
+FPS: 3.3811763867501674
+FPS: 3.4016425861055755
+FPS: 3.4045492609938264
+FPS: 3.41630028040194
+FPS: 3.4182988952788267
+FPS: 3.2697717424172366
+FPS: 3.0935081991862594
+FPS: 2.9902388286422212
+FPS: 2.946736890999274
+FPS: 2.940785494349227
+FPS: 2.9077725085506683
+FPS: 2.8193559405623443
+FPS: 2.6981281826527774
+FPS: 2.6107316092963586
+FPS: 2.5636513855312915
+FPS: 2.6007352913713446
+FPS: 2.6343211933982995
+FPS: 2.6696502359094345
+FPS: 2.6990596791483292
+FPS: 2.7269416218028213
+FPS: 2.7519535633412815
+FPS: 2.773882095072996
+FPS: 2.7943304212995654
+FPS: 2.8145945282826026
+FPS: 2.834076094473032
+FPS: 2.8521179580119425
+FPS: 2.8706848216765692
+FPS: 2.8739385646059223
+FPS: 2.755032381107523
+FPS: 2.6940311658419303
+FPS: 2.670171260008508
+FPS: 2.6365511867300597
+FPS: 2.5751484002078286
+FPS: 2.46429959311687
+FPS: 2.411192748273308
+FPS: 2.3629858722913615
+FPS: 2.269587887652828
+FPS: 2.1960723011789147
+FPS: 2.1150448244804676
+FPS: 2.065925159935212
+FPS: 2.0130096512181965
+FPS: 1.9498619748445019
+FPS: 1.914145855511504
+FPS: 1.881284271122228
+FPS: 1.8479370088449765
+FPS: 1.8223273106908204
+FPS: 1.766810539063468
+FPS: 1.709770129138564
+FPS: 1.6654330097911423
+FPS: 1.6230500928390321
+FPS: 1.5199106173431616
+FPS: 1.484300445885927
+FPS: 1.4578013629277602
+FPS: 1.436403445590638
+FPS: 1.4207437856795793
+FPS: 1.4254100696579104
+FPS: 1.4274193101973045
+FPS: 1.4316775049340222
+FPS: 1.431189108021711
+FPS: 1.4325787315311116
+FPS: 1.4315789071600835
+FPS: 1.423827198854092
+FPS: 1.408642767193565
+FPS: 1.3892303511564144
+FPS: 1.3794840124125964
+FPS: 1.374164806924765
+FPS: 1.371056589509211
+FPS: 1.3721945124029575
+FPS: 1.377325368759144
+FPS: 1.3802884832174305
+FPS: 1.3765036867231726
+FPS: 1.3684482623480256
+FPS: 1.3586020796216705
+FPS: 1.3305726390432295
+FPS: 1.3229555099744785
+FPS: 1.3337150638776347
+FPS: 1.3442671016261856
+FPS: 1.3548892293411738
+done
+[mast3r_run] 2390 frames, 509 keyframes, 0 tracking failures, 504 loop closures -> /data/storage/vamr_2026_1/slam-failure-benchmark/results/mast3r/uzhfpv/outdoor_forward_1/run_1/out

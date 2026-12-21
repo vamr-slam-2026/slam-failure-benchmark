@@ -1,0 +1,209 @@
+{
+  "program": "mast3r_run.py (vamr)",
+  "argv": [
+    "main.py",
+    "--dataset",
+    "/data/storage/vamr_2026_1/vamr_data/prepared/uzhfpv/outdoor_forward_1",
+    "--config",
+    "/data/storage/vamr_2026_1/slam-failure-benchmark/results/mast3r/uzhfpv/outdoor_forward_1/run_3/out/raw/config.yaml",
+    "--calib",
+    "/data/storage/vamr_2026_1/vamr_data/prepared/uzhfpv/outdoor_forward_1/mast3r_calib.yaml",
+    "--no-viz",
+    "--save-as",
+    "/data/storage/vamr_2026_1/slam-failure-benchmark/results/mast3r/uzhfpv/outdoor_forward_1/run_3/out/raw/mast3r_logs",
+    "--vamr-log",
+    "/data/storage/vamr_2026_1/slam-failure-benchmark/results/mast3r/uzhfpv/outdoor_forward_1/run_3/out/raw"
+  ],
+  "vocabulary": null,
+  "settings": "/data/storage/vamr_2026_1/slam-failure-benchmark/systems/MASt3R-SLAM/config/eval_calib.yaml",
+  "sequence_dir": "/data/storage/vamr_2026_1/vamr_data/prepared/uzhfpv/outdoor_forward_1",
+  "timestamps": "/data/storage/vamr_2026_1/vamr_data/prepared/uzhfpv/outdoor_forward_1/rgb.txt",
+  "viewer": false,
+  "hostname": "snaga",
+  "start_time": "2026-12-21T02:46:02+01:00",
+  "end_time": "2026-12-21T03:15:56+01:00",
+  "runtime_s": 1794.2921845912933,
+  "n_images": 2390,
+  "n_valid_poses": 2389,
+  "n_keyframes_created": 509,
+  "n_maps_created": 1,
+  "n_maps_final": 1,
+  "n_loop_closures": 504,
+  "n_map_merges": 0,
+  "n_resets": 0,
+  "track_time_median_ms": 273.31213746219873,
+  "track_time_mean_ms": 284.0892940420642,
+  "dataset": "uzhfpv",
+  "sequence": "outdoor_forward_1",
+  "system_commit": "7855498",
+  "bench_commit": "6dda10c8b",
+  "slurm_job_id": "",
+  "run_id": "3",
+  "settings_sha256": "0e9f00b95ced36c4ad640e9665145e734a22a4d1a34d1f3beab63d2df8faf22e",
+  "gpu_model": "Quadro RTX 8000, Quadro RTX 8000, Quadro RTX 8000, Quadro RTX 8000, Quadro RTX 8000",
+  "cpu_model": "Intel(R) Xeon(R) Gold 6252 CPU @ 2.10GHz",
+  "n_threads": 96,
+  "input_width": 512,
+  "input_height": 384,
+  "input_fx": 224.4200227099762,
+  "input_fy": 224.37699209445395,
+  "input_cx": 255.6,
+  "input_cy": 191.6,
+  "undistorted": true,
+  "calibrated": true,
+  "calib_sha256": "18e5f6bd516ef364b6e2b56cb4c841d88058620ff7a137d62046f8ff65994436",
+  "frames_sha256": "c740904bbbc1a0372600141aad4f37652ef55dd876559bfdf15f97d8282c50c1",
+  "undistortion_version": 3,
+  "camera_model": "equidistant",
+  "undistortion": "wrapper",
+  "wrapper_undistortion": {
+    "by": "wrapper (native-equivalent)",
+    "module": "eval/prep/fisheye.py",
+    "method": "cv2.fisheye.initUndistortRectifyMap(K, D, I, K_target = K) + cv2.remap(INTER_LINEAR)",
+    "model_in": "equidistant",
+    "K_in": [
+      277.4786896484645,
+      277.42548548840034,
+      320.1052053576385,
+      242.10083077857894
+    ],
+    "D_in": [
+      -0.005719912631104124,
+      0.004742449009601135,
+      0.0012060658036136048,
+      -0.001580292679344826
+    ],
+    "K_target": [
+      277.4786896484645,
+      277.42548548840034,
+      320.1052053576385,
+      242.10083077857894
+    ],
+    "fx_fy": 1.000192,
+    "hfov_deg": 98.142,
+    "vfov_deg": 81.724,
+    "size": [
+      640,
+      480
+    ]
+  },
+  "system_specific": {
+    "system": "mast3r",
+    "weights_sha256": {
+      "MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric.pth": "e28f91b488554653e2b46ddae9c78c1143e0bcb2e27d3e26cdb0b717f1568eb2",
+      "MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric_retrieval_codebook.pkl": "700af9e31ad0ca6159955dc80b4fd6e14234780b52f5c91884f6553991933c1a",
+      "MASt3R_ViTLarge_BaseDecoder_512_catmlpdpt_metric_retrieval_trainingfree.pth": "000a324f06f9369ab3e32d03dd4b8a838d48e98e3f3bf9d7dd034dce1bfd4c50"
+    },
+    "subsample": 1,
+    "n_processed": 2390,
+    "n_images_sequence": 2390,
+    "n_tracking_failures": 0,
+    "n_reloc_attempts": 0,
+    "n_reloc_successes": 0,
+    "n_global_opt": 509,
+    "n_loop_closure_candidates": 1032,
+    "match_frac_median": 0.4363912045955658,
+    "match_frac_mean": 0.4216673537907914,
+    "mean_C_median": 4.696101665496826,
+    "mean_C_mean": 4.514623535881984,
+    "n_keyframes_final": 509,
+    "gpu_peak_mem_mb": 7453.52099609375,
+    "input": {
+      "width": 512,
+      "height": 384,
+      "fx": 224.4200227099762,
+      "fy": 224.37699209445395,
+      "cx": 255.6,
+      "cy": 191.6,
+      "undistorted": true,
+      "calibrated": true,
+      "calib_file": "/data/storage/vamr_2026_1/vamr_data/prepared/uzhfpv/outdoor_forward_1/mast3r_calib.yaml",
+      "camera_model": "equidistant",
+      "undistortion": "wrapper",
+      "wrapper_undistortion": {
+        "by": "wrapper (native-equivalent)",
+        "module": "eval/prep/fisheye.py",
+        "method": "cv2.fisheye.initUndistortRectifyMap(K, D, I, K_target = K) + cv2.remap(INTER_LINEAR)",
+        "model_in": "equidistant",
+        "K_in": [
+          277.4786896484645,
+          277.42548548840034,
+          320.1052053576385,
+          242.10083077857894
+        ],
+        "D_in": [
+          -0.005719912631104124,
+          0.004742449009601135,
+          0.0012060658036136048,
+          -0.001580292679344826
+        ],
+        "K_target": [
+          277.4786896484645,
+          277.42548548840034,
+          320.1052053576385,
+          242.10083077857894
+        ],
+        "fx_fy": 1.000192,
+        "hfov_deg": 98.142,
+        "vfov_deg": 81.724,
+        "size": [
+          640,
+          480
+        ]
+      }
+    },
+    "config": {
+      "use_calib": true,
+      "single_thread": true,
+      "dataset": {
+        "subsample": 1,
+        "img_downsample": 1,
+        "center_principle_point": true
+      },
+      "tracking": {
+        "min_match_frac": 0.05,
+        "max_iters": 50,
+        "C_conf": 0.0,
+        "Q_conf": 1.5,
+        "rel_error": 0.001,
+        "delta_norm": 0.001,
+        "huber": 1.345,
+        "match_frac_thresh": 0.333,
+        "sigma_ray": 0.003,
+        "sigma_dist": 10.0,
+        "sigma_pixel": 1.0,
+        "sigma_depth": 10.0,
+        "sigma_point": 0.05,
+        "pixel_border": -10,
+        "depth_eps": 1e-06,
+        "filtering_mode": "weighted_pointmap",
+        "filtering_score": "median"
+      },
+      "local_opt": {
+        "pin": 1,
+        "window_size": 1000000.0,
+        "C_conf": 0.0,
+        "Q_conf": 1.5,
+        "min_match_frac": 0.1,
+        "pixel_border": -10,
+        "depth_eps": 1e-06,
+        "max_iters": 10,
+        "sigma_ray": 0.003,
+        "sigma_dist": 10.0,
+        "sigma_pixel": 1.0,
+        "sigma_depth": 10.0,
+        "sigma_point": 0.05,
+        "delta_norm": 1e-08,
+        "use_cuda": true
+      },
+      "retrieval": {
+        "k": 3,
+        "min_thresh": 0.005
+      },
+      "reloc": {
+        "min_match_frac": 0.3,
+        "strict": true
+      }
+    }
+  }
+}
