@@ -63,13 +63,17 @@ export ORB_VOCAB="${ORB_VOCAB:-$SYSTEMS_DIR/ORB_SLAM3/Vocabulary/ORBvoc.txt}"
 export ORB_MONO_BIN="${ORB_MONO_BIN:-$SYSTEMS_DIR/ORB_SLAM3/Examples/Monocular/mono_tum}"
 export DROID_WEIGHTS="${DROID_WEIGHTS:-$SYSTEMS_DIR/DROID-SLAM/droid.pth}"
 export DPVO_WEIGHTS="${DPVO_WEIGHTS:-$SYSTEMS_DIR/DPVO/dpvo.pth}"
-export MAST3R_CONFIG="${MAST3R_CONFIG:-config/eval_calib.yaml}"   # relative to the MASt3R-SLAM repo; single_thread, subsample 2
+export MAST3R_CONFIG="${MAST3R_CONFIG:-config/eval_calib.yaml}"   # relative to the MASt3R-SLAM repo; single_thread, subsample 2 (overridden below)
+export MAST3R_SUBSAMPLE="${MAST3R_SUBSAMPLE:-1}"                  # every image (meeting 2026-12-17); MAST3R_SUBSAMPLE= keeps the config's
 export DPVO_OPTS="${DPVO_OPTS-LOOP_CLOSURE True}"                # DPV-SLAM with proximity loop closure
 
 # ---------------------------------------------------------------- misc
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-${SLURM_CPUS_PER_TASK:-4}}"
 export PYTHONNOUSERSITE=1
 export MPLBACKEND=Agg
+# conda's MKL activation script reads MKL_INTERFACE_LAYER unguarded and fails under set -u (run_one.sh) when it is
+# unset; empty, as in all snaga runs of preparation version 3
+export MKL_INTERFACE_LAYER="${MKL_INTERFACE_LAYER-}"
 
 is_gpu_system() {
     case "$1" in droid|mast3r|dpvo) return 0 ;; *) return 1 ;; esac

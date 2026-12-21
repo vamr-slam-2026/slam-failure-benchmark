@@ -58,7 +58,7 @@ subsample only the processed images have rows, and the loader expands the table 
 
 | | DPVO / DPV-SLAM | MASt3R-SLAM |
 |---|---|---|
-| runs as | `dpvo_run.py`: `demo.run` loop, `LOOP_CLOSURE True` (proximity), seed = `RUN_ID - 1`, stride 1 | `mast3r_run.py`: `main.py --vamr-log`, `config/eval_calib.yaml` (single thread, subsample 2) |
+| runs as | `dpvo_run.py`: `demo.run` loop, `LOOP_CLOSURE True` (proximity), seed = `RUN_ID - 1`, stride 1 | `mast3r_run.py`: `main.py --vamr-log`, `config/eval_calib.yaml` (single thread), subsample 1 (`MAST3R_SUBSAMPLE`) |
 | `NOT_INITIALIZED` | until the 8-frame initialisation; no online pose | first frame (INIT) |
 | `OK` | every frame after | TRACKING; RELOC frame that relocalises (becomes a keyframe) |
 | `RECENTLY_LOST` / `LOST` | never | frame with `try_reloc` / frames in RELOC mode |

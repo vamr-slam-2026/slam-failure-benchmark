@@ -224,9 +224,10 @@ fi
 
 # ---------------------------------------------------------------- 2. causes
 causes_one() {   # causes_one "<dataset> <sequence>"
+    # STEPS="1 2": run_causes.sh reads STEPS too; without it, STEPS="2 3 4" here would skip its step 1 (signals)
     local d="${1%% *}" q="${1#* }"
     run 2 "$d/$q" "$LOGS/2_causes_${d}_$q.log" \
-        "${FORCE_ENV[@]}" SYSTEMS="$SYSTEMS" bash "$REPO_ROOT/jobs/causes/run_causes.sh" "$d" "$q"
+        "${FORCE_ENV[@]}" SYSTEMS="$SYSTEMS" STEPS="1 2" bash "$REPO_ROOT/jobs/causes/run_causes.sh" "$d" "$q"
 }
 if has_step 2; then
     say "step 2: cause signals + figures ($SEQ_JOBS sequences at once)"

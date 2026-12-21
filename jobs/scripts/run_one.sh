@@ -19,7 +19,7 @@
 #           poses_per_image.csv, traj_final/kf(/online).txt, *_maps.csv, meta.json, stdout.log,
 #           ORB-SLAM3's own trajectory files (all in out/); evaluation in RUN_DIR/eval/ (check_outputs + postprocess)
 #           dpvo: seed = RUN_ID - 1 (0 without RUN_ID), DPVO_OPTS (default 'LOOP_CLOSURE True'), DPVO_STRIDE
-#           mast3r: MAST3R_CONFIG (default config/eval_calib.yaml), MAST3R_SUBSAMPLE (default: the config's)
+#           mast3r: MAST3R_CONFIG (default config/eval_calib.yaml), MAST3R_SUBSAMPLE (default 1 from common.sh; empty: the config's)
 #           orbslam3: ORB_REFINE=1 adds mono_tum --refine (a-posteriori refinement of every frame after the run:
 #           traj_refined.txt, refine columns, meta.json refinement block); ORB_REFINE_ARGS e.g. '--refine_min_inliers 30';
 #           ORB_KEYPOINTS=1 adds mono_tum --dump_keypoints (out/keypoints.bin: keypoints + tracking status of every
